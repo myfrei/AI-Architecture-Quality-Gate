@@ -39,6 +39,10 @@ BEGIN
             OR has_any_column_privilege(login, 'schema_migration', 'SELECT,INSERT,UPDATE')
             OR has_table_privilege(login, 'schema_migration', 'DELETE,TRUNCATE')
             OR has_any_column_privilege(login, 'membership', 'INSERT,UPDATE')
+            OR has_any_column_privilege(login, 'ingest_batch', 'UPDATE')
+            OR has_table_privilege(login, 'ingest_batch', 'DELETE,TRUNCATE')
+            OR (login <> 'archguard_api' AND has_any_column_privilege(login, 'ingest_batch', 'INSERT'))
+            OR (login = 'archguard_agent' AND has_any_column_privilege(login, 'ingest_batch', 'SELECT'))
             OR has_table_privilege(login, 'membership', 'DELETE')
             OR has_table_privilege(login, 'audit_event', 'UPDATE,DELETE,TRUNCATE')
             OR has_any_column_privilege(login, 'audit_event', 'SELECT,UPDATE')
@@ -62,6 +66,7 @@ BEGIN
     END;
 
     SET LOCAL ROLE archguard_api;
+    INSERT INTO ingest_batch (project_id, id, manifest) VALUES (p, digest, '{}'::jsonb);
     INSERT INTO document (project_id, scope_id, doc_key, revision, sha256, object_key)
         VALUES (p, team, 'adr-cdc', 1, digest, 'check/adr-cdc') RETURNING id INTO doc;
     INSERT INTO document (project_id, scope_id, doc_key, revision, sha256, object_key)
@@ -72,6 +77,9 @@ BEGIN
         VALUES (p, actor, team, now() + interval '1 minute') RETURNING id INTO session_key;
 
     SET LOCAL ROLE archguard_ingest;
+    IF NOT EXISTS (SELECT FROM ingest_batch WHERE project_id=p AND id=digest) THEN
+        RAISE EXCEPTION 'Missing import manifest';
+    END IF;
     UPDATE document SET status = 'PENDING' WHERE id = doc;
     INSERT INTO snapshot (project_id, manifest_hash, rule_hash, model_version)
         VALUES (p, digest, digest, 'test') RETURNING id INTO snap;
