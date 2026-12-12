@@ -1,0 +1,114 @@
+import os
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import Any
+from unittest.mock import patch
+
+from infra import stack
+
+
+class CredentialsTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.folder = Path(self.enterContext(TemporaryDirectory()))
+        self.keys = self.folder / "outside-repository"
+
+    def test_init_does_not_replace_credentials(self) -> None:
+        stack.initialize(self.keys)
+        original = {f.name: f.read_bytes() for f in self.keys.iterdir()}
+        self.assertEqual(set(original), set(stack.KEYS))
+        self.assertEqual(len(set(original.values())), len(stack.KEYS))
+        stack.initialize(self.keys)
+        self.assertEqual(original, {f.name: f.read_bytes() for f in self.keys.iterdir()})
+
+    def test_partial_install_is_never_regenerated(self) -> None:
+        self.keys.mkdir(mode=0o700)
+        with self.assertRaises(FileNotFoundError):
+            stack.initialize(self.keys)
+        self.assertFalse(any(self.keys.iterdir()))
+
+    def test_rejects_repeated_or_malformed_credentials(self) -> None:
+        stack.initialize(self.keys)
+        file = self.keys / "pg_api"
+        for bad in (b"", b"bad", (self.keys / "pg_admin").read_bytes()):
+            file.write_bytes(bad)
+            with self.assertRaises(stack.StackError):
+                stack.check_secrets(self.keys)
+
+    def test_rejects_exposed_files_and_links(self) -> None:
+        stack.initialize(self.keys)
+        file = self.keys / "pg_ingest"
+        file.chmod(0o644)
+        with self.assertRaises(stack.StackError):
+            stack.check_secrets(self.keys)
+        file.chmod(0o600)
+        os.link(file, self.folder / "second-link")
+        with self.assertRaises(stack.StackError):
+            stack.check_secrets(self.keys)
+
+    def test_refuses_paths_in_repository_even_through_symlink(self) -> None:
+        link = self.folder / "alias"
+        link.symlink_to(stack.INFRA, target_is_directory=True)
+        with self.assertRaises(stack.StackError):
+            stack.initialize(link / "keys")
+
+    @patch("infra.stack.subprocess.run")
+    def test_refuses_to_make_new_passwords_for_existing_volumes(self, run: Any) -> None:
+        run.return_value.stdout = "test_pg_data\n"
+        with self.assertRaisesRegex(stack.StackError, "Existing volumes"):
+            stack.execute("init", "test", self.keys, 8088)
+        self.assertFalse(self.keys.exists())
+
+    @patch("infra.stack.subprocess.run")
+    def test_check_does_not_accept_stale_neo4j_credentials(self, run: Any) -> None:
+        stack.initialize(self.keys)
+        run.return_value.stdout = "0" * 64 + "  /run/auth/neo4j\n"
+        with self.assertRaisesRegex(stack.StackError, "Neo4j credentials differ"):
+            stack.execute("check", "test", self.keys, 8088)
+
+
+class TopologyTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.rows: list[dict[str, Any]] = [
+            {
+                "Service": name,
+                "State": "running",
+                "Health": "healthy",
+                "Networks": "test_data",
+                "Publishers": [{"PublishedPort": 0}],
+            }
+            for name in stack.DATABASES
+        ]
+        self.port = {
+            "URL": "127.0.0.1",
+            "PublishedPort": 8088,
+            "TargetPort": 8088,
+            "Protocol": "tcp",
+        }
+        self.rows.append(
+            {
+                "Service": "gateway",
+                "State": "running",
+                "Health": "healthy",
+                "Networks": "test_control",
+                "Publishers": [self.port],
+            }
+        )
+
+    def test_only_local_gateway_and_healthy_private_stores(self) -> None:
+        stack.verify_services(self.rows, "test", 8088)
+        for override in (
+            {"Networks": "test_data,test_control"},
+            {"Health": "unhealthy"},
+            {"State": "restarting"},
+            {"Publishers": [self.port]},
+        ):
+            with self.subTest(override=override), self.assertRaises(stack.StackError):
+                stack.verify_services([self.rows[0] | override, *self.rows[1:]], "test", 8088)
+
+    def test_missing_service_or_public_gateway_is_rejected(self) -> None:
+        with self.assertRaises(stack.StackError):
+            stack.verify_services(self.rows[1:], "test", 8088)
+        self.port["URL"] = "0.0.0.0"
+        with self.assertRaises(stack.StackError):
+            stack.verify_services(self.rows, "test", 8088)

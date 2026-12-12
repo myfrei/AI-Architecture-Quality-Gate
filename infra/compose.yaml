@@ -1,0 +1,165 @@
+name: archguard
+
+x-postgres: &postgres postgres:17-alpine@sha256:18cfe3ef5e6815560c98237d6216d1e5119702fb0f3894c8785dd58b8bbe5d73
+x-health: &health
+  interval: 10s
+  timeout: 5s
+  retries: 8
+  start_period: 30s
+x-job: &job
+  profiles: [tools]
+  networks: [data]
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  cap_add: [DAC_OVERRIDE]
+  restart: "no"
+
+services:
+  postgres:
+    image: *postgres
+    environment:
+      POSTGRES_DB: archguard
+      POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        POSTGRES_PASSWORD="$$(cat /run/secrets/pg_admin)"
+        export POSTGRES_PASSWORD
+        exec docker-entrypoint.sh postgres
+    secrets: [pg_admin]
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks: [data]
+    security_opt: [no-new-privileges:true]
+    shm_size: 128m
+    mem_limit: 768m
+    stop_grace_period: 40s
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "PGPASSWORD=$$(cat /run/secrets/pg_admin) psql -X -h 127.0.0.1 -U postgres -d archguard -c 'SELECT 1' >/dev/null"]
+
+  neo4j:
+    image: neo4j:5.26-community@sha256:11840c0d05d796e092205eea604aec64d447e3f259fb7bde105d0adc14c8dd4f
+    environment:
+      NEO4J_AUTH_FILE: /run/auth/neo4j
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 256m
+      NEO4J_dbms_usage__report_enabled: "false"
+    secrets: [neo4j_auth]
+    tmpfs: [/run/auth]
+    entrypoint:
+      - /bin/bash
+      - -ec
+      - |
+        install -o neo4j -g neo4j -m 400 /run/secrets/neo4j_auth /run/auth/neo4j
+        exec tini -g -- /startup/docker-entrypoint.sh neo4j
+    volumes:
+      - graph_data:/data
+      - graph_logs:/logs
+      - ./neo4j:/opt/schema:ro
+    networks: [data]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 2g
+    stop_grace_period: 60s
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "--no-proxy", "--quiet", "--spider", "http://127.0.0.1:7474/"]
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.3@sha256:688a2aad51c5d5321b475f797ba54d706c712988b80a20d4a56bc70b321f3649
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+    entrypoint: ["/bin/bash", "/opt/start.sh"]
+    secrets: [qdrant_admin, qdrant_reader]
+    volumes:
+      - vector_data:/qdrant/storage
+      - vector_snapshots:/qdrant/snapshots
+      - ./qdrant/start.sh:/opt/start.sh:ro
+    networks: [data]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, SETUID, SETGID]
+    mem_limit: 1g
+    stop_grace_period: 40s
+    healthcheck:
+      <<: *health
+      test:
+        - CMD
+        - /bin/bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/6333
+          printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
+          read -r proto status rest <&3
+          test "$$status" = 200
+
+  gateway:
+    image: nginx:stable-alpine@sha256:f0727776f9401cbf050049551a438f4a5343b007220b14c9432af54a0bb9a849
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    user: "101:101"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "127.0.0.1:${ARCHGUARD_PORT:-8088}:8088"
+    networks: [control]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8088/healthz"]
+
+  sql:
+    <<: *job
+    image: *postgres
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGDATABASE: archguard
+      PGCONNECT_TIMEOUT: "5"
+    entrypoint: ["/bin/sh", "/opt/sql/run.sh"]
+    volumes:
+      - ./postgres:/opt/sql:ro
+    secrets: [pg_admin, pg_api, pg_agent, pg_ingest]
+
+  vectors:
+    <<: *job
+    image: python:3.13-alpine@sha256:b47659d21a60135f52f162f9a9234784dcef99bdbaf6cd57c8486bfd0eddb29d
+    entrypoint: ["python", "-IB", "/opt/bootstrap.py"]
+    volumes:
+      - ./qdrant/bootstrap.py:/opt/bootstrap.py:ro
+    secrets: [qdrant_admin, qdrant_reader]
+
+networks:
+  data:
+    internal: true
+  control: {}
+
+volumes:
+  pg_data: {}
+  graph_data: {}
+  graph_logs: {}
+  vector_data: {}
+  vector_snapshots: {}
+
+secrets:
+  pg_admin:
+    file: ${ARCHGUARD_SECRETS_DIR:?Use stack.py}/pg_admin
+  pg_api:
+    file: ${ARCHGUARD_SECRETS_DIR:?Use stack.py}/pg_api
+  pg_agent:
+    file: ${ARCHGUARD_SECRETS_DIR:?Use stack.py}/pg_agent
+  pg_ingest:
+    file: ${ARCHGUARD_SECRETS_DIR:?Use stack.py}/pg_ingest
+  neo4j_auth:
+    file: ${ARCHGUARD_SECRETS_DIR:?Use stack.py}/neo4j_auth
+  qdrant_admin:
+    file: ${ARCHGUARD_SECRETS_DIR:?Use stack.py}/qdrant_admin
+  qdrant_reader:
+    file: ${ARCHGUARD_SECRETS_DIR:?Use stack.py}/qdrant_reader
