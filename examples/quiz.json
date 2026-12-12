@@ -1,0 +1,18 @@
+{
+  "project_id": "quiz",
+  "base_files": {
+    "cdc/status.json": "{\"include\":[\"notification.outbox\"],\"topic\":\"notification.status\"}",
+    "cdc/audit.json": "{\"include\":[\"audit.record\"],\"topic\":\"audit.events\"}",
+    "services/quiz/update.sql": "UPDATE quiz.attempt SET score = 1",
+    "services/notification/update.sql": "UPDATE notification.delivery SET delivered = true",
+    "services/worker/routes.json": "{\"websocket\":[]}",
+    "services/gateway/routes.json": "{\"websocket\":[\"/status\"]}"
+  },
+  "policy": {
+    "connector": "status",
+    "allowed_tables": [
+      "notification.outbox"
+    ],
+    "source": "adr-cdc@1#p1.2"
+  }
+}

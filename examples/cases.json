@@ -1,0 +1,137 @@
+[
+  {
+    "id": "P01",
+    "file": "cdc/status.json",
+    "after": "{\"include\":[\"notification.outbox\",\"notification.delivery\"],\"topic\":\"notification.status\"}",
+    "verdict": "BLOCK",
+    "rule": "CDC-01",
+    "cycle": "PRESENT",
+    "note": "Расширили захват, сохранив топик обработчика."
+  },
+  {
+    "id": "P02",
+    "file": "cdc/status.json",
+    "after": "{\"include\":[\"notification.delivery\"],\"topic\":\"audit.events\"}",
+    "verdict": "BLOCK",
+    "rule": "CDC-01",
+    "cycle": "ABSENT",
+    "note": "Запрещённое чтение с маршрутом в аудит."
+  },
+  {
+    "id": "P03",
+    "file": "cdc/audit.json",
+    "after": "{\"include\":[\"notification.delivery\"],\"topic\":\"audit.events\"}",
+    "verdict": "PASS",
+    "rule": null,
+    "cycle": "ABSENT",
+    "note": "Отдельный коннектор аудита."
+  },
+  {
+    "id": "P04",
+    "file": "cdc/status.json",
+    "after": "{\"include\":[\"notification.outbox\"],\"topic\":\"audit.events\"}",
+    "verdict": "PASS",
+    "rule": null,
+    "cycle": "ABSENT",
+    "note": "Для согласованного зеркала изменён только маршрут."
+  },
+  {
+    "id": "P05",
+    "file": "services/quiz/update.sql",
+    "after": "UPDATE notification.delivery SET delivered = true",
+    "verdict": "BLOCK",
+    "rule": "DB-01",
+    "cycle": null,
+    "note": "Quiz отмечает чужую доставку."
+  },
+  {
+    "id": "P06",
+    "file": "services/notification/update.sql",
+    "after": "UPDATE quiz.attempt SET score = 3",
+    "verdict": "BLOCK",
+    "rule": "DB-01",
+    "cycle": null,
+    "note": "Notification меняет балл ученика."
+  },
+  {
+    "id": "P07",
+    "file": "services/quiz/update.sql",
+    "after": "UPDATE quiz.attempt SET score = 2",
+    "verdict": "PASS",
+    "rule": null,
+    "cycle": null,
+    "note": "Quiz обновляет собственную запись."
+  },
+  {
+    "id": "P08",
+    "file": "services/notification/update.sql",
+    "after": "UPDATE notification.delivery SET delivered = false",
+    "verdict": "PASS",
+    "rule": null,
+    "cycle": null,
+    "note": "Владелец повторяет доставку."
+  },
+  {
+    "id": "P09",
+    "file": "services/worker/routes.json",
+    "after": "{\"websocket\":[\"/status\"]}",
+    "verdict": "BLOCK",
+    "rule": "WS-01",
+    "cycle": null,
+    "note": "Worker принимает соединение ученика."
+  },
+  {
+    "id": "P10",
+    "file": "services/worker/routes.json",
+    "after": "{\"websocket\":[\"/updates\"]}",
+    "verdict": "BLOCK",
+    "rule": "WS-01",
+    "cycle": null,
+    "note": "Та же ошибка на другом пути."
+  },
+  {
+    "id": "P11",
+    "file": "services/gateway/routes.json",
+    "after": "{\"websocket\":[\"/status\",\"/updates\"]}",
+    "verdict": "PASS",
+    "rule": null,
+    "cycle": null,
+    "note": "Шлюз добавляет маршрут."
+  },
+  {
+    "id": "P12",
+    "file": "services/gateway/routes.json",
+    "after": "{\"websocket\":[\"/events\"]}",
+    "verdict": "PASS",
+    "rule": null,
+    "cycle": null,
+    "note": "Шлюз меняет маршрут."
+  },
+  {
+    "id": "U01",
+    "file": "cdc/status.json",
+    "after": "{\"include\":[\"${CAPTURE}\"],\"topic\":\"notification.status\"}",
+    "verdict": "REVIEW",
+    "rule": null,
+    "cycle": "UNKNOWN",
+    "note": "Подстановка не разрешается при анализе."
+  },
+  {
+    "id": "U02",
+    "file": "services/quiz/update.sql",
+    "after": "UPDATE external.result SET score = 1",
+    "verdict": "REVIEW",
+    "rule": null,
+    "cycle": null,
+    "note": "Владелец таблицы неизвестен."
+  },
+  {
+    "id": "U03",
+    "file": "services/worker/routes.json",
+    "after": "{\"websocket\":\"inherit\"}",
+    "verdict": "REVIEW",
+    "rule": null,
+    "cycle": null,
+    "note": "Неподдерживаемая форма маршрута."
+  }
+]
