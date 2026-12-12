@@ -1,0 +1,35 @@
+x-ingest: &ingest
+  image: archguard-ingest:local
+  profiles: [tools]
+  user: "0:0"
+  networks: [data]
+  read_only: true
+  tmpfs: ["/tmp:rw,noexec,size=128m"]
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  cap_add: [DAC_OVERRIDE]
+  pids_limit: 96
+  cpus: 2
+  restart: "no"
+
+services:
+  registrar:
+    <<: *ingest
+    secrets: [pg_api]
+    mem_limit: 1g
+    volumes:
+      - ../backend:/app/backend:ro
+      - ../examples/quiz.json:/app/quiz.json:ro
+      - ingest_objects:/objects
+  publisher:
+    <<: *ingest
+    secrets: [pg_ingest, neo4j_auth, qdrant_admin]
+    mem_limit: 2304m
+    volumes:
+      - ../backend:/app/backend:ro
+      - ../examples/quiz.json:/app/quiz.json:ro
+      - ingest_objects:/objects:ro
+      - ${ARCHGUARD_MODEL_DIR:?Use ingest.py}:/model:ro
+
+volumes:
+  ingest_objects: {}

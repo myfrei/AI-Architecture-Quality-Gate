@@ -31,3 +31,7 @@ strict = true
 mypy_path = "backend"
 files = ["backend", "tests", "examples", "infra"]
 explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["onnxruntime", "tokenizers", "pypdfium2"]
+ignore_missing_imports = true

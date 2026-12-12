@@ -1,0 +1,107 @@
+"""Run explicitly inside a disposable publisher job with two reviewed synthetic batches."""
+
+import sys
+import unittest
+from typing import Any
+from unittest.mock import patch
+from uuid import uuid4
+
+from archguard.ingest import indexes
+from archguard.ingest.batch import Rejected
+from archguard.ingest.database import connect, head, load_batch
+from archguard.ingest.publish import publish
+
+
+class PublicationTest(unittest.TestCase):
+    def test_isolation_and_recovery(self) -> None:
+        first, second = sys.argv[1:]
+        with connect("ingest") as db:
+            before = head(db)
+            self.assertIn(before["batch"], (None, first))
+            docs = load_batch(db, first)["documents"]
+            changed = load_batch(db, second)["documents"]
+            self.assertNotEqual(first, second)
+            for key, doc in docs.items():
+                self.assertEqual(doc["sha256"], changed[key]["sha256"])
+            self.assertEqual(docs["adr-cdc"], changed["adr-cdc"])
+            active = publish(first, None)
+            self.assertEqual(active, publish(first, None))
+            views = active["projections"]
+            self.assertEqual(views["TEAM"]["chunks"], 1)
+            self.assertEqual(views["FULL"]["chunks"], 5)
+            facts = db.execute(
+                """
+                SELECT s.label,a.subject,a.predicate,a.object,c.page
+                FROM snapshot_projection sp JOIN scope s ON s.id=sp.scope_id
+                JOIN assertion a ON a.projection_id=sp.projection_id
+                JOIN evidence e ON e.assertion_id=a.id JOIN chunk c ON c.id=e.chunk_id
+                WHERE sp.snapshot_id=%s AND a.state='APPROVED' AND c.crop_hash IS NOT NULL
+            """,
+                (active["snapshot"],),
+            ).fetchall()
+            self.assertEqual(
+                [r[1:] for r in facts if r[0] == "TEAM"], [("CDC-01", "APPLIES_TO", "status", 1)]
+            )
+            self.assertIn(("FULL", "notification.status", "CONSUMED_BY", "worker", 2), facts)
+            self.assertIn(("FULL", "worker", "WRITES", "notification.delivery", 1), facts)
+            self.assertEqual(len(facts), 6)
+            with db.transaction():
+                db.execute("SELECT pg_advisory_xact_lock(hashtextextended('quiz.publish',0))")
+                with self.assertRaisesRegex(Rejected, "PUBLISH_BUSY"):
+                    publish(second, active["snapshot"])
+            with self.assertRaisesRegex(Rejected, "UNKNOWN_BATCH"):
+                publish("0" * 64, active["snapshot"])
+            with self.assertRaisesRegex(Rejected, "STALE_SNAPSHOT"):
+                publish(second, str(uuid4()))
+            self.assertEqual(head(db), active)
+            calls = []
+            request = indexes._request
+
+            def interrupt(
+                host: str,
+                port: int,
+                auth: dict[str, str],
+                path: str,
+                body: dict[str, Any],
+                method: str = "POST",
+            ) -> dict[str, Any]:
+                if host == "qdrant":
+                    calls.append(path)
+                    if method == "PUT" and "/quiz_full_v1/" in path:
+                        raise RuntimeError("Simulated unavailable FULL index")
+                return request(host, port, auth, path, body, method)
+
+            with (
+                patch.object(indexes, "_request", side_effect=interrupt),
+                self.assertRaisesRegex(RuntimeError, "Simulated unavailable FULL index"),
+            ):
+                publish(second, active["snapshot"])
+            self.assertIn("/collections/quiz_team_v1/points/scroll", calls)
+            self.assertEqual(head(db), active)
+            self.assertIsNotNone(
+                db.execute(
+                    """
+                SELECT id FROM snapshot WHERE project_id='quiz' AND batch_id=%s AND status='FAILED'
+            """,
+                    (second,),
+                ).fetchone()
+            )
+            recovered = publish(second, active["snapshot"])
+            self.assertEqual(recovered, publish(second, active["snapshot"]))
+            self.assertNotEqual(active["snapshot"], recovered["snapshot"])
+            self.assertEqual(views["TEAM"], recovered["projections"]["TEAM"])
+            self.assertNotEqual(views["FULL"]["id"], recovered["projections"]["FULL"]["id"])
+            self.assertEqual(head(db), recovered)
+            self.assertEqual(
+                db.execute(
+                    """
+                SELECT status FROM snapshot WHERE id=%s
+            """,
+                    (active["snapshot"],),
+                ).fetchone(),
+                ("RETIRED",),
+            )
+
+
+if __name__ == "__main__":
+    unittest.main(argv=[sys.argv[0]], verbosity=2)

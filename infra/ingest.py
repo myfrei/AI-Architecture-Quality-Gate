@@ -1,0 +1,258 @@
+"""Local operator CLI. Only 'prepare' needs an internet connection."""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+INFRA = Path(__file__).resolve().parent
+REPO = INFRA.parent
+sys.path.insert(0, str(REPO / "backend"))
+sys.path.insert(0, str(REPO))
+
+from infra.stack import StackError, check_secrets  # noqa: E402
+
+from archguard.ingest.config import (  # noqa: E402
+    MAX_BATCH,
+    MAX_BYTES,
+    MODEL_HASHES,
+    MODEL_REVISION,
+    SOURCES,
+)
+
+IMAGE = "archguard-ingest:local"
+MODEL = Path.home() / ".cache" / "archguard" / "multilingual-e5-small" / MODEL_REVISION
+
+
+def checksum(path: Path) -> str:
+    sha = hashlib.sha256()
+    with path.open("rb") as stream:
+        for buf in iter(lambda: stream.read(1024 * 1024), b""):
+            sha.update(buf)
+    return sha.hexdigest()
+
+
+def prepare() -> None:
+    MODEL.mkdir(parents=True, exist_ok=True)
+    for name, expected in MODEL_HASHES.items():
+        dest = MODEL / name
+        if not dest.exists():
+            url = f"https://huggingface.co/intfloat/multilingual-e5-small/resolve/{MODEL_REVISION}/onnx/{name}"
+            with tempfile.NamedTemporaryFile(dir=MODEL) as tmp:
+                subprocess.run(
+                    [
+                        "curl",
+                        "--disable",
+                        "--proto",
+                        "=https",
+                        "--location",
+                        "--fail",
+                        "--retry",
+                        "2",
+                        "--output",
+                        tmp.name,
+                        url,
+                    ],
+                    check=True,
+                    timeout=1800,
+                )
+                if checksum(Path(tmp.name)) != expected:
+                    raise ValueError("Invalid model")
+                os.link(tmp.name, dest)
+        if dest.is_symlink() or checksum(dest) != expected:
+            raise ValueError("Invalid model")
+    subprocess.run(
+        ["docker", "build", "--tag", IMAGE, str(INFRA / "ingest")], check=True, timeout=1800
+    )
+
+
+def job(project: str, *args: str, data: bytes = b"") -> dict[str, Any]:
+    if not re.fullmatch("[a-z0-9][a-z0-9_-]{0,47}", project) or len(data) > MAX_BATCH:
+        raise ValueError("Invalid job")
+    root = Path(
+        os.environ.get("ARCHGUARD_SECRETS_DIR", Path.home() / ".config" / "archguard" / project)
+    )
+    if not root.is_absolute() or root.resolve().is_relative_to(REPO):
+        raise ValueError("Invalid secrets location")
+    check_secrets(root)
+    if not MODEL.is_dir():
+        raise ValueError("Run prepare first")
+    network = subprocess.check_output(
+        ["docker", "network", "inspect", project + "_data", "--format", "{{.Internal}}"], timeout=15
+    )
+    if network.strip() != b"true":
+        raise ValueError("Data network is not internal")
+    service = "registrar" if args[0] == "register" else "publisher"
+    result = subprocess.run(
+        [
+            "docker",
+            "compose",
+            "--project-name",
+            project,
+            "--file",
+            "compose.yaml",
+            "--file",
+            "ingest/compose.yaml",
+            "run",
+            "--rm",
+            "-T",
+            "--no-deps",
+            "--pull",
+            "never",
+            service,
+            *args,
+        ],
+        input=data,
+        stdout=subprocess.PIPE,
+        timeout=300,
+        env=dict(os.environ, ARCHGUARD_SECRETS_DIR=str(root), ARCHGUARD_MODEL_DIR=str(MODEL)),
+        cwd=INFRA,
+        check=True,
+    )
+    return dict(json.loads(result.stdout))
+
+
+def decode(key: str, raw: bytes) -> dict[str, Any]:
+    result = subprocess.run(
+        [
+            "docker",
+            "run",
+            "--rm",
+            "-i",
+            "--pull",
+            "never",
+            "--read-only",
+            "--network",
+            "none",
+            "--tmpfs",
+            "/tmp:rw,noexec,size=128m",
+            "--memory",
+            "1g",
+            "--cpus",
+            "2",
+            "--pids-limit",
+            "64",
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges",
+            "--user",
+            "65532:65532",
+            "--volume",
+            str(REPO / "backend") + ":/app/backend:ro",
+            IMAGE,
+            "extract",
+            key,
+        ],
+        input=raw,
+        stdout=subprocess.PIPE,
+        check=True,
+        timeout=120,
+    )
+    output = json.loads(result.stdout)
+    if output["sha256"] != hashlib.sha256(raw).hexdigest():
+        raise ValueError("Source changed")
+    return dict(output)
+
+
+def ingest(project: str, source: Path, versions: list[str]) -> dict[str, Any]:
+    revisions: dict[str, int] = {}
+    for item in versions:
+        key, _, number = item.partition("=")
+        if key not in SOURCES or key in revisions or not 1 <= int(number) <= 2147483647:
+            raise ValueError("Invalid revision")
+        revisions[key] = int(number)
+    entries = []
+    for key in SOURCES:
+        paths = [
+            source / (key + ext) for ext in (".pdf", ".png") if (source / (key + ext)).exists()
+        ]
+        if len(paths) != 1 or paths[0].is_symlink() or not paths[0].is_file():
+            raise ValueError("Invalid source")
+        with paths[0].open("rb") as stream:
+            raw = stream.read(MAX_BYTES + 1)
+        if not 0 < len(raw) <= MAX_BYTES:
+            raise ValueError("Invalid size")
+        result = decode(key, raw)
+        entries.append(
+            {
+                **result,
+                "key": key,
+                "source": base64.b64encode(raw).decode(),
+                "revision": revisions.get(key, 1),
+            }
+        )
+    draft = job(project, "register", data=json.dumps(entries).encode())
+    root = Path.home() / ".local" / "share" / "archguard" / project
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    previews = Path(tempfile.mkdtemp(prefix="review-", dir=root))
+    for entry in entries:
+        rows = draft["documents"][entry["key"]]["rows"]
+        if len(rows) != len(entry["candidates"]):
+            raise ValueError("Missing evidence")
+        for index, row in enumerate(rows):
+            original = entry["candidates"][index]
+            crop = base64.b64decode(original["crop"], validate=True)
+            sha = hashlib.sha256(crop).hexdigest()
+            if sha != row["crop_hash"] or row["fact"] != original["fact"]:
+                raise ValueError("Evidence mismatch")
+            (previews / (sha + ".png")).write_bytes(crop)
+    (previews / "manifest.json").write_text(
+        json.dumps(draft, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    return {"previews": str(previews), **draft}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--project", default="archguard")
+    commands = parser.add_subparsers(dest="action", required=True)
+    commands.add_parser("prepare")
+    commands.add_parser("status")
+    upload = commands.add_parser("import")
+    upload.add_argument("--sources", type=Path, default=REPO / "examples" / "sources")
+    upload.add_argument("--revision", action="append", default=[], metavar="KEY=N")
+    publish = commands.add_parser("publish")
+    publish.add_argument("--confirm", required=True, metavar="SHA256")
+    publish.add_argument("--previous", required=True, metavar="UUID|first")
+    args = parser.parse_args()
+    os.umask(0o077)
+    try:
+        if args.action == "prepare":
+            prepare()
+            return 0
+        if args.action == "import":
+            result = ingest(args.project, args.sources, args.revision)
+        elif args.action == "publish":
+            if not re.fullmatch("[0-9a-f]{64}", args.confirm):
+                parser.error("Expected the complete batch SHA-256")
+            previous = "first" if args.previous == "first" else str(UUID(args.previous))
+            result = job(args.project, "publish", args.confirm, previous)
+        else:
+            result = job(args.project, "status")
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        StackError,
+        subprocess.SubprocessError,
+    ) as exc:
+        print("ArchGuard:", args.action, "failed", type(exc).__name__, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
