@@ -39,6 +39,14 @@ BEGIN
             OR has_any_column_privilege(login, 'schema_migration', 'SELECT,INSERT,UPDATE')
             OR has_table_privilege(login, 'schema_migration', 'DELETE,TRUNCATE')
             OR has_any_column_privilege(login, 'membership', 'INSERT,UPDATE')
+            OR has_any_column_privilege(login, 'subject_revision', 'INSERT,UPDATE')
+            OR has_table_privilege(login, 'subject_revision', 'DELETE,TRUNCATE')
+            OR has_any_column_privilege(login, 'local_identity', 'INSERT,UPDATE')
+            OR has_table_privilege(login, 'local_identity', 'DELETE,TRUNCATE')
+            OR (login <> 'archguard_api' AND has_any_column_privilege(login, 'local_identity', 'SELECT'))
+            OR (login <> 'archguard_api' AND has_any_column_privilege(login, 'import_candidate', 'SELECT'))
+            OR (login <> 'archguard_agent' AND has_any_column_privilege(login, 'review_input', 'SELECT'))
+            OR (login <> 'archguard_agent' AND has_any_column_privilege(login, 'review_output', 'INSERT,UPDATE'))
             OR has_any_column_privilege(login, 'ingest_batch', 'UPDATE')
             OR has_table_privilege(login, 'ingest_batch', 'DELETE,TRUNCATE')
             OR (login <> 'archguard_api' AND has_any_column_privilege(login, 'ingest_batch', 'INSERT'))
@@ -58,6 +66,11 @@ BEGIN
     INSERT INTO app_role (project_id, name) VALUES (p, 'architect') RETURNING id INTO role_a;
     INSERT INTO membership VALUES (p, actor, role_a);
     INSERT INTO role_scope VALUES (p, role_a, team), (p, role_a, full_scope);
+    UPDATE app_role SET capabilities = ARRAY['review'] WHERE id = role_a;
+    IF (SELECT version FROM subject_revision WHERE project_id=p AND subject_id=actor)
+        IS DISTINCT FROM 4 THEN
+        RAISE EXCEPTION 'Permission changes did not invalidate prior grants';
+    END IF;
 
     BEGIN
         INSERT INTO role_scope VALUES (p, role_a, other_scope);

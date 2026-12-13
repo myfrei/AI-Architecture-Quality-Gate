@@ -14,7 +14,7 @@ from .models import digest
 Database = psycopg.Connection[tuple[Any, ...]]
 
 
-def connect(role: str) -> Database:
+def connect(role: str, *, queue_writer: bool = False) -> Database:
     if role not in {"api", "ingest", "agent"}:
         raise ValueError("Invalid role")
     return psycopg.connect(
@@ -25,7 +25,7 @@ def connect(role: str) -> Database:
         autocommit=True,
         connect_timeout=5,
         options="-c search_path=archguard,pg_catalog -c statement_timeout=30000 -c lock_timeout=5000"
-        + (" -c default_transaction_read_only=on" if role == "agent" else ""),
+        + (" -c default_transaction_read_only=on" if role == "agent" and not queue_writer else ""),
     )
 
 

@@ -112,3 +112,12 @@ class TopologyTests(unittest.TestCase):
         self.port["URL"] = "0.0.0.0"
         with self.assertRaises(stack.StackError):
             stack.verify_services(self.rows, "test", 8088)
+
+    def test_api_only_allows_an_offline_decoder_and_private_workers(self) -> None:
+        for service in stack.API_SERVICES:
+            network = "none" if service == "decoder" else "test_data"
+            self.rows.append(self.rows[0] | {"Service": service, "Networks": network})
+        stack.verify_services(self.rows, "test", 8088, api=True)
+        next(r for r in self.rows if r["Service"] == "decoder")["Networks"] = "test_data"
+        with self.assertRaises(stack.StackError):
+            stack.verify_services(self.rows, "test", 8088, api=True)

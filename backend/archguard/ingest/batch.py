@@ -73,6 +73,47 @@ def candidate(value: dict[str, Any], key: str) -> Candidate:
     return fact
 
 
+def prepare_document(
+    key: str, revision: int, raw: bytes, extracted: dict[str, Any], *, root: Path = OBJECTS
+) -> dict[str, Any]:
+    """Accept only a bounded set of candidates tied to this exact uploaded object."""
+    warnings = extracted["warnings"]
+    candidates = extracted["candidates"]
+    if (
+        key not in SOURCES
+        or type(revision) is not int
+        or not 1 <= revision <= 2147483647
+        or not isinstance(warnings, list)
+        or len(warnings) > 32
+        or not all(re.fullmatch("[A-Z_]{1,64}", s) for s in warnings)
+        or not isinstance(candidates, list)
+        or len(candidates) > MAX_FACTS
+    ):
+        raise Rejected("INVALID_SOURCE_METADATA")
+    if (
+        not 0 < len(raw) <= MAX_BYTES
+        or not raw.startswith((PNG, b"%PDF-"))
+        or hashlib.sha256(raw).hexdigest() != extracted["sha256"]
+    ):
+        raise Rejected("INVALID_SOURCE_HASH")
+    rows = []
+    budget = MAX_BYTES
+    for row in candidates:
+        fact = candidate(row["fact"], key)
+        crop = base64.b64decode(row["crop"], validate=True)
+        budget -= len(crop)
+        if budget < 0 or not crop.startswith(PNG):
+            raise Rejected("INVALID_EVIDENCE")
+        rows.append({"fact": asdict(fact), "crop_hash": store(crop, root)})
+    return {
+        "revision": revision,
+        "sha256": store(raw, root),
+        "scope": SOURCES[key][0],
+        "rows": rows,
+        "warnings": warnings,
+    }
+
+
 def make_batch(
     entries: list[dict[str, Any]], rule: dict[str, Any], root: Path = OBJECTS
 ) -> dict[str, Any]:
@@ -83,39 +124,11 @@ def make_batch(
     count = 0
     for entry in entries:
         key = entry["key"]
-        revision = entry["revision"]
-        warnings = entry["warnings"]
-        if (
-            type(revision) is not int
-            or not 1 <= revision <= 2147483647
-            or not isinstance(warnings, list)
-            or len(warnings) > 32
-            or not all(re.fullmatch("[A-Z_]{1,64}", s) for s in warnings)
-        ):
-            raise Rejected("INVALID_SOURCE_METADATA")
+        count += len(entry["candidates"])
+        if count > MAX_FACTS:
+            raise Rejected("INVALID_EVIDENCE")
         raw = base64.b64decode(entry["source"], validate=True)
-        if (
-            not raw.startswith((PNG, b"%PDF-"))
-            or hashlib.sha256(raw).hexdigest() != entry["sha256"]
-        ):
-            raise Rejected("INVALID_SOURCE_HASH")
-        rows = []
-        budget = MAX_BYTES
-        for row in entry["candidates"]:
-            count += 1
-            fact = candidate(row["fact"], key)
-            crop = base64.b64decode(row["crop"], validate=True)
-            budget -= len(crop)
-            if count > MAX_FACTS or budget < 0 or not crop.startswith(PNG):
-                raise Rejected("INVALID_EVIDENCE")
-            rows.append({"fact": asdict(fact), "crop_hash": store(crop, root)})
-        docs[key] = {
-            "revision": revision,
-            "sha256": store(raw, root),
-            "scope": SOURCES[key][0],
-            "rows": rows,
-            "warnings": warnings,
-        }
+        docs[key] = prepare_document(key, entry["revision"], raw, entry, root=root)
         if key in ROUTE_SOURCES and entry.get("complete") is True:
             docs[key]["complete"] = True
     return {"documents": docs, "policy": rule, "model": MODEL_VERSION}

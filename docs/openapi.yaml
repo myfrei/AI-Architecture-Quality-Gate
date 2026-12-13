@@ -1,0 +1,283 @@
+openapi: 3.1.0
+info:
+  title: ArchGuard
+  version: 1.0.0
+  description: |
+    Локальный API проекта Quiz. Оператор выдаёт непрозрачный Bearer-токен.
+    Сервер определяет владельца, текущие права и область по данным PostgreSQL.
+    JSON ограничен 512 КиБ. Ответы запрещено кешировать.
+    Куратор A работает в FULL и публикует документы. Разработчик B получает свои результаты TEAM.
+servers:
+  - url: http://127.0.0.1:8088
+security:
+  - session: []
+paths:
+  /v1/imports:
+    post:
+      operationId: importDocument
+      summary: Принять один источник в карантин с проверкой права загрузки
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file, project_id, scope_id, doc_key, revision]
+              properties:
+                file: {type: string, format: binary, description: PDF или PNG до 10 МиБ}
+                project_id: {const: quiz}
+                scope_id: {enum: [TEAM, FULL], description: Область документа по каталогу Quiz}
+                doc_key: {enum: [adr-cdc, ownership, connector-table, delivery-flow, sockets]}
+                revision: {type: integer, minimum: 1, maximum: 2147483647}
+      responses:
+        '202':
+          description: Возвращён черновик после синхронного распознавания в изолированном процессе
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Import'}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/imports/{import_id}:
+    parameters:
+      - {name: import_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getImport
+      summary: Прочитать распознанные кандидаты в разрешённой области
+      responses:
+        '200':
+          description: Состояние и факты для подтверждения
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Import'}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/snapshots:
+    post:
+      operationId: publishSnapshot
+      summary: Утвердить полный набор фактов и запустить публикацию нового снимка
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [project_id, previous_id, imports, approved, ruleset]
+              properties:
+                project_id: {const: quiz}
+                previous_id: {type: [string, 'null'], format: uuid}
+                imports: {type: array, minItems: 5, maxItems: 5, uniqueItems: true, items: {type: string, format: uuid}}
+                approved: {type: array, minItems: 1, maxItems: 128, uniqueItems: true, items: {type: string, format: uuid}}
+                ruleset: {const: quiz-v1, description: Утверждение всех фактов и полноты двух реестров маршрутов}
+      responses:
+        '202':
+          description: Версия готовится. Предыдущий снимок активен до завершения сверки.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Snapshot'}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/snapshots/{snapshot_id}:
+    get:
+      operationId: getSnapshot
+      summary: Узнать результат индексации
+      parameters:
+        - {name: snapshot_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Состояние версии для куратора
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Snapshot'}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/reviews:
+    post:
+      operationId: submitReview
+      summary: Проверить патч на активном снимке. Субъект и область определяются сервером.
+      parameters:
+        - {name: Idempotency-Key, required: true, in: header, schema: {type: string, pattern: '^[!-~]{8,128}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReviewRequest'}
+      responses:
+        '200':
+          description: Повтор запроса с тем же ключом и содержимым. Завершённый результат доступен после повторной проверки полномочий.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Report'}
+        '202':
+          description: Задание принято или найдено по ключу
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Ticket'}
+        '409': {$ref: '#/components/responses/Failure'}
+        '422': {$ref: '#/components/responses/Failure'}
+        '429': {$ref: '#/components/responses/Failure'}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/reviews/{review_id}:
+    get:
+      operationId: getReview
+      summary: Получить только собственный результат в действующей области доступа
+      parameters:
+        - {name: review_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Задание либо завершённая проверка
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/Ticket'}
+                  - {$ref: '#/components/schemas/Report'}
+        '404': {$ref: '#/components/responses/Failure'}
+        '409': {$ref: '#/components/responses/Failure'}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/evidence/{evidence_id}:
+    get:
+      operationId: getEvidence
+      summary: Отдать вырезку после проверки членства, текущих прав и связи с отчётом или импортом
+      parameters:
+        - {name: evidence_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Вырезка в пределах разрешённой области
+          content:
+            image/png:
+              schema: {type: string, format: binary}
+        '404': {$ref: '#/components/responses/Failure'}
+        default: {$ref: '#/components/responses/Failure'}
+components:
+  securitySchemes:
+    session: {type: http, scheme: bearer}
+  responses:
+    Failure:
+      description: |
+        401 — недействительный токен. 404 — ресурс отсутствует или недоступен.
+        409 — конфликт ключа, версии или публикации. 413 — превышен размер.
+        422 — ошибка входных данных. 429 — занятые обработчики или очередь.
+        503 — сервис или активный снимок недоступен. Ошибка не содержит текста запроса.
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [code, request_id]
+            properties:
+              code: {enum: [UNAUTHENTICATED, NOT_FOUND, REJECTED, INVALID_INPUT, CONFLICT, STALE, CAPACITY, UNAVAILABLE]}
+              request_id: {type: string, format: uuid}
+  schemas:
+    Key: {type: string, pattern: '^[a-zA-Z0-9._-]{1,80}$'}
+    SHA: {type: string, pattern: '^[0-9a-f]{64}$'}
+    Snapshot:
+      type: object
+      additionalProperties: false
+      required: [snapshot_id, status]
+      properties:
+        snapshot_id: {type: string, format: uuid}
+        status: {enum: [BUILDING, ACTIVE, RETIRED, FAILED]}
+    Import:
+      type: object
+      additionalProperties: false
+      required: [import_id, status, candidates]
+      properties:
+        import_id: {type: string, format: uuid}
+        status: {enum: [PENDING, FAILED]}
+        candidates:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, assertion, source]
+            properties:
+              id: {type: string, format: uuid}
+              assertion: {type: string, maxLength: 512}
+              source: {$ref: '#/components/schemas/Source'}
+    Source:
+      type: object
+      additionalProperties: false
+      required: [id, document, revision, page, bbox]
+      properties:
+        id: {type: string, format: uuid}
+        document: {$ref: '#/components/schemas/Key'}
+        revision: {type: integer, minimum: 1}
+        page: {type: integer, minimum: 1}
+        bbox:
+          description: Координаты левого верхнего и правого нижнего углов от 0 до 1
+          type: array
+          minItems: 4
+          maxItems: 4
+          items: {type: number, minimum: 0, maximum: 1}
+    ReviewRequest:
+      type: object
+      additionalProperties: false
+      required: [project_id, base_sha, head_sha, task, diff]
+      properties:
+        project_id: {const: quiz}
+        base_sha: {$ref: '#/components/schemas/SHA'}
+        head_sha: {$ref: '#/components/schemas/SHA'}
+        task: {type: string, minLength: 1, maxLength: 2000}
+        diff: {type: string, minLength: 1, maxLength: 65536, description: Unified diff до 65536 байт UTF-8}
+    Ticket:
+      type: object
+      additionalProperties: false
+      required: [review_id, status]
+      properties:
+        review_id: {type: string, format: uuid}
+        status: {enum: [QUEUED, RUNNING, FAILED]}
+    Report:
+      type: object
+      additionalProperties: false
+      required: [review_id, status, head_sha, scope, revision, verdict, findings, explanation_mode]
+      properties:
+        review_id: {type: string, format: uuid}
+        status: {const: DONE}
+        head_sha: {$ref: '#/components/schemas/SHA'}
+        scope: {enum: [TEAM, FULL]}
+        revision: {type: string, description: Непрозрачный маркер версии видимой проекции}
+        verdict: {enum: [PASS, REVIEW, BLOCK]}
+        capture_cycle:
+          description: Отдельная диагностика для затронутого коннектора, если доступна в этой области
+          enum: [PRESENT, ABSENT, UNKNOWN]
+        explanation_mode: {const: TEMPLATE}
+        findings:
+          type: array
+          items: {$ref: '#/components/schemas/Finding'}
+      allOf:
+        - if: {properties: {scope: {const: TEAM}}}
+          then:
+            not: {required: [capture_cycle]}
+            properties:
+              findings:
+                items:
+                  not: {required: [path]}
+                  properties: {rule: {enum: [CDC-01, DB-01]}}
+        - if: {properties: {verdict: {const: BLOCK}}}
+          then:
+            properties:
+              findings:
+                contains: {properties: {outcome: {const: VIOLATION}}}
+        - if: {properties: {verdict: {const: PASS}}}
+          then: {properties: {findings: {maxItems: 0}}}
+        - if: {properties: {verdict: {const: REVIEW}}}
+          then:
+            properties:
+              findings:
+                minItems: 1
+                items: {properties: {outcome: {const: UNCERTAIN}}}
+    Finding:
+      type: object
+      additionalProperties: false
+      required: [outcome, file, line, reason, sources]
+      properties:
+        outcome: {enum: [VIOLATION, UNCERTAIN]}
+        rule: {enum: [CDC-01, DB-01, WS-01]}
+        file: {type: string, maxLength: 256}
+        line: {type: integer, minimum: 1}
+        reason: {type: string, maxLength: 800}
+        path: {type: array, maxItems: 5, items: {type: string}}
+        sources: {type: array, items: {$ref: '#/components/schemas/Source'}}
+      allOf:
+        - if: {properties: {outcome: {const: VIOLATION}}}
+          then: {required: [rule], properties: {sources: {minItems: 1}}}
+        - if: {required: [path]}
+          then: {properties: {path: {minItems: 5}, sources: {minItems: 2}}}

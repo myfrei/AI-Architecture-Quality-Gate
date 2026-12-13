@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 INFRA = Path(__file__).resolve().parent
+API_SERVICES = ("decoder", "api", "review-worker", "publication-worker")
 DATABASES = ("postgres", "neo4j", "qdrant")
 KEYS = (
     "pg_admin",
@@ -73,8 +74,12 @@ def initialize(root: Path) -> None:
     check_secrets(root)
 
 
-def verify_services(rows: list[dict[str, Any]], project: str, port: int) -> None:
+def verify_services(
+    rows: list[dict[str, Any]], project: str, port: int, *, api: bool = False
+) -> None:
     required = {*DATABASES, "gateway"}
+    if api:
+        required.update(API_SERVICES)
     if {r["Service"] for r in rows} != required or len(rows) != len(required):
         raise StackError("Expected one healthy container for each service")
     for row in rows:
@@ -82,7 +87,8 @@ def verify_services(rows: list[dict[str, Any]], project: str, port: int) -> None
         if row["State"] != "running" or row["Health"] != "healthy":
             raise StackError(f"{service} is not healthy")
         network = "control" if service == "gateway" else "data"
-        if row["Networks"] != f"{project}_{network}":
+        expected_network = "none" if service == "decoder" else f"{project}_{network}"
+        if row["Networks"] != expected_network:
             raise StackError(f"Unexpected network for {service}")
         ports = [
             (p["URL"], p["PublishedPort"], p["TargetPort"], p["Protocol"])
@@ -94,7 +100,7 @@ def verify_services(rows: list[dict[str, Any]], project: str, port: int) -> None
             raise StackError(f"Unexpected port mapping for {service}")
 
 
-def probe_gateway(port: int) -> None:
+def probe_gateway(port: int, *, api: bool = False) -> None:
     conn = HTTPConnection("127.0.0.1", port, timeout=5)
     try:
         conn.request("GET", "/healthz")
@@ -104,16 +110,51 @@ def probe_gateway(port: int) -> None:
             "status": "ok",
         }:
             raise StackError("Unexpected gateway response")
+        if api:
+            conn.request("GET", "/v1/reviews/00000000-0000-0000-0000-000000000000")
+            denial = conn.getresponse()
+            if (
+                denial.status != 401
+                or "no-store" not in denial.getheader("Cache-Control", "")
+                or json.loads(denial.read(1024)).get("code") != "UNAUTHENTICATED"
+            ):
+                raise StackError("Expected an authentication challenge from the API")
     finally:
         conn.close()
 
 
-def execute(action: str, project: str, root: Path, port: int) -> None:
+def execute(action: str, project: str, root: Path, port: int, *, api: bool = False) -> None:
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,47}", project) or not 1 <= port <= 65535:
         raise StackError("Invalid project name or port")
     if not root.is_absolute() or root.resolve().is_relative_to(INFRA.parent):
         raise StackError("Use an absolute secrets directory outside the repository")
     env = dict(os.environ, ARCHGUARD_SECRETS_DIR=str(root), ARCHGUARD_PORT=str(port))
+    if api or action == "prepare":
+        sys.path.insert(0, str(INFRA.parent))
+        from infra.ingest import MODEL, RERANKER, prepare
+
+        if action == "prepare":
+            prepare()
+            subprocess.run(
+                [
+                    "docker",
+                    "build",
+                    "--pull=false",
+                    "-t",
+                    "archguard-api:local",
+                    str(INFRA / "api"),
+                ],
+                check=True,
+                timeout=900,
+            )
+            return
+        if action == "up" and not all(
+            (root_dir / name).is_file()
+            for root_dir in (MODEL, RERANKER)
+            for name in ("model.onnx", "tokenizer.json")
+        ):
+            raise StackError("Run stack.py prepare before starting the API")
+        env.update(ARCHGUARD_MODEL_DIR=str(MODEL), ARCHGUARD_RERANK_DIR=str(RERANKER))
 
     def docker(*args: str, capture: bool = False) -> str:
         result = subprocess.run(
@@ -134,6 +175,7 @@ def execute(action: str, project: str, root: Path, port: int) -> None:
             project,
             "--file",
             "compose.yaml",
+            *(("--file", "api/compose.yaml") if api else ()),
             *args,
             capture=capture,
         )
@@ -154,6 +196,10 @@ def execute(action: str, project: str, root: Path, port: int) -> None:
         initialize(root)
         print(f"Credentials ready in {root}")
         return
+    if not api and action in {"up", "stop"}:
+        services = compose("ps", "--all", "--services", capture=True).splitlines()
+        if set(services).intersection(API_SERVICES):
+            raise StackError("This project includes API services. Repeat with --api.")
     if action == "stop":
         compose("stop")
         return
@@ -177,9 +223,19 @@ def execute(action: str, project: str, root: Path, port: int) -> None:
     compose("exec", "-T", "neo4j", "bash", "/opt/schema/run.sh", mode)
     compose(*job, "vectors", mode)
     if action == "up":
-        compose("up", "-d", "--wait", "--pull", "never", "gateway")
+        compose(
+            "up",
+            "-d",
+            "--wait",
+            "--wait-timeout",
+            "120",
+            "--pull",
+            "never",
+            "gateway",
+            *(API_SERVICES if api else ()),
+        )
     status = compose("ps", "--format", "json", capture=True)
-    verify_services([json.loads(s) for s in status.splitlines() if s], project, port)
+    verify_services([json.loads(s) for s in status.splitlines() if s], project, port, api=api)
     if (
         docker(
             "network", "inspect", f"{project}_data", "--format", "{{.Internal}}", capture=True
@@ -187,20 +243,23 @@ def execute(action: str, project: str, root: Path, port: int) -> None:
         != "true"
     ):
         raise StackError("Data network must be internal")
-    probe_gateway(port)
+    probe_gateway(port, api=api)
     print(f"ArchGuard: OK  http://127.0.0.1:{port}/healthz")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run the local ArchGuard data services.")
-    parser.add_argument("action", choices=("init", "pull", "up", "check", "status", "stop"))
+    parser.add_argument(
+        "action", choices=("init", "pull", "prepare", "up", "check", "status", "stop")
+    )
+    parser.add_argument("--api", action="store_true", help="Include the API and background workers")
     parser.add_argument("--project", default="archguard")
     parser.add_argument("--port", type=int, default=os.getenv("ARCHGUARD_PORT", "8088"))
     args = parser.parse_args()
     default_root = Path.home() / ".config" / "archguard" / args.project
     root = Path(os.getenv("ARCHGUARD_SECRETS_DIR", str(default_root)))
     try:
-        execute(args.action, args.project, root, args.port)
+        execute(args.action, args.project, root, args.port, api=args.api)
     except subprocess.CalledProcessError as exc:
         print(f"Compose or Docker failed (exit {exc.returncode})", file=sys.stderr)
         return 1
