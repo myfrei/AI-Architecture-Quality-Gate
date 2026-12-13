@@ -38,6 +38,12 @@ def build(case_id: str) -> dict[str, str]:
     }
 
 
+def catalog() -> dict[str, dict[str, str]]:
+    """Export the inputs for the public demo, without evaluator metadata."""
+    cases = json.loads((HERE / "cases.json").read_text(encoding="utf-8"))
+    return {case["id"]: build(case["id"]) for case in cases}
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Собрать синтетический запрос ArchGuard.")
     parser.add_argument("case_id", metavar="ID")

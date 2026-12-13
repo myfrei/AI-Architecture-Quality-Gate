@@ -21,6 +21,7 @@ x-health: &health
 services:
   decoder:
     image: archguard-api:local
+    init: true
     pull_policy: never
     entrypoint: ["python", "-m", "archguard.api.decoder"]
     network_mode: none
@@ -59,6 +60,7 @@ services:
   review-worker:
     <<: *service
     image: archguard-agent:local
+    init: true
     entrypoint: ["python", "-m", "archguard.api.worker"]
     mem_limit: 3g
     secrets: [pg_agent, neo4j_auth, qdrant_reader]
@@ -74,6 +76,7 @@ services:
 
   publication-worker:
     <<: *service
+    init: true
     entrypoint: ["python", "-m", "archguard.api.publisher"]
     mem_limit: 2304m
     secrets: [pg_ingest, neo4j_auth, qdrant_admin]
@@ -87,6 +90,8 @@ services:
       test: ["CMD", "python", "-c", "import os,time,sys; sys.exit(time.time()-os.stat('/tmp/ready').st_mtime>180)"]
 
   gateway:
+    image: archguard-gateway:local
+    pull_policy: never
     depends_on:
       api: {condition: service_healthy}
     volumes:

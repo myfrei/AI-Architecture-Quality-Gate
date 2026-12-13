@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ArchGuard
-  version: 1.1.0
+  version: 1.2.0
   description: |
     Локальный API проекта Quiz. Оператор выдаёт непрозрачный Bearer-токен.
     Сервер определяет владельца, текущие права и область по данным PostgreSQL.
@@ -12,6 +12,28 @@ servers:
 security:
   - session: []
 paths:
+  /v1/workspace:
+    get:
+      operationId: getWorkspace
+      summary: Получить разрешённые действия и редакцию доступной проекции Quiz
+      responses:
+        '200':
+          description: Текущее рабочее пространство участника
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Workspace'}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/examples:
+    get:
+      operationId: getExamples
+      summary: Получить учебные запросы для проверки патчей Quiz
+      responses:
+        '200':
+          description: Синтетические патчи и задачи без эталонных решений
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Examples'}
+        default: {$ref: '#/components/responses/Failure'}
   /v1/imports:
     post:
       operationId: importDocument
@@ -168,6 +190,51 @@ components:
   schemas:
     Key: {type: string, pattern: '^[a-zA-Z0-9._-]{1,80}$'}
     SHA: {type: string, pattern: '^[0-9a-f]{64}$'}
+    Workspace:
+      type: object
+      additionalProperties: false
+      required: [project_id, scope, capabilities, access_tag, revision]
+      properties:
+        project_id: {const: quiz}
+        scope: {enum: [TEAM, FULL]}
+        capabilities:
+          type: array
+          uniqueItems: true
+          contains: {const: review}
+          items: {enum: [review, import, publish]}
+        access_tag:
+          description: Непрозрачный маркер прав участника. При смене маркера клиент очищает состояние.
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        revision:
+          description: Редакция видимой проекции или null до первой публикации
+          type: [string, 'null']
+        active_snapshot_id:
+          description: Значение previous_id для следующей публикации. Доступно только куратору.
+          type: [string, 'null']
+          format: uuid
+      allOf:
+        - if: {properties: {scope: {const: TEAM}}}
+          then: {properties: {capabilities: {items: {const: review}}}}
+        - if: {properties: {capabilities: {contains: {const: publish}}}}
+          then: {required: [active_snapshot_id]}
+          else: {not: {required: [active_snapshot_id]}}
+    Examples:
+      type: object
+      additionalProperties: false
+      required: [examples]
+      properties:
+        examples:
+          type: array
+          minItems: 15
+          maxItems: 15
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, request]
+            properties:
+              id: {type: string, pattern: '^(P0[1-9]|P1[0-2]|U0[1-3])$'}
+              request: {$ref: '#/components/schemas/ReviewRequest'}
     Snapshot:
       type: object
       additionalProperties: false

@@ -96,9 +96,12 @@ with connect('api') as db:
     print("FULL revision changed, TEAM stable: OK", flush=True)
 
     a = demo.review("A", "P01", uuid4().hex)
+    before_a, before_b = demo.workspaces()
     job = running()
     try:
         access.execute(project, "suspend", "A")
+        demo.call("A", "workspace", 404)
+        demo.call("A", "examples", 404)
         demo.call("A", "reviews/" + job, 404)
         demo.call("A", "reviews/" + a["review_id"], 404)
         demo.call("A", crop(a), 404)
@@ -111,6 +114,9 @@ with connect('api') as db:
             raise TimeoutError("Expected a stale job without a saved report")
     finally:
         access.execute(project, "restore", "A")
+    after_a, after_b = demo.workspaces()
+    check(before_a["access_tag"] != after_a["access_tag"], "Regrant reused the access tag")
+    check(before_b == after_b, "Curator regrant changed the developer workspace")
     demo.call("A", "reviews/" + a["review_id"], 404)
     demo.call("A", crop(a), 404)
     print("Revocation in flight and after regrant: OK", flush=True)

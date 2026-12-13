@@ -123,6 +123,15 @@ def probe_gateway(port: int, *, api: bool = False) -> None:
         }:
             raise StackError("Unexpected gateway response")
         if api:
+            conn.request("GET", "/")
+            page = conn.getresponse()
+            if (
+                page.status != 200
+                or page.getheader("Content-Type", "").split(";")[0] != "text/html"
+                or "connect-src 'self'" not in page.getheader("Content-Security-Policy", "")
+                or b'src="/assets/' not in page.read(8192)
+            ):
+                raise StackError("Expected the local ArchGuard UI at the gateway")
             conn.request("GET", "/v1/reviews/00000000-0000-0000-0000-000000000000")
             denial = conn.getresponse()
             if (
@@ -162,15 +171,23 @@ def execute(
 
         if action == "prepare":
             prepare()
-            for component in ("api", "agent"):
+            for component, context in (
+                ("api", INFRA / "api"),
+                ("agent", INFRA / "agent"),
+                ("gateway", INFRA.parent / "frontend"),
+            ):
+                options = []
+                if component == "api":
+                    options = ["--build-context", f"fixtures={INFRA.parent / 'examples'}"]
                 subprocess.run(
                     [
                         "docker",
                         "build",
                         "--pull=false",
+                        *options,
                         "-t",
                         f"archguard-{component}:local",
-                        str(INFRA / component),
+                        str(context),
                     ],
                     check=True,
                     timeout=900,
