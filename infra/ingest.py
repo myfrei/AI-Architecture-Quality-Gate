@@ -119,6 +119,8 @@ def job(project: str, *args: str, data: bytes = b"") -> dict[str, Any]:
             "compose.yaml",
             "--file",
             "ingest/compose.yaml",
+            "--file",
+            "api/compose.yaml",
             "run",
             "--rm",
             "-T",

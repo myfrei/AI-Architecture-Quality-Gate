@@ -1,0 +1,98 @@
+x-service: &service
+  image: archguard-api:local
+  pull_policy: never
+  user: "0:0"
+  networks: [data]
+  read_only: true
+  tmpfs: ["/tmp:rw,noexec,size=128m"]
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  cap_add: [DAC_OVERRIDE]
+  pids_limit: 96
+  cpus: 2
+  restart: unless-stopped
+
+x-health: &health
+  interval: 5s
+  timeout: 4s
+  retries: 6
+  start_period: 15s
+
+services:
+  decoder:
+    image: archguard-api:local
+    pull_policy: never
+    entrypoint: ["python", "-m", "archguard.api.decoder"]
+    network_mode: none
+    user: "65532:65532"
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,size=128m"]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: 1g
+    pids_limit: 64
+    cpus: 2
+    restart: unless-stopped
+    volumes:
+      - ../backend:/app/backend:ro
+      - decoder_socket:/ipc
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "test -S /ipc/decoder/extract.sock"]
+
+  api:
+    <<: *service
+    secrets: [pg_api]
+    mem_limit: 768m
+    depends_on:
+      decoder: {condition: service_healthy}
+    volumes:
+      - ../backend:/app/backend:ro
+      - ../examples/quiz.json:/app/quiz.json:ro
+      - ingest_objects:/objects
+      - http_socket:/http
+      - decoder_socket:/ipc:ro
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import socket; s=socket.socket(socket.AF_UNIX); s.connect('/http/api.sock')"]
+
+  review-worker:
+    <<: *service
+    entrypoint: ["python", "-m", "archguard.api.worker"]
+    mem_limit: 3g
+    secrets: [pg_agent, neo4j_auth, qdrant_reader]
+    volumes:
+      - ../backend:/app/backend:ro
+      - ../examples/quiz.json:/app/quiz.json:ro
+      - ../examples/services.json:/app/services.json:ro
+      - ${ARCHGUARD_MODEL_DIR:?Use stack.py}:/model:ro
+      - ${ARCHGUARD_RERANK_DIR:?Use stack.py}:/reranker:ro
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import os,time,sys; sys.exit(time.time()-os.stat('/tmp/ready').st_mtime>90)"]
+
+  publication-worker:
+    <<: *service
+    entrypoint: ["python", "-m", "archguard.api.publisher"]
+    mem_limit: 2304m
+    secrets: [pg_ingest, neo4j_auth, qdrant_admin]
+    volumes:
+      - ../backend:/app/backend:ro
+      - ../examples/quiz.json:/app/quiz.json:ro
+      - ingest_objects:/objects:ro
+      - ${ARCHGUARD_MODEL_DIR:?Use stack.py}:/model:ro
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import os,time,sys; sys.exit(time.time()-os.stat('/tmp/ready').st_mtime>180)"]
+
+  gateway:
+    depends_on:
+      api: {condition: service_healthy}
+    volumes:
+      - ./api/nginx.conf:/etc/nginx/nginx.conf:ro
+      - http_socket:/http:ro
+
+volumes:
+  ingest_objects: {}
+  http_socket: {}
+  decoder_socket: {}

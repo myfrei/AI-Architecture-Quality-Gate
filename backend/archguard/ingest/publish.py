@@ -1,6 +1,7 @@
 """Build immutable indexes first. Only the final SQL transaction changes visibility."""
 
 import hashlib
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID, uuid4, uuid5
@@ -158,7 +159,12 @@ def persist(db: Database, view: Projection, actor: UUID) -> None:
 
 
 def activate(
-    db: Database, snapshot: UUID, previous: str | None, actor: UUID, views: list[Projection]
+    db: Database,
+    snapshot: UUID,
+    previous: str | None,
+    actor: UUID,
+    views: list[Projection],
+    authorize: Callable[[Database], None] | None = None,
 ) -> None:
     with db.transaction():
         if curator(db) != actor or len(views) != 2:
@@ -172,6 +178,8 @@ def activate(
             """,
                 (snapshot, view.scope_id, view.id),
             )
+        if authorize is not None:
+            authorize(db)
         if previous:
             db.execute(
                 "UPDATE snapshot SET status='RETIRED' WHERE id=%s AND status='ACTIVE'", (previous,)
@@ -196,7 +204,65 @@ def activate(
         )
 
 
-def publish(batch_id: str, previous: str | None) -> dict[str, Any]:
+def _claim(db: Database, pending: UUID, batch_id: str, previous: str | None) -> tuple[Any, ...]:
+    # The session lock dies with the worker. A replacement builds fresh index
+    # identities for the reserved snapshot without adopting partial writes.
+    row = db.execute(
+        """
+        UPDATE snapshot SET publish_attempt=publish_attempt+1
+        WHERE project_id='quiz' AND id=%s AND publication_epoch IS NOT NULL
+          AND status='BUILDING' AND publish_attempt<2 AND batch_id=%s
+          AND previous_id IS NOT DISTINCT FROM %s
+        RETURNING confirmed_by,rule_hash,model_version,manifest_hash
+    """,
+        (pending, batch_id, previous),
+    ).fetchone()
+    if row is None:
+        db.execute(
+            """
+            UPDATE snapshot SET status='FAILED'
+            WHERE id=%s AND status='BUILDING' AND publish_attempt=2
+        """,
+            (pending,),
+        )
+        raise Rejected("STALE_SNAPSHOT")
+    return row
+
+
+def _reserve_cli(
+    db: Database, batch_id: str, previous: str | None, rule_hash: str, actor: UUID
+) -> UUID:
+    if db.execute("""
+        SELECT 1 FROM snapshot WHERE project_id='quiz' AND status='BUILDING'
+            AND publication_epoch IS NOT NULL
+    """).fetchone():
+        raise Rejected("PUBLISH_BUSY")
+    snapshot = uuid4()
+    with db.transaction():
+        # Only abandoned CLI attempts can be retired under this lock.
+        db.execute("""
+            UPDATE snapshot SET status='FAILED'
+            WHERE project_id='quiz' AND status='BUILDING'
+              AND batch_id IS NOT NULL AND publication_epoch IS NULL
+        """)
+        db.execute(
+            """
+            INSERT INTO snapshot(id,project_id,previous_id,manifest_hash,rule_hash,model_version,
+                                 batch_id,confirmed_by)
+            VALUES (%s,'quiz',%s,%s,%s,%s,%s,%s)
+        """,
+            (snapshot, previous, batch_id, rule_hash, MODEL_VERSION, batch_id, actor),
+        )
+    return snapshot
+
+
+def publish(
+    batch_id: str,
+    previous: str | None,
+    *,
+    pending: UUID | None = None,
+    authorize: Callable[[Database], None] | None = None,
+) -> dict[str, Any]:
     # The session lock covers both remote indexes. Closing the connection always releases it.
     with connect("ingest") as db:
         lock = db.execute(
@@ -204,43 +270,34 @@ def publish(batch_id: str, previous: str | None) -> dict[str, Any]:
         ).fetchone()
         if not lock or not lock[0]:
             raise Rejected("PUBLISH_BUSY")
-        actor = curator(db)
-        batch = load_batch(db, batch_id)
-        validate(batch, policy())
-        ids = documents(db, batch)
-        current = head(db)
-        if current["batch"] == batch_id:
-            return current
-        if current["snapshot"] != previous:
-            raise Rejected("STALE_SNAPSHOT")
-        snapshot = uuid4()
-        with db.transaction():
-            # No other cooperating publisher can own a BUILDING snapshot under this lock.
-            db.execute(
-                "UPDATE snapshot SET status='FAILED' WHERE project_id='quiz' AND status='BUILDING' AND batch_id IS NOT NULL"
-            )
-            db.execute(
-                """
-                INSERT INTO snapshot(id,project_id,previous_id,manifest_hash,rule_hash,model_version,
-                                     batch_id,confirmed_by)
-                VALUES (%s,'quiz',%s,%s,%s,%s,%s,%s)
-            """,
-                (
-                    snapshot,
-                    previous,
-                    batch_id,
-                    digest(batch["policy"]),
-                    MODEL_VERSION,
-                    batch_id,
-                    actor,
-                ),
-            )
+        if pending is not None and authorize is None:
+            raise Rejected("PUBLISH_NOT_AUTHORIZED")
+        reserved = _claim(db, pending, batch_id, previous) if pending else None
+        snapshot = pending
         try:
+            if authorize is not None:
+                authorize(db)
+            actor = curator(db)
+            batch = load_batch(db, batch_id)
+            rule_hash = digest(batch["policy"])
+            if reserved and reserved != (actor, rule_hash, MODEL_VERSION, batch_id):
+                raise Rejected("STALE_BATCH")
+            validate(batch, policy())
+            ids = documents(db, batch)
+            current = head(db)
+            if snapshot is None and current["batch"] == batch_id:
+                return current
+            if current["snapshot"] != previous:
+                raise Rejected("STALE_SNAPSHOT")
+            if snapshot is None:
+                snapshot = _reserve_cli(db, batch_id, previous, rule_hash, actor)
             views = build(db, batch, ids)
-            activate(db, snapshot, previous, actor, views)
+            activate(db, snapshot, previous, actor, views, authorize)
         except Exception:
-            db.execute(
-                "UPDATE snapshot SET status='FAILED' WHERE id=%s AND status='BUILDING'", (snapshot,)
-            )
+            if snapshot is not None:
+                db.execute(
+                    "UPDATE snapshot SET status='FAILED' WHERE id=%s AND status='BUILDING'",
+                    (snapshot,),
+                )
             raise
         return head(db)
