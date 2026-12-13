@@ -1,3 +1,4 @@
+import hashlib
 import os
 import unittest
 from pathlib import Path
@@ -6,6 +7,7 @@ from typing import Any
 from unittest.mock import patch
 
 from infra import stack
+from infra.generation import PROFILES, Serving
 
 
 class CredentialsTests(unittest.TestCase):
@@ -67,6 +69,39 @@ class CredentialsTests(unittest.TestCase):
             stack.execute("check", "test", self.keys, 8088)
 
 
+class ServingTests(unittest.TestCase):
+    def test_artifacts_are_pinned_to_a_revision_and_container_digest(self) -> None:
+        for serving in PROFILES.values():
+            self.assertRegex(serving.image, r"@sha256:[0-9a-f]{64}$")
+            self.assertRegex(serving.revision, r"^[0-9a-f]{40}$")
+            for name, digest in serving.hashes.items():
+                self.assertEqual(name, Path(name).name)
+                self.assertRegex(digest, r"^[0-9a-f]{64}$")
+
+    def test_rejects_mutated_missing_linked_and_unexpected_files_offline(self) -> None:
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.object(Path, "home", return_value=root))
+        serving = Serving("test", "rev", {"model": hashlib.sha256(b"valid").hexdigest()}, "image")
+        artifact = serving.directory / "model"
+        with self.assertRaises(ValueError):
+            serving.verify()
+        serving.directory.mkdir(parents=True)
+        artifact.write_bytes(b"other")
+        with self.assertRaises(ValueError):
+            serving.verify()
+        artifact.write_bytes(b"valid")
+        serving.verify()
+        artifact.rename(root / "outside")
+        artifact.symlink_to(root / "outside")
+        with self.assertRaises(ValueError):
+            serving.verify()
+        artifact.unlink()
+        artifact.write_bytes(b"valid")
+        (serving.directory / "other").write_bytes(b"extra")
+        with self.assertRaises(ValueError):
+            serving.verify()
+
+
 class TopologyTests(unittest.TestCase):
     def setUp(self) -> None:
         self.rows: list[dict[str, Any]] = [
@@ -121,3 +156,22 @@ class TopologyTests(unittest.TestCase):
         next(r for r in self.rows if r["Service"] == "decoder")["Networks"] = "test_data"
         with self.assertRaises(stack.StackError):
             stack.verify_services(self.rows, "test", 8088, api=True)
+
+    def test_inference_network_is_shared_only_with_review_worker(self) -> None:
+        for service in stack.API_SERVICES:
+            networks = {
+                "decoder": "none",
+                "review-worker": "test_inference,test_data",
+            }.get(service, "test_data")
+            self.rows.append(self.rows[0] | {"Service": service, "Networks": networks})
+        self.rows.append(self.rows[0] | {"Service": "llm", "Networks": "test_inference"})
+        stack.verify_services(self.rows, "test", 8088, api=True, inference=True)
+        for override in ({"Networks": "test_data"}, {"Publishers": [self.port]}):
+            with self.assertRaises(stack.StackError):
+                stack.verify_services(
+                    [*self.rows[:-1], self.rows[-1] | override],
+                    "test",
+                    8088,
+                    api=True,
+                    inference=True,
+                )

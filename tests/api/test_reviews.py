@@ -7,6 +7,8 @@ from uuid import uuid4
 
 from examples.request import build
 
+from archguard.agent.contracts import Outcome, Step
+from archguard.api.reports import report
 from archguard.ingest.models import digest
 
 try:
@@ -43,6 +45,8 @@ JOB = worker.Job(
     VERSION.projection,
     VERSION.approval_hash,
     BODY,
+    VERSION.snapshot,
+    "b" * 64,
 )
 RAW = {
     "project_id": "quiz",
@@ -64,6 +68,9 @@ RAW = {
         }
     ],
 }
+
+
+OUTCOME = Outcome(RAW, report(JOB.id, RAW), (Step("guard", "TEMPLATE"),))
 
 
 class ReviewTests(unittest.TestCase):
@@ -151,6 +158,8 @@ class ReviewTests(unittest.TestCase):
                 BODY,
                 digest(BODY),
                 False,
+                JOB.snapshot_id,
+                JOB.rule_hash,
             )
             claimed = worker.claim(self.db)
             if attempt == 2:
@@ -167,19 +176,19 @@ class ReviewTests(unittest.TestCase):
                 replace(ACTOR, scope_id=uuid4()),
             ]
             for _ in range(3):
-                self.assertFalse(worker.finish(self.db, JOB, RAW))
+                self.assertFalse(worker.finish(self.db, JOB, OUTCOME))
                 self.assertEqual(self.db.execute.call_args.args[1][-1], "review.stale")
             save.assert_not_called()
 
     def test_lease_fence_checks_before_and_after_persistence(self) -> None:
         self.cursor.fetchone.return_value = None
         with patch.object(worker, "_save") as save:
-            self.assertFalse(worker.finish(self.db, JOB, RAW))
+            self.assertFalse(worker.finish(self.db, JOB, OUTCOME))
             save.assert_not_called()
             self.cursor.fetchone.return_value = (1,)
             self.cursor.rowcount = 0
             self.assertFalse(worker.renew(self.db, JOB))
-            self.assertFalse(worker.finish(self.db, JOB, RAW))
+            self.assertFalse(worker.finish(self.db, JOB, OUTCOME))
             save.assert_called_once()
             # A late final UPDATE must roll back staged rows rather than commit them.
             txn = self.db.transaction.return_value
@@ -197,8 +206,11 @@ class ReviewTests(unittest.TestCase):
 
     def test_public_references_are_local_to_each_report(self) -> None:
         with patch.object(worker, "_save", wraps=worker._save) as save:
-            self.assertTrue(worker.finish(self.db, JOB, RAW))
-            self.assertTrue(worker.finish(self.db, replace(JOB, id=uuid4()), RAW))
+            self.assertTrue(worker.finish(self.db, JOB, OUTCOME))
+            second = replace(JOB, id=uuid4())
+            self.assertTrue(
+                worker.finish(self.db, second, replace(OUTCOME, public=report(second.id, RAW)))
+            )
             handles = [c.args[-1]["findings"][0]["sources"][0]["id"] for c in save.call_args_list]
             self.assertEqual(len(set(handles)), 2)
             self.assertNotIn(str(CHUNK), handles)

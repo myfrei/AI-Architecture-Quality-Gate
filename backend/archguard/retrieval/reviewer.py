@@ -7,6 +7,7 @@ from typing import Any
 
 from archguard.ingest.database import connect
 from archguard.ingest.embeddings import Encoder
+from archguard.ingest.models import digest
 from archguard.json_input import STRICT_JSON
 from archguard.policy.cdc import CONNECTOR_PATH, evaluate_cdc
 from archguard.policy.engine import verify_request
@@ -30,7 +31,9 @@ class Reviewer:
     """Cache only local model sessions. Evidence and request state never cross reviews."""
 
     def __init__(self, root: Path = Path("/app")) -> None:
-        self.manifest = TrustedManifest.from_dict(_config(root / "quiz.json"))
+        config = _config(root / "quiz.json")
+        self.manifest = TrustedManifest.from_dict(config)
+        self.rule_hash = digest(config["policy"])
         actors = _config(root / "services.json")
         if (
             self.manifest.project_id != "quiz"

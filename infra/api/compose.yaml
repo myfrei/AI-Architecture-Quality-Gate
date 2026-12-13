@@ -58,6 +58,7 @@ services:
 
   review-worker:
     <<: *service
+    image: archguard-agent:local
     entrypoint: ["python", "-m", "archguard.api.worker"]
     mem_limit: 3g
     secrets: [pg_agent, neo4j_auth, qdrant_reader]

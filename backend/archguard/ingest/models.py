@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import TypeAlias
 
 from .config import MAX_PAGES, SOURCES
+from .guard import check_text
 
 Box: TypeAlias = tuple[float, float, float, float]
 
@@ -63,6 +64,8 @@ class Candidate:
                 raise ValueError("Invalid rule table")
         elif self.qualifier is not None:
             raise ValueError("Unexpected qualifier")
+        # The registrar and publisher deserialize candidates from outside their trust boundary.
+        check_text("\n".join((self.subject, self.object, self.qualifier or "", self.text)))
 
 
 @dataclass(frozen=True, slots=True)

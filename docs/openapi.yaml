@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ArchGuard
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Локальный API проекта Quiz. Оператор выдаёт непрозрачный Bearer-токен.
     Сервер определяет владельца, текущие права и область по данным PostgreSQL.
@@ -238,7 +238,7 @@ components:
         capture_cycle:
           description: Отдельная диагностика для затронутого коннектора, если доступна в этой области
           enum: [PRESENT, ABSENT, UNKNOWN]
-        explanation_mode: {const: TEMPLATE}
+        explanation_mode: {enum: [TEMPLATE, MODEL], description: MODEL означает проверенный выбор кодов и оснований локальной моделью}
         findings:
           type: array
           items: {$ref: '#/components/schemas/Finding'}

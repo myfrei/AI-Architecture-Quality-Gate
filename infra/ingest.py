@@ -138,6 +138,8 @@ def job(project: str, *args: str, data: bytes = b"") -> dict[str, Any]:
             ARCHGUARD_SECRETS_DIR=str(root),
             ARCHGUARD_MODEL_DIR=str(MODEL),
             ARCHGUARD_RERANK_DIR=str(RERANKER),
+            # One-shot CLI tasks do not operate the optional inference service.
+            COMPOSE_IGNORE_ORPHANS="true",
         ),
         cwd=INFRA,
         check=True,

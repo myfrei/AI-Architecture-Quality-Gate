@@ -1,38 +1,32 @@
 """Leased PostgreSQL review worker. No open SQL transaction during model inference."""
 
+import os
+import signal
 import time
-from dataclasses import dataclass
+from copy import deepcopy
 from pathlib import Path
 from threading import Event, Thread
-from typing import Any
+from types import FrameType
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
 import psycopg
 from psycopg.types.json import Jsonb
 
+from archguard.agent.contracts import JOB_SECONDS, Outcome
+from archguard.agent.contracts import Job as Job
 from archguard.ingest.database import Database
 from archguard.ingest.models import digest
 from archguard.retrieval.models import Unavailable
 from archguard.retrieval.reviewer import Reviewer
 
 from .access import Fault, agent_db, current
-from .reports import report
 from .reviews import Version, version
 
+if TYPE_CHECKING:
+    from archguard.agent.flow import Agent
+
 READY = Path("/tmp/ready")
-
-
-@dataclass(frozen=True)
-class Job:
-    id: UUID
-    attempt: int
-    subject_id: UUID
-    scope_id: UUID
-    scope: str
-    epoch: int
-    projection_id: UUID
-    approval_hash: str
-    body: dict[str, str]
 
 
 def _authorized(db: Database, job: Job) -> Version | None:
@@ -80,10 +74,11 @@ def claim(db: Database) -> Job | None:
             """
             SELECT r.id,r.attempt,r.subject_id,r.scope_id,sc.label,r.acl_epoch,
                    r.projection_id,r.approval_hash,i.body,r.request_hash,
-                   s.expires_at<=clock_timestamp()
+                   s.expires_at<=clock_timestamp(),r.snapshot_id,snap.rule_hash
             FROM review r
             JOIN review_input i ON i.review_id=r.id
             JOIN review_session s ON s.id=r.session_id
+            JOIN snapshot snap ON snap.id=r.snapshot_id AND snap.project_id=r.project_id
             JOIN scope sc ON sc.id=r.scope_id
             WHERE r.project_id='quiz' AND
               (r.status='QUEUED' OR (r.status='RUNNING' AND r.lease_until<=clock_timestamp()))
@@ -92,7 +87,19 @@ def claim(db: Database) -> Job | None:
         ).fetchone()
         if row is None:
             return None
-        job = Job(row[0], row[1] + 1, row[2], row[3], row[4], row[5], row[6], row[7], row[8])
+        job = Job(
+            row[0],
+            row[1] + 1,
+            row[2],
+            row[3],
+            row[4],
+            row[5],
+            row[6],
+            row[7],
+            row[8],
+            row[11],
+            row[12],
+        )
         if job.attempt > 2 or digest(job.body) != row[9]:
             status = "FAILED"
         elif row[10] or _authorized(db, job) is None:
@@ -195,8 +202,8 @@ class _LostLease(Exception):
     pass
 
 
-def finish(db: Database, job: Job, raw: dict[str, Any]) -> bool:
-    body = report(job.id, raw)
+def finish(db: Database, job: Job, outcome: Outcome) -> bool:
+    raw, body = outcome.raw, deepcopy(outcome.public)
     try:
         with db.transaction():
             owner = db.execute(
@@ -209,10 +216,20 @@ def finish(db: Database, job: Job, raw: dict[str, Any]) -> bool:
             if owner is None:
                 return False
             visible = _authorized(db, job)
-            if visible is None or not _attested(job, visible, raw):
+            if (
+                visible is None
+                or not _attested(job, visible, raw)
+                or body["review_id"] != str(job.id)
+                or any(body[k] != raw[k] for k in ("scope", "revision", "verdict", "head_sha"))
+            ):
                 _stop(db, job, "STALE")
                 return False
             _save(db, job, visible, body)
+            for ordinal, step in enumerate(outcome.steps, start=1):
+                db.execute(
+                    "INSERT INTO step(review_id,ordinal,state,tool) VALUES (%s,%s,%s,%s)",
+                    (job.id, ordinal, step.name, step.tool),
+                )
             _release(db, job, "DONE")
             changed = db.execute(
                 """
@@ -229,7 +246,20 @@ def finish(db: Database, job: Job, raw: dict[str, Any]) -> bool:
     return True
 
 
-def run_one(db: Database, reviewer: Reviewer) -> bool:
+def _check(db: Database, job: Job) -> None:
+    with db.transaction():
+        row = db.execute(
+            """SELECT 1 FROM review r JOIN review_session s ON s.id=r.session_id
+               WHERE r.id=%s AND r.attempt=%s AND r.status='RUNNING'
+                 AND r.snapshot_id=%s AND r.subject_id=%s
+                 AND r.lease_until>clock_timestamp() AND s.expires_at>clock_timestamp()""",
+            (job.id, job.attempt, job.snapshot_id, job.subject_id),
+        ).fetchone()
+        if row is None or _authorized(db, job) is None:
+            raise Unavailable("STALE_PROJECTION")
+
+
+def run_one(db: Database, reviewer: "Agent") -> bool:
     job = claim(db)
     if job is None:
         return False
@@ -237,8 +267,16 @@ def run_one(db: Database, reviewer: Reviewer) -> bool:
     thread = Thread(target=_heartbeat, args=(job, stop), daemon=True)
     thread.start()
     try:
-        raw = reviewer.review(job.body, scope=job.scope)
-        finish(db, job, raw)
+        # The worker process runs the graph on its main thread. Keep persistence outside the alarm.
+        timed = signal.getsignal(signal.SIGALRM) is _timeout
+        if timed:
+            signal.alarm(JOB_SECONDS)
+        try:
+            outcome = reviewer.review(job, lambda: _check(db, job))
+        finally:
+            if timed:
+                signal.alarm(0)
+        finish(db, job, outcome)
     except Exception as exc:
         # Do not log exceptions that may contain SQL parameters, source text or credentials.
         stale = isinstance(exc, Unavailable) and str(exc) == "STALE_PROJECTION"
@@ -250,8 +288,19 @@ def run_one(db: Database, reviewer: Reviewer) -> bool:
     return True
 
 
+def _timeout(signum: int, frame: FrameType | None) -> None:
+    raise TimeoutError("REVIEW_TIMEOUT")
+
+
 def main() -> None:
-    reviewer = Reviewer()
+    from archguard.agent.flow import Agent
+    from archguard.agent.generation import generate
+    from archguard.agent.tools import Tools
+
+    signal.signal(signal.SIGALRM, _timeout)
+    reviewer = Agent(
+        Tools(Reviewer()), generate if os.getenv("ARCHGUARD_GENERATION") == "local" else None
+    )
     while True:
         try:
             with agent_db() as db:
