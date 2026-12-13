@@ -4,7 +4,10 @@ import logging
 
 import uvicorn
 
+from archguard import telemetry
+
 if __name__ == "__main__":
+    telemetry.start("api")
     logging.getLogger("python_multipart").setLevel(logging.CRITICAL)
     uvicorn.run(
         "archguard.api.http:app",

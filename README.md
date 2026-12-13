@@ -20,6 +20,12 @@
 | `--llm gguf` | API и LangGraph с llama.cpp и Qwen2.5-1.5B-Instruct Q4_K_M на CPU |
 | `--llm vllm` | Профиль для Linux с NVIDIA GPU и Qwen2.5-7B-Instruct AWQ |
 
+## Трассы и метрики
+
+[Профиль наблюдаемости](infra/observability/README.md) · [Сквозная проверка](tests/observability/check_observability.py)
+
+С флагом `--observability` оператор видит в Jaeger, сколько времени задание ждало воркер, какие шаги выполнил LangGraph и почему повторился поиск. Для P01 у пользователя A видны два обхода графа, у B один. В Grafana можно сравнить время ожидания и обработки, скорость генерации, число повторов и ошибок. Оператор входит через отдельный локальный порт.
+
 ## Защищённый API
 
 [Инструкция по запуску и демонстрации](infra/api/README.md) · [Контракт OpenAPI 3.1](docs/openapi.yaml)

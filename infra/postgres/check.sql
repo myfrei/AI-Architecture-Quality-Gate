@@ -23,6 +23,8 @@ DECLARE
     session_key uuid;
     job uuid;
     issue uuid;
+    parent text := '00-' || repeat('1', 32) || '-' || repeat('2', 16) || '-03';
+    bad_parent text;
     digest text := repeat('a', 64);
     head text := repeat('b', 64);
     login text;
@@ -46,6 +48,8 @@ BEGIN
             OR (login <> 'archguard_api' AND has_any_column_privilege(login, 'local_identity', 'SELECT'))
             OR (login <> 'archguard_api' AND has_any_column_privilege(login, 'import_candidate', 'SELECT'))
             OR (login <> 'archguard_agent' AND has_any_column_privilege(login, 'review_input', 'SELECT'))
+            OR (login <> 'archguard_api' AND has_any_column_privilege(login, 'review_input', 'INSERT'))
+            OR has_any_column_privilege(login, 'review_input', 'UPDATE')
             OR (login <> 'archguard_agent' AND has_any_column_privilege(login, 'review_output', 'INSERT,UPDATE'))
             OR has_any_column_privilege(login, 'ingest_batch', 'UPDATE')
             OR has_table_privilege(login, 'ingest_batch', 'DELETE,TRUNCATE')
@@ -157,6 +161,18 @@ BEGIN
         RAISE EXCEPTION 'Idempotency key reused';
     EXCEPTION WHEN unique_violation THEN NULL;
     END;
+    FOREACH bad_parent IN ARRAY ARRAY[
+        'invalid', replace(parent, repeat('1', 32), repeat('0', 32)),
+        replace(parent, repeat('2', 16), repeat('0', 16)), parent || '-extra',
+        replace(parent, '-03', '-ff')
+    ] LOOP
+        BEGIN
+            INSERT INTO review_input (review_id, body, traceparent) VALUES (job, '{}', bad_parent);
+            RAISE EXCEPTION 'Invalid trace context accepted';
+        EXCEPTION WHEN check_violation THEN NULL;
+        END;
+    END LOOP;
+    INSERT INTO review_input (review_id, body, traceparent) VALUES (job, '{}', parent);
     BEGIN
         UPDATE review SET status = 'DONE', verdict = 'PASS', explanation_mode = 'MODEL'
             WHERE id = job;
@@ -165,6 +181,10 @@ BEGIN
     END;
 
     SET LOCAL ROLE archguard_agent;
+    IF (SELECT traceparent FROM review_input WHERE review_id = job) IS DISTINCT FROM parent THEN
+        RAISE EXCEPTION 'Trace context lost between API and worker';
+    END IF;
+    DELETE FROM review_input WHERE review_id = job;
     PERFORM assertion_id, chunk_id, expected_count FROM active_evidence LIMIT 0;
     IF has_any_column_privilege(current_user, 'document', 'SELECT')
        OR has_any_column_privilege(current_user, 'active_evidence', 'INSERT,UPDATE')

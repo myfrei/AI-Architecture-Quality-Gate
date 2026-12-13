@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -18,6 +19,7 @@ from typing import Any
 INFRA = Path(__file__).resolve().parent
 API_SERVICES = ("decoder", "api", "review-worker", "publication-worker")
 DATABASES = ("postgres", "neo4j", "qdrant")
+MONITORED = ("collector", "jaeger", "prometheus", "grafana")
 KEYS = (
     "pg_admin",
     "pg_api",
@@ -74,6 +76,34 @@ def initialize(root: Path) -> None:
     check_secrets(root)
 
 
+def operator_headers(root: Path, *, initialize: bool = False) -> dict[str, str]:
+    """Keep the random operator password on the host. Nginx receives only the verifier."""
+    private_path(root, 0o700, directory=True)
+    password = root / "monitor.password"
+    verifier = root / "monitor.htpasswd"
+    if initialize and not any(os.path.lexists(p) for p in (password, verifier)):
+        token = secrets.token_hex(32).encode()
+        salt = secrets.token_bytes(16)
+        digest = hashlib.sha1(token + salt).digest()
+        entry = b"operator:{SSHA}" + base64.b64encode(digest + salt)
+        for path, data in ((password, token), (verifier, entry)):
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(data + b"\n")
+    for path in (password, verifier):
+        private_path(path, 0o600)
+    token = password.read_bytes().removesuffix(b"\n")
+    entry = verifier.read_bytes()
+    if not re.fullmatch(rb"[0-9a-f]{64}", token) or not re.fullmatch(
+        rb"operator:\{SSHA\}[A-Za-z0-9+/]{48}\n", entry
+    ):
+        raise StackError("Invalid operator credentials")
+    raw = base64.b64decode(entry.partition(b"}")[2])
+    if not secrets.compare_digest(raw[:20], hashlib.sha1(token + raw[20:]).digest()):
+        raise StackError("Operator credentials differ")
+    return {"Authorization": "Basic " + base64.b64encode(b"operator:" + token).decode()}
+
+
 def verify_services(
     rows: list[dict[str, Any]],
     project: str,
@@ -81,17 +111,25 @@ def verify_services(
     *,
     api: bool = False,
     inference: bool = False,
+    monitor_port: int | None = None,
+    gpu: bool = False,
 ) -> None:
     required = {*DATABASES, "gateway"}
     if api:
         required.update(API_SERVICES)
     if inference:
         required.add("llm")
+    if monitor_port:
+        required.update((*MONITORED, "monitor"))
+    if gpu:
+        required.add("gpu")
     if {r["Service"] for r in rows} != required or len(rows) != len(required):
         raise StackError("Expected one healthy container for each service")
     for row in rows:
         service = row["Service"]
-        if row["State"] != "running" or row["Health"] != "healthy":
+        # The monitor's healthcheck probes all four internal upstreams.
+        healthy = row.get("Health") == "healthy" or (service in MONITORED and not row.get("Health"))
+        if row["State"] != "running" or not healthy:
             raise StackError(f"{service} is not healthy")
         network = "control" if service == "gateway" else "data"
         expected_network = "none" if service == "decoder" else f"{project}_{network}"
@@ -100,6 +138,17 @@ def verify_services(
             expected = {f"{project}_inference"}
         elif inference and service == "review-worker":
             expected.add(f"{project}_inference")
+        if monitor_port:
+            if service in {"api", "review-worker"}:
+                expected.add(f"{project}_telemetry")
+            elif service == "gpu":
+                expected = {f"{project}_telemetry"}
+            elif service == "monitor":
+                expected = {f"{project}_control", f"{project}_monitoring"}
+            elif service in MONITORED:
+                expected = {f"{project}_monitoring"}
+                if service in {"collector", "prometheus"}:
+                    expected.add(f"{project}_telemetry")
         if set(row["Networks"].split(",")) != expected:
             raise StackError(f"Unexpected network for {service}")
         ports = [
@@ -108,6 +157,8 @@ def verify_services(
             if p.get("PublishedPort")
         ]
         expected_ports = [("127.0.0.1", port, 8088, "tcp")] if service == "gateway" else []
+        if service == "monitor" and monitor_port:
+            expected_ports = [("127.0.0.1", monitor_port, 8089, "tcp")]
         if ports != expected_ports:
             raise StackError(f"Unexpected port mapping for {service}")
 
@@ -144,15 +195,43 @@ def probe_gateway(port: int, *, api: bool = False) -> None:
         conn.close()
 
 
+def probe_monitor(port: int, root: Path) -> None:
+    headers = operator_headers(root)
+    for path in ("/grafana/api/health", "/jaeger/api/v3/services", "/prometheus/-/ready"):
+        for auth, expected in (({}, 401), (headers, 200)):
+            conn = HTTPConnection("127.0.0.1", port, timeout=5)
+            try:
+                conn.request("GET", path, headers=auth)
+                if conn.getresponse().status != expected:
+                    raise StackError(f"Unexpected operator response for {path}")
+            finally:
+                conn.close()
+
+
 def execute(
-    action: str, project: str, root: Path, port: int, *, api: bool = False, llm: str | None = None
+    action: str,
+    project: str,
+    root: Path,
+    port: int,
+    *,
+    api: bool = False,
+    llm: str | None = None,
+    monitor_port: int | None = None,
 ) -> None:
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,47}", project) or not 1 <= port <= 65535:
         raise StackError("Invalid project name or port")
     if not root.is_absolute() or root.resolve().is_relative_to(INFRA.parent):
         raise StackError("Use an absolute secrets directory outside the repository")
     env = dict(os.environ, ARCHGUARD_SECRETS_DIR=str(root), ARCHGUARD_PORT=str(port))
-    api = api or llm is not None
+    gpu = monitor_port is not None and llm == "vllm"
+    if monitor_port is not None:
+        if not 1 <= monitor_port <= 65535 or port == monitor_port:
+            raise StackError("Invalid or conflicting monitor port")
+        env.update(
+            ARCHGUARD_MONITOR_PORT=str(monitor_port),
+            ARCHGUARD_OPERATOR_UID=f"{os.getuid()}:{os.getgid()}",
+        )
+    api = api or llm is not None or monitor_port is not None
     if api or action == "prepare":
         sys.path.insert(0, str(INFRA.parent))
         from infra.ingest import MODEL, RERANKER, prepare
@@ -222,6 +301,8 @@ def execute(
             "compose.yaml",
             *(("--file", "api/compose.yaml") if api else ()),
             *(("--file", "agent/compose.yaml", "--file", f"agent/{llm}.yaml") if llm else ()),
+            *(("--file", "observability/compose.yaml") if monitor_port else ()),
+            *(("--file", "observability/gpu.yaml") if gpu else ()),
             *args,
             capture=capture,
         )
@@ -240,11 +321,17 @@ def execute(
         ):
             raise StackError("Existing volumes detected. Restore the original secrets directory.")
         initialize(root)
+        if monitor_port:
+            operator_headers(root, initialize=True)
         print(f"Credentials ready in {root}")
         return
-    if not llm and action in {"up", "stop"}:
+    if action in {"up", "stop"}:
         services = compose("ps", "--services", capture=True).splitlines()
-        if "llm" in services:
+        if not monitor_port and set(services).intersection((*MONITORED, "monitor")):
+            raise StackError("This project includes monitoring. Repeat with --observability.")
+        if not gpu and "gpu" in services:
+            raise StackError("This project includes GPU monitoring. Repeat with --llm vllm.")
+        if not llm and "llm" in services:
             raise StackError("This project includes local generation. Specify --llm PROFILE.")
         if not api and set(services).intersection(API_SERVICES):
             raise StackError("This project includes API services. Repeat with --api.")
@@ -255,10 +342,17 @@ def execute(
         compose("ps", "--all")
         return
     if action == "pull":
-        compose("--profile", "tools", "pull", "--policy", "missing")
+        services_to_pull = [*DATABASES, "sql", "vectors"]
+        if not api:
+            services_to_pull.append("gateway")
+        if monitor_port:
+            services_to_pull.extend((*MONITORED, "monitor"))
+        compose("--profile", "tools", "pull", "--policy", "missing", *services_to_pull)
         return
 
     check_secrets(root)
+    if monitor_port:
+        operator_headers(root)
     if action == "up":
         compose("up", "-d", "--wait", "--wait-timeout", "150", "--pull", "never", *DATABASES)
     expected = hashlib.sha256((root / "neo4j_auth").read_bytes()).hexdigest()
@@ -282,6 +376,8 @@ def execute(
             "gateway",
             *(API_SERVICES if api else ()),
             *(("llm",) if llm else ()),
+            *((*MONITORED, "monitor") if monitor_port else ()),
+            *(("gpu",) if gpu else ()),
         )
     status = compose("ps", "--format", "json", capture=True)
     verify_services(
@@ -290,8 +386,15 @@ def execute(
         port,
         api=api,
         inference=bool(llm),
+        monitor_port=monitor_port,
+        gpu=gpu,
     )
-    for network in ("data", "inference") if llm else ("data",):
+    private = ["data"]
+    if llm:
+        private.append("inference")
+    if monitor_port:
+        private.extend(("telemetry", "monitoring"))
+    for network in private:
         if (
             docker(
                 "network",
@@ -305,6 +408,9 @@ def execute(
         ):
             raise StackError(f"Network {network} must be internal")
     probe_gateway(port, api=api)
+    if monitor_port:
+        probe_monitor(monitor_port, root)
+        print(f"Operator: OK  http://127.0.0.1:{monitor_port}/")
     print(f"ArchGuard: OK  http://127.0.0.1:{port}/healthz")
 
 
@@ -318,12 +424,22 @@ def main() -> int:
         "--llm", choices=("gguf", "vllm"), help="Include the API and local Qwen server"
     )
     parser.add_argument("--project", default="archguard")
+    parser.add_argument("--observability", action="store_true", help="Include API and monitoring")
+    parser.add_argument("--monitor-port", type=int, default=16686)
     parser.add_argument("--port", type=int, default=os.getenv("ARCHGUARD_PORT", "8088"))
     args = parser.parse_args()
     default_root = Path.home() / ".config" / "archguard" / args.project
     root = Path(os.getenv("ARCHGUARD_SECRETS_DIR", str(default_root)))
     try:
-        execute(args.action, args.project, root, args.port, api=args.api, llm=args.llm)
+        execute(
+            args.action,
+            args.project,
+            root,
+            args.port,
+            api=args.api,
+            llm=args.llm,
+            monitor_port=args.monitor_port if args.observability else None,
+        )
     except subprocess.CalledProcessError as exc:
         print(f"Compose or Docker failed (exit {exc.returncode})", file=sys.stderr)
         return 1

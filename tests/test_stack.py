@@ -29,6 +29,37 @@ class CredentialsTests(unittest.TestCase):
             stack.initialize(self.keys)
         self.assertFalse(any(self.keys.iterdir()))
 
+    def test_operator_is_optional_and_not_rotated_by_init(self) -> None:
+        stack.initialize(self.keys)
+        first = stack.operator_headers(self.keys, initialize=True)
+        self.assertEqual(stack.operator_headers(self.keys, initialize=True), first)
+        self.assertTrue(first["Authorization"].startswith("Basic "))
+        password = self.keys / "monitor.password"
+        verifier = self.keys / "monitor.htpasswd"
+        self.assertNotIn(password.read_bytes().strip(), verifier.read_bytes())
+        verifier.write_bytes(b"operator:invalid\n")
+        with self.assertRaises(stack.StackError):
+            stack.operator_headers(self.keys, initialize=True)
+        verifier.unlink()
+        with self.assertRaises(FileNotFoundError):
+            stack.operator_headers(self.keys, initialize=True)
+
+    def test_operator_port_must_be_distinct(self) -> None:
+        for port in (0, 8088, 65536):
+            with self.assertRaises(stack.StackError):
+                stack.execute("init", "test", self.keys, 8088, monitor_port=port)
+
+    @patch("infra.stack.subprocess.run")
+    def test_pull_does_not_fetch_local_builds(self, run: Any) -> None:
+        stack.execute("pull", "test", self.keys, 8088, monitor_port=16686)
+        args = run.call_args.args[0]
+        self.assertTrue(set(stack.MONITORED) <= set(args))
+        self.assertNotIn("api", args)
+        self.assertNotIn("gateway", args)
+        self.assertNotIn("observability/gpu.yaml", args)
+        stack.execute("pull", "test", self.keys, 8088, llm="vllm", monitor_port=16686)
+        self.assertIn("observability/gpu.yaml", run.call_args.args[0])
+
     def test_rejects_repeated_or_malformed_credentials(self) -> None:
         stack.initialize(self.keys)
         file = self.keys / "pg_api"
@@ -147,6 +178,45 @@ class TopologyTests(unittest.TestCase):
         self.port["URL"] = "0.0.0.0"
         with self.assertRaises(stack.StackError):
             stack.verify_services(self.rows, "test", 8088)
+
+    def test_only_authenticated_proxy_is_published_for_operators(self) -> None:
+        networks = {
+            "api": "test_data,test_telemetry",
+            "review-worker": "test_data,test_telemetry,test_inference",
+            "publication-worker": "test_data",
+            "decoder": "none",
+            "llm": "test_inference",
+            "grafana": "test_monitoring",
+            "jaeger": "test_monitoring",
+            "collector": "test_telemetry,test_monitoring",
+            "prometheus": "test_telemetry,test_monitoring",
+            "gpu": "test_telemetry",
+            "monitor": "test_control,test_monitoring",
+        }
+        for name, network in networks.items():
+            row = self.rows[0] | {"Service": name, "Networks": network}
+            if name in stack.MONITORED:
+                row["Health"] = ""
+            if name == "monitor":
+                row["Publishers"] = [self.port | {"PublishedPort": 16686, "TargetPort": 8089}]
+            self.rows.append(row)
+
+        def verify() -> None:
+            stack.verify_services(
+                self.rows, "test", 8088, api=True, inference=True, monitor_port=16686, gpu=True
+            )
+
+        verify()
+        for service, override in (
+            ("monitor", {"Health": "unhealthy"}),
+            ("prometheus", {"Publishers": [self.port]}),
+            ("collector", {"Networks": "test_data,test_telemetry,test_monitoring"}),
+            ("review-worker", {"Networks": "test_data,test_inference"}),
+            ("gpu", {"Networks": "test_inference"}),
+        ):
+            row = next(r for r in self.rows if r["Service"] == service)
+            with patch.dict(row, override), self.assertRaises(stack.StackError):
+                verify()
 
     def test_api_only_allows_an_offline_decoder_and_private_workers(self) -> None:
         for service in stack.API_SERVICES:

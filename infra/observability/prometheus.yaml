@@ -1,0 +1,15 @@
+global:
+  scrape_interval: 5s
+  scrape_timeout: 3s
+scrape_configs:
+  - job_name: archguard
+    static_configs:
+      - targets: ["telemetry-api:9464", "telemetry-worker:9464"]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'archguard_((queue|execution|step)_seconds_(count|sum|bucket)|(export_failures|http_requests|reviews|retries|generation_tokens|generation_seconds)_total|gpu_utilization_ratio)'
+        action: keep
+      - action: labelkeep
+        regex: '__name__|job|instance|step|outcome|kind|timing|le'
+    file_sd_configs:
+      - files: [/etc/prometheus/archguard-gpu*.json]

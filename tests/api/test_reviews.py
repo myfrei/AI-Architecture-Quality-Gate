@@ -12,6 +12,7 @@ from archguard.api.reports import report
 from archguard.ingest.models import digest
 
 try:
+    from archguard import telemetry
     from archguard.api import reviews, worker
     from archguard.api.access import Fault, Principal
 except ModuleNotFoundError as exc:
@@ -35,6 +36,7 @@ VERSION = reviews.Version(
     uuid4(), uuid4(), "team-v1", {str(CHUNK): {**PROOF, "crop_hash": "a" * 64}}
 )
 BODY = build("P01")
+PARENT = "00-" + "1" * 32 + "-" + "2" * 16 + "-01"
 JOB = worker.Job(
     uuid4(),
     1,
@@ -97,7 +99,23 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(ctx.exception.status, code)
         self.db.execute.assert_not_called()
 
+    def test_trace_context_is_optional_and_separate_from_request_and_response(self) -> None:
+        for parent in (PARENT, None):
+            with self.subTest(parent=parent):
+                self.db.execute.reset_mock()
+                self.cursor.fetchone.side_effect = [None, (0, 0), (JOB.id,)]
+                code, ticket = reviews.submit(self.db, ACTOR, "first-key", BODY, parent)
+                self.assertEqual(code, 202)
+                self.assertEqual(ticket, {"review_id": str(JOB.id), "status": "QUEUED"})
+                enqueue = self.db.execute.call_args_list[-2].args
+                self.assertIn("review_input(review_id,body,traceparent)", enqueue[0])
+                uid, payload, context = enqueue[1]
+                self.assertEqual((uid, payload.obj, context), (JOB.id, BODY, parent))
+                self.assertNotIn("traceparent", payload.obj)
+                self.assertNotIn(PARENT, repr(replace(JOB, traceparent=parent)))
+
     def test_existing_key_replays_only_same_request_after_reauthorization(self) -> None:
+        replayed = self.enterContext(patch.object(telemetry, "replayed"))
         for status, expected in (("QUEUED", 202), ("DONE", 200)):
             prior = (JOB.id, digest(BODY))
             result = {"scope": "TEAM", "status": status, "revision": VERSION.revision}
@@ -105,7 +123,9 @@ class ReviewTests(unittest.TestCase):
                 prior,
                 (status, VERSION.projection, VERSION.approval_hash, result),
             ]
-            code, report = reviews.submit(self.db, ACTOR, "first-key", dict(reversed(BODY.items())))
+            code, report = reviews.submit(
+                self.db, ACTOR, "first-key", dict(reversed(BODY.items())), PARENT
+            )
             self.assertEqual((code, report["status"]), (expected, status))
         self.cursor.fetchone.side_effect = [prior]
         with self.assertRaisesRegex(Fault, "CONFLICT"):
@@ -113,6 +133,8 @@ class ReviewTests(unittest.TestCase):
         self.cursor.fetchone.side_effect = [prior, None]
         with self.assertRaisesRegex(Fault, "NOT_FOUND"):
             reviews.submit(self.db, ACTOR, "first-key", BODY)
+        self.assertEqual(replayed.call_count, 2)
+        self.assertFalse(any("review_input" in c.args[0] for c in self.db.execute.call_args_list))
 
     def test_both_capacity_limits_apply_to_new_requests(self) -> None:
         for counts in (
@@ -144,29 +166,53 @@ class ReviewTests(unittest.TestCase):
             reviews.get(self.db, ACTOR, JOB.id)
         self.assertIsNone(reviews.evidence(self.db, ACTOR, uuid4()))
 
+    @staticmethod
+    def queued_row(attempt: int, expired: bool = False) -> tuple[object, ...]:
+        return (
+            JOB.id,
+            attempt,
+            ACTOR.subject_id,
+            ACTOR.scope_id,
+            ACTOR.scope,
+            ACTOR.epoch,
+            VERSION.projection,
+            VERSION.approval_hash,
+            BODY,
+            digest(BODY),
+            expired,
+            JOB.snapshot_id,
+            JOB.rule_hash,
+            PARENT,
+            1.25,
+        )
+
     def test_second_expiry_ends_in_failure(self) -> None:
+        discard = self.enterContext(patch.object(telemetry, "discard"))
         for attempt in (0, 1, 2):
-            self.cursor.fetchone.return_value = (
-                JOB.id,
-                attempt,
-                ACTOR.subject_id,
-                ACTOR.scope_id,
-                ACTOR.scope,
-                ACTOR.epoch,
-                VERSION.projection,
-                VERSION.approval_hash,
-                BODY,
-                digest(BODY),
-                False,
-                JOB.snapshot_id,
-                JOB.rule_hash,
-            )
+            self.cursor.fetchone.return_value = self.queued_row(attempt)
             claimed = worker.claim(self.db)
             if attempt == 2:
                 self.assertIsNone(claimed)
                 self.assertEqual(self.db.execute.call_args.args[1][-1], "review.failed")
+                discard.assert_called_once_with(PARENT, 2, 1.25, "failed")
             else:
-                self.assertEqual(claimed, replace(JOB, attempt=attempt + 1))
+                self.assertEqual(
+                    claimed,
+                    replace(JOB, attempt=attempt + 1, traceparent=PARENT, queue_seconds=1.25),
+                )
+                discard.assert_not_called()
+
+    def test_expired_session_is_discarded_without_starting_agent(self) -> None:
+        self.cursor.fetchone.return_value = self.queued_row(0, expired=True)
+        engine = Mock()
+        with (
+            patch.object(telemetry, "execution") as execution,
+            patch.object(telemetry, "discard") as discard,
+        ):
+            self.assertFalse(worker.run_one(self.db, engine))
+        execution.assert_not_called()
+        engine.review.assert_not_called()
+        discard.assert_called_once_with(PARENT, 0, 1.25, "stale")
 
     def test_revocation_or_scope_change_never_persists_result(self) -> None:
         with patch.object(worker, "_save") as save:
@@ -219,7 +265,40 @@ class ReviewTests(unittest.TestCase):
     def test_engine_failure_has_no_verdict(self) -> None:
         engine = Mock()
         engine.review.side_effect = RuntimeError("private content")
-        with patch.object(worker, "claim", return_value=JOB), patch.object(worker, "_save") as save:
+        with (
+            patch.object(worker, "claim", return_value=JOB),
+            patch.object(worker, "_save") as save,
+            patch.object(telemetry, "execution") as execution,
+        ):
             self.assertTrue(worker.run_one(self.db, engine))
             save.assert_not_called()
         self.assertEqual(self.db.execute.call_args.args[1][-1], "review.failed")
+        execution.assert_called_once_with(None, 1, 0.0)
+        execution.return_value.__enter__.return_value.outcome.assert_called_once_with("failed")
+        execution.return_value.__exit__.assert_called_once_with(None, None, None)
+
+    def test_worker_attributes_result_to_claimed_attempt_only(self) -> None:
+        job = replace(JOB, attempt=2, traceparent=PARENT, queue_seconds=0.25)
+        engine = Mock()
+        engine.review.return_value = OUTCOME
+        for saved, remaining, outcome in (
+            (True, None, "done"),
+            (False, ("STALE",), "stale"),
+            (False, ("RUNNING",), "lost"),
+            (False, None, "lost"),
+        ):
+            with (
+                self.subTest(remaining=remaining, saved=saved),
+                patch.object(worker, "claim", return_value=job),
+                patch.object(worker, "finish", return_value=saved) as finish,
+                patch.object(telemetry, "execution") as execution,
+            ):
+                self.cursor.fetchone.return_value = remaining
+                self.assertTrue(worker.run_one(self.db, engine))
+                finish.assert_called_once_with(self.db, job, OUTCOME)
+                execution.assert_called_once_with(PARENT, 2, 0.25)
+                execution.return_value.__enter__.return_value.outcome.assert_called_once_with(
+                    outcome
+                )
+                if not saved:
+                    self.assertEqual(self.db.execute.call_args.args[1], (job.id, job.attempt))

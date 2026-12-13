@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 import psycopg
 from psycopg.types.json import Jsonb
 
+from archguard import telemetry
 from archguard.agent.contracts import JOB_SECONDS, Outcome
 from archguard.agent.contracts import Job as Job
 from archguard.ingest.database import Database
@@ -74,7 +75,9 @@ def claim(db: Database) -> Job | None:
             """
             SELECT r.id,r.attempt,r.subject_id,r.scope_id,sc.label,r.acl_epoch,
                    r.projection_id,r.approval_hash,i.body,r.request_hash,
-                   s.expires_at<=clock_timestamp(),r.snapshot_id,snap.rule_hash
+                   s.expires_at<=clock_timestamp(),r.snapshot_id,snap.rule_hash,i.traceparent,
+                   greatest(0,extract(epoch FROM clock_timestamp()
+                       - coalesce(r.lease_until, r.created_at)))::double precision
             FROM review r
             JOIN review_input i ON i.review_id=r.id
             JOIN review_session s ON s.id=r.session_id
@@ -99,6 +102,8 @@ def claim(db: Database) -> Job | None:
             row[8],
             row[11],
             row[12],
+            traceparent=row[13],
+            queue_seconds=row[14],
         )
         if job.attempt > 2 or digest(job.body) != row[9]:
             status = "FAILED"
@@ -113,7 +118,9 @@ def claim(db: Database) -> Job | None:
             return job
         db.execute("UPDATE review SET status=%s,lease_until=NULL WHERE id=%s", (status, job.id))
         _release(db, job, status)
-        return None
+    # No new lease was granted. Do not count this as an execution or a retry.
+    telemetry.discard(job.traceparent, job.attempt - 1, job.queue_seconds, status.lower())
+    return None
 
 
 def renew(db: Database, job: Job) -> bool:
@@ -259,13 +266,7 @@ def _check(db: Database, job: Job) -> None:
             raise Unavailable("STALE_PROJECTION")
 
 
-def run_one(db: Database, reviewer: "Agent") -> bool:
-    job = claim(db)
-    if job is None:
-        return False
-    stop = Event()
-    thread = Thread(target=_heartbeat, args=(job, stop), daemon=True)
-    thread.start()
+def _execute(db: Database, reviewer: "Agent", job: Job) -> str:
     try:
         # The worker process runs the graph on its main thread. Keep persistence outside the alarm.
         timed = signal.getsignal(signal.SIGALRM) is _timeout
@@ -276,12 +277,32 @@ def run_one(db: Database, reviewer: "Agent") -> bool:
         finally:
             if timed:
                 signal.alarm(0)
-        finish(db, job, outcome)
+        if finish(db, job, outcome):
+            return "done"
     except Exception as exc:
         # Do not log exceptions that may contain SQL parameters, source text or credentials.
         stale = isinstance(exc, Unavailable) and str(exc) == "STALE_PROJECTION"
+        status = "STALE" if stale else "FAILED"
         with db.transaction():
-            _stop(db, job, "STALE" if stale else "FAILED")
+            if _stop(db, job, status):
+                return status.lower()
+    # The heartbeat or final authorization check may have marked this attempt stale.
+    row = db.execute(
+        "SELECT status FROM review WHERE id=%s AND attempt=%s", (job.id, job.attempt)
+    ).fetchone()
+    return "stale" if row == ("STALE",) else "lost"
+
+
+def run_one(db: Database, reviewer: "Agent") -> bool:
+    job = claim(db)
+    if job is None:
+        return False
+    stop = Event()
+    thread = Thread(target=_heartbeat, args=(job, stop), daemon=True)
+    thread.start()
+    try:
+        with telemetry.execution(job.traceparent, job.attempt, job.queue_seconds) as span:
+            span.outcome(_execute(db, reviewer, job))
     finally:
         stop.set()
         thread.join(timeout=1)
@@ -297,6 +318,7 @@ def main() -> None:
     from archguard.agent.generation import generate
     from archguard.agent.tools import Tools
 
+    telemetry.start("worker")
     signal.signal(signal.SIGALRM, _timeout)
     reviewer = Agent(
         Tools(Reviewer()), generate if os.getenv("ARCHGUARD_GENERATION") == "local" else None

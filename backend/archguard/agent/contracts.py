@@ -20,6 +20,8 @@ class Job:
     body: dict[str, str] = field(repr=False)
     snapshot_id: UUID
     rule_hash: str
+    traceparent: str | None = field(default=None, repr=False)
+    queue_seconds: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)

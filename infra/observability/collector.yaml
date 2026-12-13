@@ -1,0 +1,59 @@
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 170
+    spike_limit_mib: 32
+  filter/contract:
+    error_mode: propagate
+    trace_conditions:
+      - 'resource.attributes["service.name"] != "archguard-api" and resource.attributes["service.name"] != "archguard-worker"'
+      - 'not IsMatch(span.name, "^(review|queue|execute|authorize|parse|retrieve|rerank|plan|graph|verify|decide|generate|guard)$$")'
+      - 'span.attributes["outcome"] == nil or not IsMatch(span.attributes["outcome"], "^(accepted|replayed|rejected|ok|done|lost|stale|failed|fallback|error|retry)$$")'
+      - 'span.attributes["attempt"] != nil and span.attributes["attempt"] != 1 and span.attributes["attempt"] != 2'
+      - 'Len(span.links) > 0'
+      - 'spanevent.name != nil'
+  transform/contract:
+    error_mode: propagate
+    trace_statements:
+      - keep_keys(resource.attributes, ["service.name"])
+      - keep_keys(scope.attributes, [])
+      - set(scope.name, "archguard")
+      - set(scope.version, "")
+      - keep_keys(span.attributes, ["outcome", "attempt"])
+      - set(span.status.message, "")
+      - set(span.trace_state, "")
+
+exporters:
+  otlp_http/jaeger:
+    endpoint: http://jaeger:4318
+    timeout: 2s
+    sending_queue:
+      queue_size: 128
+      batch:
+        flush_timeout: 500ms
+        min_size: 256
+    retry_on_failure:
+      initial_interval: 1s
+      max_interval: 5s
+      max_elapsed_time: 15s
+
+service:
+  telemetry:
+    logs:
+      level: warn
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/contract, transform/contract]
+      exporters: [otlp_http/jaeger]

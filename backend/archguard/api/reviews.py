@@ -6,6 +6,7 @@ from uuid import UUID
 
 from psycopg.types.json import Jsonb
 
+from archguard import telemetry
 from archguard.ingest.database import Database
 from archguard.ingest.models import digest
 
@@ -119,7 +120,11 @@ def evidence(db: Database, actor: Principal, evidence_id: UUID) -> str | None:
 
 
 def submit(
-    db: Database, actor: Principal, key: str, request: dict[str, str]
+    db: Database,
+    actor: Principal,
+    key: str,
+    request: dict[str, str],
+    traceparent: str | None = None,
 ) -> tuple[int, dict[str, Any]]:
     actor.require("review")
     if request["project_id"] != "quiz":
@@ -142,6 +147,7 @@ def submit(
         if prior[1] != fingerprint:
             raise Fault(409, "CONFLICT")
         result = get(db, actor, prior[0])
+        telemetry.replayed()
         return (200 if result["status"] == "DONE" else 202), result
 
     counts = db.execute(
@@ -184,7 +190,10 @@ def submit(
     ).fetchone()
     if not row:
         raise Fault(503, "UNAVAILABLE")
-    db.execute("INSERT INTO review_input(review_id,body) VALUES (%s,%s)", (row[0], Jsonb(request)))
+    db.execute(
+        "INSERT INTO review_input(review_id,body,traceparent) VALUES (%s,%s,%s)",
+        (row[0], Jsonb(request), traceparent),
+    )
     db.execute(
         "INSERT INTO audit_event(project_id,review_id,actor_ref,action) VALUES ('quiz',%s,%s,'review.queued')",
         (row[0], actor.subject_id),
