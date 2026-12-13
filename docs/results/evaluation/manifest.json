@@ -1,0 +1,25 @@
+{
+  "context": 4096,
+  "e5_revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+  "fixtures_sha256": "cb2dba7d1d9fcc3b4a3444c279faddb97eedf139ed205a538d3371ac9cfb5a38",
+  "input_sha256": "0cf57ef48587379143e77d2f3718263135be97c4bda91358f0e783338ac7dad0",
+  "max_tokens": 384,
+  "model": "Qwen2.5-1.5B-Instruct-GGUF",
+  "modes": [
+    "diff",
+    "vector",
+    "graph"
+  ],
+  "prompt_sha256": "2d21f1f479f1d137344ee937bfe90656988abdbc341df99be1d0677620079d74",
+  "reranker_revision": "1427fd652930e4ba29e8149678df786c240d8825",
+  "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+  "sample_size": 12,
+  "scope": "FULL",
+  "serving": "ghcr.io/ggml-org/llama.cpp:server@sha256:1eef6a3a759a0c400eb31cd67ce1a2b881be9fb5f0e1d35368909d2f14fd3316",
+  "targets_sha256": "58e6165b06549c42371c9a5720a2573999b7730202677d484202dfa227da7c7c",
+  "temperature": 0,
+  "trial_sha256": "0de9a73834130136002fdc779ab39365f1cf77ec2ff4b339d0ebaf4fd55f9073",
+  "weights": {
+    "qwen2.5-1.5b-instruct-q4_k_m.gguf": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
+  }
+}

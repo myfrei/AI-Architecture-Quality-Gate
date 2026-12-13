@@ -1,0 +1,203 @@
+{
+  "import_seconds": 10.120118,
+  "runs": [
+    {
+      "clients": 1,
+      "window_seconds": 300.0,
+      "started": 109,
+      "accepted": 109,
+      "done": 108,
+      "late_done": 1,
+      "drain_ms": 2677.312,
+      "errors": 0,
+      "timeouts": 0,
+      "rps": 0.36,
+      "done_by_case": {
+        "P01": 18,
+        "P02": 18,
+        "P05": 18,
+        "P06": 18,
+        "P09": 18,
+        "P10": 18
+      },
+      "modes": {
+        "MODEL": {
+          "done": 108,
+          "rps": 0.36,
+          "latency": {
+            "n": 108,
+            "p50_ms": 2696.154,
+            "p95_ms": 3597.6
+          }
+        },
+        "TEMPLATE": {
+          "done": 0,
+          "rps": 0.0,
+          "latency": {
+            "n": 0,
+            "p50_ms": null,
+            "p95_ms": null
+          }
+        }
+      },
+      "durations": {
+        "post_us": {
+          "n": 108,
+          "p50_ms": 28.572,
+          "p95_ms": 34.242
+        },
+        "review_us": {
+          "n": 108,
+          "p50_ms": 26.594,
+          "p95_ms": 31.847
+        },
+        "queue_us": {
+          "n": 108,
+          "p50_ms": 334.534,
+          "p95_ms": 473.305
+        },
+        "execute_us": {
+          "n": 108,
+          "p50_ms": 2091.291,
+          "p95_ms": 3100.945
+        },
+        "generate_us": {
+          "n": 108,
+          "p50_ms": 1993.711,
+          "p95_ms": 2982.704
+        },
+        "client": {
+          "n": 108,
+          "p50_ms": 2696.154,
+          "p95_ms": 3597.6
+        }
+      },
+      "median_queue_ms_by_half": [
+        331.356,
+        336.915
+      ],
+      "lease_retries": 0,
+      "search_retries": 36,
+      "all_submissions": {
+        "polls": 1116,
+        "replayed": 0,
+        "export_failures": 0,
+        "decode": {
+          "tokens": 5618,
+          "seconds": 112.950204,
+          "tokens_per_second": 49.739
+        },
+        "request": {
+          "tokens": 0,
+          "seconds": 0.0,
+          "tokens_per_second": null
+        }
+      },
+      "memory_samples": 59,
+      "sampled_peak_mib": {
+        "total": 4338.15,
+        "worker": 1360.9,
+        "llm": 1230.85
+      }
+    },
+    {
+      "clients": 2,
+      "window_seconds": 300.0,
+      "started": 129,
+      "accepted": 129,
+      "done": 127,
+      "late_done": 2,
+      "drain_ms": 2550.901,
+      "errors": 0,
+      "timeouts": 0,
+      "rps": 0.423333,
+      "done_by_case": {
+        "P01": 22,
+        "P02": 21,
+        "P05": 21,
+        "P06": 21,
+        "P09": 21,
+        "P10": 21
+      },
+      "modes": {
+        "MODEL": {
+          "done": 127,
+          "rps": 0.423333,
+          "latency": {
+            "n": 127,
+            "p50_ms": 4516.439,
+            "p95_ms": 5502.884
+          }
+        },
+        "TEMPLATE": {
+          "done": 0,
+          "rps": 0.0,
+          "latency": {
+            "n": 0,
+            "p50_ms": null,
+            "p95_ms": null
+          }
+        }
+      },
+      "durations": {
+        "post_us": {
+          "n": 127,
+          "p50_ms": 38.026,
+          "p95_ms": 56.612
+        },
+        "review_us": {
+          "n": 127,
+          "p50_ms": 34.848,
+          "p95_ms": 53.967
+        },
+        "queue_us": {
+          "n": 127,
+          "p50_ms": 2041.885,
+          "p95_ms": 3129.653
+        },
+        "execute_us": {
+          "n": 127,
+          "p50_ms": 2172.513,
+          "p95_ms": 3243.529
+        },
+        "generate_us": {
+          "n": 127,
+          "p50_ms": 2058.019,
+          "p95_ms": 3107.431
+        },
+        "client": {
+          "n": 127,
+          "p50_ms": 4516.439,
+          "p95_ms": 5502.884
+        }
+      },
+      "median_queue_ms_by_half": [
+        2041.677,
+        2041.885
+      ],
+      "lease_retries": 0,
+      "search_retries": 43,
+      "all_submissions": {
+        "polls": 2126,
+        "replayed": 0,
+        "export_failures": 0,
+        "decode": {
+          "tokens": 6635,
+          "seconds": 137.852836,
+          "tokens_per_second": 48.131
+        },
+        "request": {
+          "tokens": 0,
+          "seconds": 0.0,
+          "tokens_per_second": null
+        }
+      },
+      "memory_samples": 59,
+      "sampled_peak_mib": {
+        "total": 4404.48,
+        "worker": 1357.82,
+        "llm": 1248.26
+      }
+    }
+  ]
+}

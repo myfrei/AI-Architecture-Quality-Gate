@@ -1,0 +1,14 @@
+# Extend the one-shot reviewer. The worker and evaluator are separate processes.
+services:
+  reviewer:
+    image: archguard-agent:local
+    pull_policy: never
+    entrypoint: ["python", "-u", "-m", "tests.evaluation.trial"]
+    networks: [inference]
+    volumes:
+      - ../tests/evaluation/trial.py:/app/tests/evaluation/trial.py:ro
+      - ../tests/evaluation/protocol.py:/app/tests/evaluation/protocol.py:ro
+
+networks:
+  inference:
+    internal: true
