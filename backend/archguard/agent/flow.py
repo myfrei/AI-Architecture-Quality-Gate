@@ -9,6 +9,7 @@ from typing import Any, TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
+from archguard import telemetry
 from archguard.api.reports import report
 from archguard.retrieval.models import Unavailable
 
@@ -134,75 +135,88 @@ class Agent:
         return Outcome(raw, public, tuple(steps))
 
     def _authorize(self, state: _Memory, runtime: Runtime[_Run]) -> _Memory:
-        runtime.context.check()
-        return {"incomplete": False}
+        with telemetry.step("authorize"):
+            runtime.context.check()
+            return {"incomplete": False}
 
     def _parse(self, state: _Memory, runtime: Runtime[_Run]) -> _Memory:
-        job = runtime.context.job
-        if self.tools.reviewer.rule_hash != job.rule_hash:
-            raise Unavailable("STALE_PROJECTION")
-        parsed = self.tools.parse(job.body, job.scope)
-        if parsed.projection.id != str(job.projection_id) or parsed.projection.scope_id != str(
-            job.scope_id
-        ):
-            raise Unavailable("STALE_PROJECTION")
-        return {"parsed": parsed}
+        with telemetry.step("parse"):
+            job = runtime.context.job
+            if self.tools.reviewer.rule_hash != job.rule_hash:
+                raise Unavailable("STALE_PROJECTION")
+            parsed = self.tools.parse(job.body, job.scope)
+            if parsed.projection.id != str(job.projection_id) or parsed.projection.scope_id != str(
+                job.scope_id
+            ):
+                raise Unavailable("STALE_PROJECTION")
+            return {"parsed": parsed}
 
     def _retrieve(self, state: _Memory, runtime: Runtime[_Run]) -> _Memory:
-        runtime.context.check()
-        rounds = state["rounds"] + 1
-        if rounds > 2:
-            raise Unavailable("RETRIEVAL_LIMIT")
-        try:
-            search = self.tools.retrieve(state["parsed"], state["focus"])
-        except (OSError, HTTPException):
-            return {"incomplete": True, "rounds": rounds}
-        return {"search": search, "rounds": rounds, "result": Result()}
+        with telemetry.step("retrieve") as span:
+            runtime.context.check()
+            rounds = state["rounds"] + 1
+            if rounds > 2:
+                raise Unavailable("RETRIEVAL_LIMIT")
+            try:
+                search = self.tools.retrieve(state["parsed"], state["focus"])
+            except (OSError, HTTPException):
+                span.outcome("fallback")
+                return {"incomplete": True, "rounds": rounds}
+            return {"search": search, "rounds": rounds, "result": Result()}
 
     def _rerank(self, state: _Memory) -> _Memory:
-        return {"ranked": self.tools.rerank(state["search"])}
+        with telemetry.step("rerank"):
+            return {"ranked": self.tools.rerank(state["search"])}
 
     def _plan(self, state: _Memory) -> _Memory:
-        selection = self.tools.plan(
-            state["parsed"], state["search"], state["ranked"], state["focus"]
-        )
-        return {"selected": selection}
+        with telemetry.step("plan"):
+            selection = self.tools.plan(
+                state["parsed"], state["search"], state["ranked"], state["focus"]
+            )
+            return {"selected": selection}
 
     def _call(self, state: _Memory, runtime: Runtime[_Run]) -> _Memory:
-        runtime.context.check()
-        try:
-            result = self.tools.call(state["parsed"], state["search"], state["selected"])
-        except (OSError, HTTPException):
-            return {"incomplete": True}
-        return {"result": result}
+        with telemetry.step("graph") as span:
+            runtime.context.check()
+            try:
+                result = self.tools.call(state["parsed"], state["search"], state["selected"])
+            except (OSError, HTTPException):
+                span.outcome("fallback")
+                return {"incomplete": True}
+            return {"result": result}
 
     def _verify(self, state: _Memory) -> _Memory:
-        if state["incomplete"]:
-            return {"focus": None}
-        gap = self.tools.verify(
-            state["parsed"], state["search"], state["selected"], state["result"]
-        )
-        if gap is not None and (gap != "WRITES" or state["rounds"] == 2):
-            return {"focus": None, "incomplete": True}
-        return {
-            "focus": gap,
-            "verified": (state["search"], state["ranked"], state["result"]),
-        }
+        with telemetry.step("verify") as span:
+            if state["incomplete"]:
+                return {"focus": None}
+            gap = self.tools.verify(
+                state["parsed"], state["search"], state["selected"], state["result"]
+            )
+            if gap is not None:
+                if gap != "WRITES" or state["rounds"] == 2:
+                    span.outcome("fallback")
+                    return {"focus": None, "incomplete": True}
+                span.outcome("retry")
+            return {
+                "focus": gap,
+                "verified": (state["search"], state["ranked"], state["result"]),
+            }
 
     def _decide(self, state: _Memory, runtime: Runtime[_Run]) -> _Memory:
-        runtime.context.check()
-        # A failed second lookup must not discard a proven first-round violation.
-        if "verified" in state:
-            raw = self.tools.decide(state["parsed"], *state["verified"])
-            if state["incomplete"] and raw["verdict"] != "BLOCK":
+        with telemetry.step("decide"):
+            runtime.context.check()
+            # A failed second lookup must not discard a proven first-round violation.
+            if "verified" in state:
+                raw = self.tools.decide(state["parsed"], *state["verified"])
+                if state["incomplete"] and raw["verdict"] != "BLOCK":
+                    raw = _incomplete(state["parsed"])
+            else:
                 raw = _incomplete(state["parsed"])
-        else:
-            raw = _incomplete(state["parsed"])
-        template = report(runtime.context.job.id, raw)
-        prompt = (
-            prepare(template) if self.generate is not None and not state["incomplete"] else None
-        )
-        return {"raw": raw, "template": template, "prompt": prompt}
+            template = report(runtime.context.job.id, raw)
+            prompt = (
+                prepare(template) if self.generate is not None and not state["incomplete"] else None
+            )
+            return {"raw": raw, "template": template, "prompt": prompt}
 
     def _explain(self, state: _Memory, runtime: Runtime[_Run]) -> _Memory:
         runtime.context.check()
@@ -211,11 +225,19 @@ class Agent:
         remaining = min(30.0, runtime.context.deadline - time.monotonic() - 2)
         if self.generate is None or prompt is None or remaining <= 0:
             return {"draft": None}
-        try:
-            return {"draft": self.generate(prompt, remaining)}
-        except (OSError, HTTPException, ValueError):
-            return {"draft": None}
+        with telemetry.step("generate") as span:
+            try:
+                draft = self.generate(prompt, remaining)
+            except (OSError, HTTPException, ValueError):
+                draft = None
+            if draft is None:
+                span.outcome("fallback")
+            return {"draft": draft}
 
     def _guard(self, state: _Memory, runtime: Runtime[_Run]) -> _Memory:
-        runtime.context.check()
-        return {"public": render(state["template"], state.get("draft"))}
+        with telemetry.step("guard") as span:
+            runtime.context.check()
+            public = render(state["template"], state.get("draft"))
+            if state["prompt"] is not None and public["explanation_mode"] == "TEMPLATE":
+                span.outcome("fallback")
+            return {"public": public}

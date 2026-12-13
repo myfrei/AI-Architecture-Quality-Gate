@@ -2,8 +2,10 @@
 
 import json
 import unittest
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import replace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 from uuid import uuid4
 
 from examples.request import build
@@ -53,6 +55,19 @@ class FlowTests(unittest.TestCase):
         self.agent = Agent(self.tools, self.model)
         self.configure(self.job, "P01", ("CDC",))
 
+    @contextmanager
+    def trace(self) -> Iterator[list[tuple[str, Mock]]]:
+        spans: list[tuple[str, Mock]] = []
+
+        @contextmanager
+        def capture(name: str) -> Iterator[Mock]:
+            span = Mock()
+            spans.append((name, span))
+            yield span
+
+        with patch("archguard.agent.flow.telemetry.step", capture):
+            yield spans
+
     def configure(self, job: Job, case: str, tools: tuple[Tool, ...]) -> None:
         view = Projection(job.scope, str(job.scope_id), str(job.projection_id), "r1", 1, ())
         fields, changes = verify_request(MANIFEST, job.body)
@@ -73,7 +88,18 @@ class FlowTests(unittest.TestCase):
         self.tools.decide.return_value = _raw(case, job.scope)
 
     def test_two_rounds_and_reusable_graph_with_no_shared_context(self) -> None:
-        first = self.agent.review(self.job, self.check)
+        with self.trace() as spans:
+            first = self.agent.review(self.job, self.check)
+        self.assertEqual(
+            [name for name, _ in spans],
+            ["authorize", "parse"]
+            + ["retrieve", "rerank", "plan", "graph", "verify"] * 2
+            + ["decide", "generate", "guard"],
+        )
+        self.assertEqual(
+            [(name, c) for name, span in spans for c in span.outcome.call_args_list],
+            [("verify", call("retry"))],
+        )
         self.assertEqual(first.public["explanation_mode"], "MODEL")
         self.assertEqual(
             [s.name for s in first.steps],
@@ -87,7 +113,9 @@ class FlowTests(unittest.TestCase):
         other = replace(self.job, id=uuid4(), scope="TEAM", scope_id=uuid4(), projection_id=uuid4())
         self.configure(other, "P01", ("CDC",))
         # Deliberately replay the closed draft to the restricted review.
-        second = self.agent.review(other, self.check)
+        with self.trace() as spans:
+            second = self.agent.review(other, self.check)
+        dict(spans)["guard"].outcome.assert_called_once_with("fallback")
         self.assertEqual(second.public["explanation_mode"], "TEMPLATE")
         self.assertEqual(sum(s.name == "retrieve" for s in second.steps), 1)
         self.assertNotIn("POSSIBLE_FEEDBACK", self.model.call_args.args[0].user)
@@ -97,7 +125,11 @@ class FlowTests(unittest.TestCase):
     def test_no_allowed_tool_goes_straight_to_verification(self) -> None:
         job = replace(self.job, scope="TEAM", body=build("P09"))
         self.configure(job, "P09", ())
-        out = self.agent.review(job, self.check)
+        with self.trace() as spans:
+            out = self.agent.review(job, self.check)
+        self.assertNotIn("graph", dict(spans))
+        self.assertNotIn("generate", dict(spans))
+        dict(spans)["guard"].outcome.assert_not_called()
         self.assertEqual(out.public["verdict"], "REVIEW")
         self.assertNotIn("call", [s.name for s in out.steps])
         self.tools.call.assert_not_called()
@@ -111,6 +143,13 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(sum(s.name == "call" for s in out.steps), 1)
         self.model.assert_not_called()
 
+    def test_template_profile_has_no_generation_or_model_failure(self) -> None:
+        with self.trace() as spans:
+            out = Agent(self.tools).review(self.job, self.check)
+        self.assertEqual(out.public["explanation_mode"], "TEMPLATE")
+        self.assertNotIn("generate", dict(spans))
+        dict(spans)["guard"].outcome.assert_not_called()
+
     def test_no_new_fact_stops_after_two_attempts_without_pass(self) -> None:
         self.tools.verify.side_effect = ["WRITES", "WRITES"]
         self.tools.decide.return_value = _raw("P03")
@@ -120,8 +159,11 @@ class FlowTests(unittest.TestCase):
         self.model.assert_not_called()
 
     def test_unavailable_first_tool_has_no_verdict_of_pass(self) -> None:
-        self.tools.call.side_effect = TimeoutError
-        out = self.agent.review(self.job, self.check)
+        self.tools.call.side_effect = TimeoutError("private query")
+        with self.trace() as spans:
+            out = self.agent.review(self.job, self.check)
+        dict(spans)["graph"].outcome.assert_called_once_with("fallback")
+        self.assertNotIn("generate", dict(spans))
         self.assertEqual(out.public["verdict"], "REVIEW")
         self.assertEqual(out.public["findings"][0]["sources"], [])
         self.tools.decide.assert_not_called()
@@ -136,7 +178,10 @@ class FlowTests(unittest.TestCase):
         finding["sources"] = partial["evidence"] = finding["sources"][:1]
         finding["reason"] = "Таблица вне разрешённого списка."
         self.tools.decide.return_value = partial
-        out = self.agent.review(self.job, self.check)
+        with self.trace() as spans:
+            out = self.agent.review(self.job, self.check)
+        dict(spans)["retrieve"].outcome.assert_called_once_with("fallback")
+        self.assertNotIn("generate", dict(spans))
         self.assertEqual(out.public["verdict"], "BLOCK")
         self.assertNotIn("path", out.public["findings"][0])
         self.model.assert_not_called()
@@ -147,9 +192,11 @@ class FlowTests(unittest.TestCase):
                 self.configure(self.job, "P01", ("CDC",))
                 self.model.reset_mock()
                 self.check.side_effect = [None] * (index - 1) + [Unavailable("STALE_PROJECTION")]
-                with self.assertRaisesRegex(Unavailable, "STALE_PROJECTION"):
-                    self.agent.review(self.job, self.check)
+                with self.trace() as spans:
+                    with self.assertRaisesRegex(Unavailable, "STALE_PROJECTION"):
+                        self.agent.review(self.job, self.check)
                 self.assertEqual(self.model.call_count, index - 7)
+                self.assertEqual(sum(name == "generate" for name, _ in spans), index - 7)
 
     def test_wrong_rule_version_or_expired_budget_aborts(self) -> None:
         with self.assertRaisesRegex(Unavailable, "STALE_PROJECTION"):
@@ -160,7 +207,10 @@ class FlowTests(unittest.TestCase):
 
     def test_timed_out_model_preserves_review(self) -> None:
         self.model.side_effect = TimeoutError
-        out = self.agent.review(self.job, self.check)
+        with self.trace() as spans:
+            out = self.agent.review(self.job, self.check)
+        dict(spans)["generate"].outcome.assert_called_once_with("fallback")
+        dict(spans)["guard"].outcome.assert_called_once_with("fallback")
         self.assertEqual(out.public["explanation_mode"], "TEMPLATE")
         self.assertEqual(out.public["verdict"], "BLOCK")
         self.assertEqual(out.public["capture_cycle"], "PRESENT")

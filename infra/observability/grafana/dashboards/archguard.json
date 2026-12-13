@@ -1,0 +1,638 @@
+{
+  "uid": "archguard",
+  "title": "ArchGuard · Проверки и генерация",
+  "description": "Технические показатели API и воркера. Счётчики с запуска относятся к текущему процессу, средние и скорости зависят от выбранного периода.",
+  "editable": false,
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 1,
+  "refresh": "5s",
+  "time": {"from": "now-15m", "to": "now"},
+  "graphTooltip": 1,
+  "links": [
+    {
+      "type": "link",
+      "title": "Трассы Jaeger",
+      "url": "/jaeger/search?service=archguard-worker&start=${__from}000&end=${__to}000&limit=20&lookback=custom",
+      "targetBlank": true,
+      "includeVars": false,
+      "keepTime": false,
+      "icon": "external link"
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Готовые отчёты",
+      "type": "stat",
+      "description": "Все завершённые проверки с момента запуска воркера. Учитываются любые вердикты.",
+      "datasource": {"type": "prometheus", "uid": "archguard-prom"},
+      "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "Нет данных",
+          "color": {"mode": "fixed", "fixedColor": "#22B5A0"}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {"values": false, "calcs": ["lastNotNull"], "fields": ""},
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(archguard_reviews_total{outcome=\"done\"})",
+          "legendFormat": "Готовые отчёты",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Сбои проверок",
+      "type": "stat",
+      "description": "Попытки, завершившиеся технической ошибкой с момента запуска воркера. Блокировка патча по правилу в счётчик сбоев не входит.",
+      "datasource": {"type": "prometheus", "uid": "archguard-prom"},
+      "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "Нет данных",
+          "color": {"mode": "thresholds"},
+          "thresholds": {"mode": "absolute", "steps": [{"value": null, "color": "#8998A8"}, {"value": 1, "color": "#E56573"}]}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {"values": false, "calcs": ["lastNotNull"], "fields": ""},
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(archguard_reviews_total{outcome=\"failed\"})",
+          "legendFormat": "Сбои проверок",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Генерация",
+      "type": "stat",
+      "description": "Токены ответа за выбранный период, делённые на суммарное время декодирования по данным сервера модели. Если сервер отдаёт только число токенов, отдельная серия учитывает всё время вызова модели.",
+      "datasource": {"type": "prometheus", "uid": "archguard-prom"},
+      "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:ток/с",
+          "decimals": 1,
+          "noValue": "Нет данных",
+          "color": {"mode": "fixed", "fixedColor": "#5794F2"}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {"values": false, "calcs": ["lastNotNull"], "fields": ""},
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "orientation": "vertical",
+        "justifyMode": "center"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(archguard_generation_tokens_total{timing=\"decode\"}[$__range])) / (sum(increase(archguard_generation_seconds_total{timing=\"decode\"}[$__range])) > 0)",
+          "legendFormat": "Декодирование",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(archguard_generation_tokens_total{timing=\"request\"}[$__range])) / (sum(increase(archguard_generation_seconds_total{timing=\"request\"}[$__range])) > 0)",
+          "legendFormat": "Весь запрос",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Сбои экспорта",
+      "type": "stat",
+      "description": "Сколько пакетов трасс API и воркер не смогли передать в Collector с момента запуска.",
+      "datasource": {"type": "prometheus", "uid": "archguard-prom"},
+      "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "Нет данных",
+          "color": {"mode": "thresholds"},
+          "thresholds": {"mode": "absolute", "steps": [{"value": null, "color": "#8998A8"}, {"value": 1, "color": "#E56573"}]}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {"values": false, "calcs": ["lastNotNull"], "fields": ""},
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(archguard_export_failures_total)",
+          "legendFormat": "Сбои экспорта",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Время этапов · среднее за период",
+      "type": "bargauge",
+      "description": "Суммарное время каждого этапа за выбранный период делится на число вызовов. Каждый повтор поиска учитывается отдельно. Этапы без измерений скрыты.",
+      "datasource": {"type": "prometheus", "uid": "archguard-prom"},
+      "gridPos": {"x": 0, "y": 4, "w": 12, "h": 9},
+      "fieldConfig": {
+        "defaults": {"min": 0, "unit": "s", "decimals": 2, "color": {"mode": "fixed", "fixedColor": "#5794F2"}},
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "authorize"},
+            "properties": [
+              {"id": "displayName", "value": "Проверка прав"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#5794F2"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "parse"},
+            "properties": [
+              {"id": "displayName", "value": "Разбор патча"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#5794F2"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "retrieve"},
+            "properties": [
+              {"id": "displayName", "value": "Поиск"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#22B5A0"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "rerank"},
+            "properties": [
+              {"id": "displayName", "value": "Ранжирование"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#22B5A0"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "plan"},
+            "properties": [
+              {"id": "displayName", "value": "Планирование"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#5794F2"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "graph"},
+            "properties": [
+              {"id": "displayName", "value": "Анализ графа"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#22B5A0"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "verify"},
+            "properties": [
+              {"id": "displayName", "value": "Сверка фактов"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#5794F2"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "decide"},
+            "properties": [
+              {"id": "displayName", "value": "Решение"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#5794F2"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "generate"},
+            "properties": [
+              {"id": "displayName", "value": "Генерация"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#A18BD8"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "guard"},
+            "properties": [
+              {"id": "displayName", "value": "Фильтр ответа"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#5794F2"}}
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {"values": false, "calcs": ["lastNotNull"], "fields": ""},
+        "text": {"titleSize": 13, "valueSize": 24},
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "showUnfilled": false,
+        "valueMode": "text",
+        "namePlacement": "left"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sort_desc(sum by (step)(increase(archguard_step_seconds_sum[$__range])) / (sum by (step)(increase(archguard_step_seconds_count[$__range])) > 0))",
+          "legendFormat": "{{step}}",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Ожидание и выполнение · среднее",
+      "type": "timeseries",
+      "description": "Отдельные средние длительности по гистограммам очереди и исполнения. Разрыв линии означает отсутствие новых наблюдений в скользящем окне.",
+      "datasource": {"type": "prometheus", "uid": "archguard-prom"},
+      "gridPos": {"x": 12, "y": 4, "w": 12, "h": 9},
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "s",
+          "custom": {"lineWidth": 2, "fillOpacity": 8, "showPoints": "auto", "spanNulls": false}
+        },
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "Очередь"},
+            "properties": [
+              {"id": "displayName", "value": "Очередь"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#F2A64D"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "Выполнение"},
+            "properties": [
+              {"id": "displayName", "value": "Выполнение"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#22B5A0"}}
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {"showLegend": true, "displayMode": "list", "placement": "bottom"},
+        "tooltip": {"mode": "multi", "sort": "desc"}
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(archguard_queue_seconds_sum[$__rate_interval])) / (sum(rate(archguard_queue_seconds_count[$__rate_interval])) > 0)",
+          "legendFormat": "Очередь",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(archguard_execution_seconds_sum[$__rate_interval])) / (sum(rate(archguard_execution_seconds_count[$__rate_interval])) > 0)",
+          "legendFormat": "Выполнение",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Приём запросов",
+      "type": "bargauge",
+      "description": "Ответы API на POST /v1/reviews с момента запуска процесса. Повтор с прежним ключом не создаёт ещё одно задание.",
+      "datasource": {"type": "prometheus", "uid": "archguard-prom"},
+      "gridPos": {"x": 0, "y": 13, "w": 8, "h": 7},
+      "fieldConfig": {
+        "defaults": {"min": 0, "unit": "short", "decimals": 0, "color": {"mode": "fixed", "fixedColor": "#5794F2"}},
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "accepted"},
+            "properties": [
+              {"id": "displayName", "value": "Приняты"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#5794F2"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "replayed"},
+            "properties": [
+              {"id": "displayName", "value": "Повторы"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#A18BD8"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "rejected"},
+            "properties": [
+              {"id": "displayName", "value": "Отклонены"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#F2A64D"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "error"},
+            "properties": [
+              {"id": "displayName", "value": "Сбой API"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#E56573"}}
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {"values": false, "calcs": ["lastNotNull"], "fields": ""},
+        "text": {"titleSize": 13, "valueSize": 24},
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "showUnfilled": false,
+        "valueMode": "text",
+        "namePlacement": "left"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (outcome)(archguard_http_requests_total)",
+          "legendFormat": "{{outcome}}",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Исходы проверок",
+      "type": "bargauge",
+      "description": "Технические исходы попыток с момента запуска воркера. Потеря аренды исключает сохранение устаревшего результата.",
+      "datasource": {"type": "prometheus", "uid": "archguard-prom"},
+      "gridPos": {"x": 8, "y": 13, "w": 8, "h": 7},
+      "fieldConfig": {
+        "defaults": {"min": 0, "unit": "short", "decimals": 0, "color": {"mode": "fixed", "fixedColor": "#5794F2"}},
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "done"},
+            "properties": [
+              {"id": "displayName", "value": "Завершены"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#22B5A0"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "stale"},
+            "properties": [
+              {"id": "displayName", "value": "Устарели"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#F2A64D"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "lost"},
+            "properties": [
+              {"id": "displayName", "value": "Потеря аренды"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#F2A64D"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "failed"},
+            "properties": [
+              {"id": "displayName", "value": "Сбой"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#E56573"}}
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {"values": false, "calcs": ["lastNotNull"], "fields": ""},
+        "text": {"titleSize": 13, "valueSize": 24},
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "showUnfilled": false,
+        "valueMode": "text",
+        "namePlacement": "left"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (outcome)(archguard_reviews_total)",
+          "legendFormat": "{{outcome}}",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Повторы и отклонения",
+      "type": "bargauge",
+      "description": "Повтор поиска уточняет недостающие факты. Новая попытка задания следует за потерей аренды. Резервный режим и ошибки считаются по этапам, одна проверка может включать несколько таких этапов.",
+      "datasource": {"type": "prometheus", "uid": "archguard-prom"},
+      "gridPos": {"x": 16, "y": 13, "w": 8, "h": 7},
+      "fieldConfig": {
+        "defaults": {"min": 0, "unit": "short", "decimals": 0, "color": {"mode": "fixed", "fixedColor": "#5794F2"}},
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "retrieval"},
+            "properties": [
+              {"id": "displayName", "value": "Повтор поиска"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#5794F2"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "lease"},
+            "properties": [
+              {"id": "displayName", "value": "Повтор задачи"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#A18BD8"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "Резерв"},
+            "properties": [
+              {"id": "displayName", "value": "Резерв"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#F2A64D"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "Ошибки этапов"},
+            "properties": [
+              {"id": "displayName", "value": "Ошибки этапов"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#E56573"}}
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {"values": false, "calcs": ["lastNotNull"], "fields": ""},
+        "text": {"titleSize": 13, "valueSize": 24},
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "showUnfilled": false,
+        "valueMode": "text",
+        "namePlacement": "left"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (kind)(archguard_retries_total)",
+          "legendFormat": "{{kind}}",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum(archguard_step_seconds_count{outcome=\"fallback\"})",
+          "legendFormat": "Резерв",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C",
+          "expr": "sum(archguard_step_seconds_count{outcome=\"error\"})",
+          "legendFormat": "Ошибки этапов",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Поток проверок",
+      "type": "timeseries",
+      "description": "Новые задания и готовые отчёты в секунду, сглаженные в скользящем окне.",
+      "datasource": {"type": "prometheus", "uid": "archguard-prom"},
+      "gridPos": {"x": 0, "y": 20, "w": 9, "h": 7},
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "reqps",
+          "custom": {"lineWidth": 2, "fillOpacity": 8, "showPoints": "auto", "spanNulls": false}
+        },
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "Приняты"},
+            "properties": [
+              {"id": "displayName", "value": "Приняты"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#5794F2"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "Завершены"},
+            "properties": [
+              {"id": "displayName", "value": "Завершены"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#22B5A0"}}
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {"showLegend": true, "displayMode": "list", "placement": "bottom"},
+        "tooltip": {"mode": "multi", "sort": "desc"}
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(archguard_http_requests_total{outcome=\"accepted\"}[$__rate_interval]))",
+          "legendFormat": "Приняты",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(archguard_reviews_total{outcome=\"done\"}[$__rate_interval]))",
+          "legendFormat": "Завершены",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "Скорость генерации",
+      "type": "timeseries",
+      "description": "Число токенов на секунду обработки в скользящем окне. Режимы декодирования и полного вызова агрегируются отдельно. При отсутствии вызовов модель не создаёт точек на графике.",
+      "datasource": {"type": "prometheus", "uid": "archguard-prom"},
+      "gridPos": {"x": 9, "y": 20, "w": 9, "h": 7},
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "suffix:ток/с",
+          "custom": {"lineWidth": 2, "fillOpacity": 8, "showPoints": "auto", "spanNulls": false}
+        },
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "decode"},
+            "properties": [
+              {"id": "displayName", "value": "Декодирование"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#5794F2"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "request"},
+            "properties": [
+              {"id": "displayName", "value": "Полный запрос"},
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "#A18BD8"}}
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {"showLegend": true, "displayMode": "list", "placement": "bottom"},
+        "tooltip": {"mode": "multi", "sort": "desc"}
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (timing)(rate(archguard_generation_tokens_total[$__rate_interval])) / (sum by (timing)(rate(archguard_generation_seconds_total[$__rate_interval])) > 0)",
+          "legendFormat": "{{timing}}",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "title": "Загрузка GPU",
+      "type": "gauge",
+      "description": "Текущая доля времени активности GPU. При запуске на CPU показатель отсутствует.",
+      "datasource": {"type": "prometheus", "uid": "archguard-prom"},
+      "gridPos": {"x": 18, "y": 20, "w": 6, "h": 7},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 0,
+          "min": 0,
+          "max": 1,
+          "color": {"mode": "fixed", "fixedColor": "#5794F2"},
+          "noValue": "Нет данных"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {"values": false, "calcs": ["lastNotNull"], "fields": ""},
+        "showThresholdLabels": false,
+        "showThresholdMarkers": false
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "avg(archguard_gpu_utilization_ratio)",
+          "legendFormat": "GPU",
+          "instant": true,
+          "range": false
+        }
+      ]
+    }
+  ]
+}

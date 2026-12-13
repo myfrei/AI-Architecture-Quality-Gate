@@ -1,0 +1,124 @@
+x-inside: &inside
+  pull_policy: never
+  read_only: true
+  restart: unless-stopped
+  tmpfs: ["/tmp:rw,noexec,size=32m"]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 96
+  cpus: 1
+
+services:
+  api:
+    networks:
+      telemetry:
+        aliases: [telemetry-api]
+    environment:
+      ARCHGUARD_TELEMETRY: local
+
+  review-worker:
+    networks:
+      telemetry:
+        aliases: [telemetry-worker]
+    environment:
+      ARCHGUARD_TELEMETRY: local
+
+  collector:
+    <<: *inside
+    image: otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
+    command: ["--config=/etc/archguard/collector.yaml"]
+    volumes:
+      - ./observability/collector.yaml:/etc/archguard/collector.yaml:ro
+    networks: [telemetry, monitoring]
+    mem_limit: 256m
+
+  jaeger:
+    <<: *inside
+    image: jaegertracing/jaeger:2.23.0@sha256:3823829974ccfc2485d2e48b165579091f32295022ae80ca49704e2f4834116e
+    command: ["--config=/etc/archguard/jaeger.yaml"]
+    environment:
+      OTEL_TRACES_SAMPLER: always_off
+      OTEL_TRACES_EXPORTER: none
+    volumes:
+      - ./observability/jaeger.yaml:/etc/archguard/jaeger.yaml:ro
+    networks: [monitoring]
+    mem_limit: 384m
+
+  prometheus:
+    <<: *inside
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=24h
+      - --storage.tsdb.retention.size=256MB
+      - --web.external-url=/prometheus/
+      - --web.route-prefix=/
+      - --log.level=warn
+    volumes:
+      - ./observability/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - monitoring_tsdb:/prometheus
+    networks: [telemetry, monitoring]
+    mem_limit: 512m
+
+  grafana:
+    <<: *inside
+    image: grafana/grafana:12.4.17@sha256:dd99fc996790aa7d70afa503d81df867f5be799277f5b63386a3e94b6f17181b
+    networks: [monitoring]
+    mem_limit: 448m
+    environment:
+      GF_SERVER_ROOT_URL: "http://127.0.0.1:${ARCHGUARD_MONITOR_PORT:?Use stack.py}/grafana/"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_PLUGINS_PUBLIC_KEY_RETRIEVAL_DISABLED: "true"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_LOG_LEVEL: warn
+      GF_LOG_MODE: console
+    volumes:
+      - ./observability/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./observability/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./observability/grafana/dashboards:/opt/archguard/dashboards:ro
+    tmpfs:
+      - /var/lib/grafana:rw,uid=472,gid=0,size=96m
+      - /var/log/grafana:rw,noexec,uid=472,gid=0,size=8m
+
+  monitor:
+    <<: *inside
+    image: nginx:stable-alpine@sha256:f0727776f9401cbf050049551a438f4a5343b007220b14c9432af54a0bb9a849
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    user: "${ARCHGUARD_OPERATOR_UID:?Use stack.py}"
+    networks: [control, monitoring]
+    mem_limit: 64m
+    ports:
+      - "127.0.0.1:${ARCHGUARD_MONITOR_PORT:?Use stack.py}:8089"
+    volumes:
+      - ./observability/nginx.conf:/etc/nginx/nginx.conf:ro
+    secrets: [operator]
+    depends_on: [jaeger, collector, prometheus, grafana]
+    # The collector and Jaeger use shell-less images. Probe all four private services here.
+    healthcheck:
+      test: ["CMD-SHELL", "for target in collector jaeger prometheus grafana; do wget -qO- http://127.0.0.1:8090/$$target >/dev/null || exit 1; done"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 20s
+
+networks:
+  telemetry:
+    internal: true
+  monitoring:
+    internal: true
+volumes:
+  monitoring_tsdb: {}
+secrets:
+  operator:
+    file: ${ARCHGUARD_SECRETS_DIR:?Use stack.py}/monitor.htpasswd

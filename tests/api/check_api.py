@@ -58,6 +58,7 @@ class Demo:
         body: Any = None,
         key: str = "",
         media: str = "application/json",
+        trace_ids: list[str] | None = None,
     ) -> Any:
         headers = {}
         if alias:
@@ -77,6 +78,8 @@ class Demo:
             conn.request("GET" if body is None else "POST", "/v1/" + path, body, headers)
             reply = conn.getresponse()
             raw = reply.read()
+            if trace_ids is not None:
+                trace_ids.append(UUID(reply.getheader("X-Request-ID", "")).hex)
             kind = reply.getheader("Content-Type", "")
             check(
                 reply.status in ((status,) if isinstance(status, int) else status),

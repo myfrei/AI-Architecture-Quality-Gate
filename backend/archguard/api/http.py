@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse, Response
 from starlette.types import Message
 
+from archguard import telemetry
 from archguard.ingest.batch import OBJECTS, PNG, Rejected
 from archguard.ingest.config import MAX_BYTES, SOURCES
 from archguard.ingest.database import Database, connect
@@ -88,8 +89,18 @@ def _failure(exc: Fault, request_id: str) -> Response:
 @app.middleware("http")
 async def boundary(request: Request, call_next: Callable[..., Any]) -> Response:
     correlation = uuid4()
-    request_id = str(correlation)
     request.state.trace_id = correlation.hex
+    if request.method == "POST" and request.scope["path"] == "/v1/reviews":
+        with telemetry.admission(correlation.int) as span:
+            request.state.traceparent = span.parent
+            response = await _dispatch(request, call_next, correlation)
+            span.http_status(response.status_code)
+            return response
+    return await _dispatch(request, call_next, correlation)
+
+
+async def _dispatch(request: Request, call_next: Callable[..., Any], correlation: UUID) -> Response:
+    request_id = str(correlation)
     try:
         digest = token_digest(request.headers.getlist("authorization"))
         request.state.digest = digest
@@ -189,7 +200,7 @@ async def submit_review(request: Request) -> Response:
 
     def submit(db: Database, actor: Principal) -> Response:
         actor.require("review")
-        status, data = reviews.submit(db, actor, keys[0], fields)
+        status, data = reviews.submit(db, actor, keys[0], fields, request.state.traceparent)
         return JSONResponse(data, status_code=status)
 
     return await run_in_threadpool(_authorized, request, submit)
