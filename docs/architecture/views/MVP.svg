@@ -1,0 +1,264 @@
+<svg width="1121pt" height="696pt"
+ viewBox="0.00 0.00 1121.00 696.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" role="img" aria-labelledby="view-title view-description"><title id="view-title">Контейнеры Docker Compose</title><desc id="view-description">Два локальных входа для проверок и наблюдаемости. Сервер GGUF работает в сети inference, а базы данных в сети data.</desc>
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(18 677.6)">
+<title>MVP</title>
+<polygon fill="white" stroke="none" points="-18,18 -18,-677.6 1102.67,-677.6 1102.67,18 -18,18"/>
+<text xml:space="preserve" text-anchor="start" x="391.3" y="-640.4" font-family="Arial" font-weight="bold" font-size="18.00" fill="#122f47">Локальный MVP · Docker Compose</text>
+<text xml:space="preserve" text-anchor="start" x="313.61" y="-627.8" font-family="Arial" font-size="12.00" fill="#122f47">Профили GGUF и наблюдаемости · зелёный — Data Plane, охра — наблюдаемость</text>
+<!-- user -->
+<g id="node1" class="node">
+<title>user</title>
+<path fill="#edf4ff" stroke="#97b0cd" d="M423.27,-428.48C423.27,-428.48 274.73,-428.48 274.73,-428.48 268.73,-428.48 262.73,-422.48 262.73,-416.48 262.73,-416.48 262.73,-404.48 262.73,-404.48 262.73,-398.48 268.73,-392.48 274.73,-392.48 274.73,-392.48 423.27,-392.48 423.27,-392.48 429.27,-392.48 435.27,-398.48 435.27,-404.48 435.27,-404.48 435.27,-416.48 435.27,-416.48 435.27,-422.48 429.27,-428.48 423.27,-428.48"/>
+<text xml:space="preserve" text-anchor="middle" x="349" y="-406.58" font-family="Arial" font-size="13.00" fill="#163351">Браузер пользователя</text>
+</g>
+<!-- edgebox -->
+<g id="node3" class="node">
+<title>edgebox</title>
+<path fill="#f1edfc" stroke="#97b0cd" d="M399.43,-335.04C399.43,-335.04 298.56,-335.04 298.56,-335.04 292.56,-335.04 286.56,-329.04 286.56,-323.04 286.56,-323.04 286.56,-298.56 286.56,-298.56 286.56,-292.56 292.56,-286.56 298.56,-286.56 298.56,-286.56 399.43,-286.56 399.43,-286.56 405.43,-286.56 411.43,-292.56 411.43,-298.56 411.43,-298.56 411.43,-323.04 411.43,-323.04 411.43,-329.04 405.43,-335.04 399.43,-335.04"/>
+<text xml:space="preserve" text-anchor="middle" x="349" y="-314.7" font-family="Arial" font-size="13.00" fill="#163351">Шлюз Nginx и UI</text>
+<text xml:space="preserve" text-anchor="middle" x="349" y="-299.1" font-family="Arial" font-size="13.00" fill="#163351">127.0.0.1:8088</text>
+</g>
+<!-- user&#45;&gt;edgebox -->
+<g id="edge1" class="edge">
+<title>user&#45;&gt;edgebox</title>
+<path fill="none" stroke="#627e97" d="M349,-392.02C349,-378.56 349,-359.59 349,-343.47"/>
+<polygon fill="#627e97" stroke="#627e97" points="351.45,-343.87 349,-336.87 346.55,-343.87 351.45,-343.87"/>
+<text xml:space="preserve" text-anchor="middle" x="363.36" y="-357.34" font-family="Arial" font-size="11.00" fill="#344e68">HTTP</text>
+</g>
+<!-- admin -->
+<g id="node2" class="node">
+<title>admin</title>
+<path fill="#edf4ff" stroke="#97b0cd" d="M963.43,-621.6C963.43,-621.6 836.56,-621.6 836.56,-621.6 830.56,-621.6 824.56,-615.6 824.56,-609.6 824.56,-609.6 824.56,-597.6 824.56,-597.6 824.56,-591.6 830.56,-585.6 836.56,-585.6 836.56,-585.6 963.43,-585.6 963.43,-585.6 969.43,-585.6 975.43,-591.6 975.43,-597.6 975.43,-597.6 975.43,-609.6 975.43,-609.6 975.43,-615.6 969.43,-621.6 963.43,-621.6"/>
+<text xml:space="preserve" text-anchor="middle" x="900" y="-599.7" font-family="Arial" font-size="13.00" fill="#163351">Браузер оператора</text>
+</g>
+<!-- monitor -->
+<g id="node4" class="node">
+<title>monitor</title>
+<path fill="#fff3e4" stroke="#97b0cd" d="M965.6,-534.4C965.6,-534.4 834.39,-534.4 834.39,-534.4 828.39,-534.4 822.39,-528.4 822.39,-522.4 822.39,-522.4 822.39,-497.92 822.39,-497.92 822.39,-491.92 828.39,-485.92 834.39,-485.92 834.39,-485.92 965.6,-485.92 965.6,-485.92 971.6,-485.92 977.6,-491.92 977.6,-497.92 977.6,-497.92 977.6,-522.4 977.6,-522.4 977.6,-528.4 971.6,-534.4 965.6,-534.4"/>
+<text xml:space="preserve" text-anchor="middle" x="900" y="-514.06" font-family="Arial" font-size="13.00" fill="#163351">Операторский Nginx</text>
+<text xml:space="preserve" text-anchor="middle" x="900" y="-498.46" font-family="Arial" font-size="13.00" fill="#163351">127.0.0.1:16686</text>
+</g>
+<!-- admin&#45;&gt;monitor -->
+<g id="edge12" class="edge">
+<title>admin&#45;&gt;monitor</title>
+<path fill="none" stroke="#627e97" d="M900,-585.4C900,-573.46 900,-557.21 900,-542.95"/>
+<polygon fill="#627e97" stroke="#627e97" points="902.45,-543.35 900,-536.35 897.55,-543.35 902.45,-543.35"/>
+<text xml:space="preserve" text-anchor="middle" x="914.36" y="-556.7" font-family="Arial" font-size="11.00" fill="#344e68">HTTP</text>
+</g>
+<!-- api -->
+<g id="node5" class="node">
+<title>api</title>
+<path fill="#edf4ff" stroke="#97b0cd" d="M392.22,-235.36C392.22,-235.36 305.77,-235.36 305.77,-235.36 299.77,-235.36 293.77,-229.36 293.77,-223.36 293.77,-223.36 293.77,-198.88 293.77,-198.88 293.77,-192.88 299.77,-186.88 305.77,-186.88 305.77,-186.88 392.22,-186.88 392.22,-186.88 398.22,-186.88 404.22,-192.88 404.22,-198.88 404.22,-198.88 404.22,-223.36 404.22,-223.36 404.22,-229.36 398.22,-235.36 392.22,-235.36"/>
+<text xml:space="preserve" text-anchor="middle" x="349" y="-215.02" font-family="Arial" font-size="13.00" fill="#163351">Control Plane</text>
+<text xml:space="preserve" text-anchor="middle" x="349" y="-199.42" font-family="Arial" font-size="13.00" fill="#163351">FastAPI</text>
+</g>
+<!-- edgebox&#45;&gt;api -->
+<g id="edge2" class="edge">
+<title>edgebox&#45;&gt;api</title>
+<path fill="none" stroke="#627e97" d="M349,-286.15C349,-273.44 349,-257.58 349,-243.81"/>
+<polygon fill="#627e97" stroke="#627e97" points="351.45,-244.06 349,-237.06 346.55,-244.06 351.45,-244.06"/>
+<text xml:space="preserve" text-anchor="middle" x="377.11" y="-257.66" font-family="Arial" font-size="11.00" fill="#344e68">Unix&#45;сокет</text>
+</g>
+<!-- traces -->
+<g id="node14" class="node">
+<title>traces</title>
+<path fill="#fff3e4" stroke="#97b0cd" d="M746.71,-36C746.71,-36 699.28,-36 699.28,-36 693.28,-36 687.28,-30 687.28,-24 687.28,-24 687.28,-12 687.28,-12 687.28,-6 693.28,0 699.28,0 699.28,0 746.71,0 746.71,0 752.71,0 758.71,-6 758.71,-12 758.71,-12 758.71,-24 758.71,-24 758.71,-30 752.71,-36 746.71,-36"/>
+<text xml:space="preserve" text-anchor="middle" x="723" y="-14.1" font-family="Arial" font-size="13.00" fill="#163351">Jaeger</text>
+</g>
+<!-- monitor&#45;&gt;traces -->
+<g id="edge13" class="edge">
+<title>monitor&#45;&gt;traces</title>
+<path fill="none" stroke="#627e97" d="M977.9,-488.3C1013.55,-473.57 1048,-449.5 1048,-411.48 1048,-411.48 1048,-411.48 1048,-110.44 1048,-52.81 856.21,-29.76 767.29,-22.17"/>
+<polygon fill="#627e97" stroke="#627e97" points="767.71,-19.75 760.53,-21.61 767.3,-24.63 767.71,-19.75"/>
+<text xml:space="preserve" text-anchor="middle" x="1066.33" y="-257.66" font-family="Arial" font-size="11.00" fill="#344e68">трассы</text>
+</g>
+<!-- metrics -->
+<g id="node15" class="node">
+<title>metrics</title>
+<path fill="#fff3e4" stroke="#97b0cd" d="M806.88,-328.8C806.88,-328.8 729.11,-328.8 729.11,-328.8 723.11,-328.8 717.11,-322.8 717.11,-316.8 717.11,-316.8 717.11,-304.8 717.11,-304.8 717.11,-298.8 723.11,-292.8 729.11,-292.8 729.11,-292.8 806.88,-292.8 806.88,-292.8 812.88,-292.8 818.88,-298.8 818.88,-304.8 818.88,-304.8 818.88,-316.8 818.88,-316.8 818.88,-322.8 812.88,-328.8 806.88,-328.8"/>
+<text xml:space="preserve" text-anchor="middle" x="768" y="-306.9" font-family="Arial" font-size="13.00" fill="#163351">Prometheus</text>
+</g>
+<!-- monitor&#45;&gt;metrics -->
+<g id="edge14" class="edge">
+<title>monitor&#45;&gt;metrics</title>
+<path fill="none" stroke="#627e97" d="M840.47,-485.46C818.26,-473.58 795.09,-456.9 781.21,-434.72 762.8,-405.29 762.38,-363.99 764.56,-337.56"/>
+<polygon fill="#627e97" stroke="#627e97" points="766.99,-337.92 765.23,-330.71 762.11,-337.44 766.99,-337.92"/>
+<text xml:space="preserve" text-anchor="middle" x="802.6" y="-407.18" font-family="Arial" font-size="11.00" fill="#344e68">метрики</text>
+</g>
+<!-- dash -->
+<g id="node16" class="node">
+<title>dash</title>
+<path fill="#fff3e4" stroke="#97b0cd" d="M950.44,-434.72C950.44,-434.72 849.56,-434.72 849.56,-434.72 843.56,-434.72 837.56,-428.72 837.56,-422.72 837.56,-422.72 837.56,-398.24 837.56,-398.24 837.56,-392.24 843.56,-386.24 849.56,-386.24 849.56,-386.24 950.44,-386.24 950.44,-386.24 956.44,-386.24 962.44,-392.24 962.44,-398.24 962.44,-398.24 962.44,-422.72 962.44,-422.72 962.44,-428.72 956.44,-434.72 950.44,-434.72"/>
+<text xml:space="preserve" text-anchor="middle" x="900" y="-414.38" font-family="Arial" font-size="13.00" fill="#163351">Grafana</text>
+<text xml:space="preserve" text-anchor="middle" x="900" y="-398.78" font-family="Arial" font-size="13.00" fill="#163351">сеть monitoring</text>
+</g>
+<!-- monitor&#45;&gt;dash -->
+<g id="edge15" class="edge">
+<title>monitor&#45;&gt;dash</title>
+<path fill="none" stroke="#627e97" d="M900,-485.51C900,-472.8 900,-456.94 900,-443.17"/>
+<polygon fill="#627e97" stroke="#627e97" points="902.45,-443.42 900,-436.42 897.55,-443.42 902.45,-443.42"/>
+<text xml:space="preserve" text-anchor="middle" x="918.33" y="-457.02" font-family="Arial" font-size="11.00" fill="#344e68">панели</text>
+</g>
+<!-- decoder -->
+<g id="node7" class="node">
+<title>decoder</title>
+<path fill="#e8f7f1" stroke="#97b0cd" d="M109.99,-135.68C109.99,-135.68 12,-135.68 12,-135.68 6,-135.68 0,-129.68 0,-123.68 0,-123.68 0,-99.2 0,-99.2 0,-93.2 6,-87.2 12,-87.2 12,-87.2 109.99,-87.2 109.99,-87.2 115.99,-87.2 121.99,-93.2 121.99,-99.2 121.99,-99.2 121.99,-123.68 121.99,-123.68 121.99,-129.68 115.99,-135.68 109.99,-135.68"/>
+<text xml:space="preserve" text-anchor="middle" x="61" y="-115.34" font-family="Arial" font-size="13.00" fill="#163351">decoder · OCR</text>
+<text xml:space="preserve" text-anchor="middle" x="61" y="-99.74" font-family="Arial" font-size="13.00" fill="#163351">без сети</text>
+</g>
+<!-- api&#45;&gt;decoder -->
+<g id="edge3" class="edge">
+<title>api&#45;&gt;decoder</title>
+<path fill="none" stroke="#627e97" d="M293.58,-192.27C270.69,-184.84 243.92,-176.04 219.77,-167.88 190.31,-157.93 157.89,-146.66 130.07,-136.9"/>
+<polygon fill="#627e97" stroke="#627e97" points="131.19,-134.69 123.77,-134.69 129.57,-139.32 131.19,-134.69"/>
+<text xml:space="preserve" text-anchor="middle" x="247.88" y="-157.98" font-family="Arial" font-size="11.00" fill="#344e68">Unix&#45;сокет</text>
+</g>
+<!-- db -->
+<g id="node9" class="node">
+<title>db</title>
+<path fill="#e8f7f1" stroke="#97b0cd" d="M654.69,-135.68C654.69,-135.68 495.31,-135.68 495.31,-135.68 489.31,-135.68 483.31,-129.68 483.31,-123.68 483.31,-123.68 483.31,-99.2 483.31,-99.2 483.31,-93.2 489.31,-87.2 495.31,-87.2 495.31,-87.2 654.69,-87.2 654.69,-87.2 660.69,-87.2 666.69,-93.2 666.69,-99.2 666.69,-99.2 666.69,-123.68 666.69,-123.68 666.69,-129.68 660.69,-135.68 654.69,-135.68"/>
+<text xml:space="preserve" text-anchor="middle" x="575" y="-115.34" font-family="Arial" font-size="13.00" fill="#163351">PostgreSQL</text>
+<text xml:space="preserve" text-anchor="middle" x="575" y="-99.74" font-family="Arial" font-size="13.00" fill="#163351">права, задания, история</text>
+</g>
+<!-- api&#45;&gt;db -->
+<g id="edge4" class="edge">
+<title>api&#45;&gt;db</title>
+<path fill="none" stroke="#627e97" d="M404.53,-186.52C418.72,-180.47 433.93,-173.95 448,-167.88 469.34,-158.67 492.67,-148.51 513.44,-139.44"/>
+<polygon fill="#627e97" stroke="#627e97" points="514.15,-141.8 519.58,-136.75 512.18,-137.31 514.15,-141.8"/>
+<text xml:space="preserve" text-anchor="middle" x="486.87" y="-157.98" font-family="Arial" font-size="11.00" fill="#344e68">SQL</text>
+</g>
+<!-- raw -->
+<g id="node10" class="node">
+<title>raw</title>
+<path fill="#e8f7f1" stroke="#97b0cd" d="M298.85,-135.68C298.85,-135.68 161.14,-135.68 161.14,-135.68 155.14,-135.68 149.14,-129.68 149.14,-123.68 149.14,-123.68 149.14,-99.2 149.14,-99.2 149.14,-93.2 155.14,-87.2 161.14,-87.2 161.14,-87.2 298.85,-87.2 298.85,-87.2 304.85,-87.2 310.85,-93.2 310.85,-99.2 310.85,-99.2 310.85,-123.68 310.85,-123.68 310.85,-129.68 304.85,-135.68 298.85,-135.68"/>
+<text xml:space="preserve" text-anchor="middle" x="230" y="-115.34" font-family="Arial" font-size="13.00" fill="#163351">Том ingest_objects</text>
+<text xml:space="preserve" text-anchor="middle" x="230" y="-99.74" font-family="Arial" font-size="13.00" fill="#163351">оригиналы и вырезки</text>
+</g>
+<!-- api&#45;&gt;raw -->
+<g id="edge7" class="edge">
+<title>api&#45;&gt;raw</title>
+<path fill="none" stroke="#627e97" d="M320.19,-186.47C303.53,-172.8 282.44,-155.49 264.85,-141.05"/>
+<polygon fill="#627e97" stroke="#627e97" points="266.67,-139.38 259.71,-136.83 263.56,-143.16 266.67,-139.38"/>
+<text xml:space="preserve" text-anchor="middle" x="314.96" y="-157.98" font-family="Arial" font-size="11.00" fill="#344e68">запись</text>
+</g>
+<!-- collector -->
+<g id="node13" class="node">
+<title>collector</title>
+<path fill="#fff3e4" stroke="#97b0cd" d="M443.82,-135.68C443.82,-135.68 350.17,-135.68 350.17,-135.68 344.17,-135.68 338.17,-129.68 338.17,-123.68 338.17,-123.68 338.17,-99.2 338.17,-99.2 338.17,-93.2 344.17,-87.2 350.17,-87.2 350.17,-87.2 443.82,-87.2 443.82,-87.2 449.82,-87.2 455.82,-93.2 455.82,-99.2 455.82,-99.2 455.82,-123.68 455.82,-123.68 455.82,-129.68 449.82,-135.68 443.82,-135.68"/>
+<text xml:space="preserve" text-anchor="middle" x="397" y="-115.34" font-family="Arial" font-size="13.00" fill="#163351">OTel Collector</text>
+<text xml:space="preserve" text-anchor="middle" x="397" y="-99.74" font-family="Arial" font-size="13.00" fill="#163351">сеть telemetry</text>
+</g>
+<!-- api&#45;&gt;collector -->
+<g id="edge17" class="edge">
+<title>api&#45;&gt;collector</title>
+<path fill="none" stroke="#627e97" stroke-dasharray="5,2" d="M344.31,-186.54C343.37,-176.32 343.79,-164.49 348.27,-154.68 350.29,-150.24 353.04,-146.09 356.2,-142.26"/>
+<polygon fill="#627e97" stroke="#627e97" points="357.9,-144.04 360.85,-137.23 354.3,-140.71 357.9,-144.04"/>
+<text xml:space="preserve" text-anchor="middle" x="362.63" y="-157.98" font-family="Arial" font-size="11.00" fill="#344e68">OTLP</text>
+</g>
+<!-- agent -->
+<g id="node6" class="node">
+<title>agent</title>
+<path fill="#edf4ff" stroke="#97b0cd" d="M852.04,-235.36C852.04,-235.36 683.96,-235.36 683.96,-235.36 677.96,-235.36 671.96,-229.36 671.96,-223.36 671.96,-223.36 671.96,-198.88 671.96,-198.88 671.96,-192.88 677.96,-186.88 683.96,-186.88 683.96,-186.88 852.04,-186.88 852.04,-186.88 858.04,-186.88 864.04,-192.88 864.04,-198.88 864.04,-198.88 864.04,-223.36 864.04,-223.36 864.04,-229.36 858.04,-235.36 852.04,-235.36"/>
+<text xml:space="preserve" text-anchor="middle" x="768" y="-215.02" font-family="Arial" font-size="13.00" fill="#163351">Control Plane</text>
+<text xml:space="preserve" text-anchor="middle" x="768" y="-199.42" font-family="Arial" font-size="13.00" fill="#163351">review&#45;worker · LangGraph</text>
+</g>
+<!-- agent&#45;&gt;db -->
+<g id="edge5" class="edge">
+<title>agent&#45;&gt;db</title>
+<path fill="none" stroke="#627e97" d="M747.95,-186.44C737.58,-175.46 724.15,-163.03 710,-154.68 699.05,-148.22 687.01,-142.65 674.77,-137.86"/>
+<polygon fill="#627e97" stroke="#627e97" points="675.96,-135.69 668.55,-135.52 674.23,-140.28 675.96,-135.69"/>
+<text xml:space="preserve" text-anchor="middle" x="738.83" y="-157.98" font-family="Arial" font-size="11.00" fill="#344e68">SQL</text>
+</g>
+<!-- index -->
+<g id="node11" class="node">
+<title>index</title>
+<path fill="#e8f7f1" stroke="#97b0cd" d="M801.92,-135.68C801.92,-135.68 706.08,-135.68 706.08,-135.68 700.08,-135.68 694.08,-129.68 694.08,-123.68 694.08,-123.68 694.08,-99.2 694.08,-99.2 694.08,-93.2 700.08,-87.2 706.08,-87.2 706.08,-87.2 801.92,-87.2 801.92,-87.2 807.92,-87.2 813.92,-93.2 813.92,-99.2 813.92,-99.2 813.92,-123.68 813.92,-123.68 813.92,-129.68 807.92,-135.68 801.92,-135.68"/>
+<text xml:space="preserve" text-anchor="middle" x="754" y="-115.34" font-family="Arial" font-size="13.00" fill="#163351">Qdrant и Neo4j</text>
+<text xml:space="preserve" text-anchor="middle" x="754" y="-99.74" font-family="Arial" font-size="13.00" fill="#163351">сеть data</text>
+</g>
+<!-- agent&#45;&gt;index -->
+<g id="edge10" class="edge">
+<title>agent&#45;&gt;index</title>
+<path fill="none" stroke="#627e97" d="M767.13,-186.56C766.55,-176.67 765.59,-165.08 764,-154.68 763.47,-151.24 762.81,-147.68 762.08,-144.13"/>
+<polygon fill="#627e97" stroke="#627e97" points="764.51,-143.77 760.6,-137.47 759.72,-144.83 764.51,-143.77"/>
+<text xml:space="preserve" text-anchor="middle" x="780.82" y="-157.98" font-family="Arial" font-size="11.00" fill="#344e68">поиск</text>
+</g>
+<!-- llm -->
+<g id="node12" class="node">
+<title>llm</title>
+<path fill="#e8f7f1" stroke="#97b0cd" d="M995.04,-135.68C995.04,-135.68 852.96,-135.68 852.96,-135.68 846.96,-135.68 840.96,-129.68 840.96,-123.68 840.96,-123.68 840.96,-99.2 840.96,-99.2 840.96,-93.2 846.96,-87.2 852.96,-87.2 852.96,-87.2 995.04,-87.2 995.04,-87.2 1001.04,-87.2 1007.04,-93.2 1007.04,-99.2 1007.04,-99.2 1007.04,-123.68 1007.04,-123.68 1007.04,-129.68 1001.04,-135.68 995.04,-135.68"/>
+<text xml:space="preserve" text-anchor="middle" x="924" y="-115.34" font-family="Arial" font-size="13.00" fill="#163351">llama.cpp · Qwen 1.5B</text>
+<text xml:space="preserve" text-anchor="middle" x="924" y="-99.74" font-family="Arial" font-size="13.00" fill="#163351">сеть inference</text>
+</g>
+<!-- agent&#45;&gt;llm -->
+<g id="edge11" class="edge">
+<title>agent&#45;&gt;llm</title>
+<path fill="none" stroke="#627e97" d="M805.76,-186.47C827.91,-172.61 856.01,-155.01 879.26,-140.45"/>
+<polygon fill="#627e97" stroke="#627e97" points="880.4,-142.63 885.03,-136.84 877.8,-138.48 880.4,-142.63"/>
+<text xml:space="preserve" text-anchor="middle" x="869.7" y="-157.98" font-family="Arial" font-size="11.00" fill="#344e68">HTTP</text>
+</g>
+<!-- agent&#45;&gt;collector -->
+<g id="edge18" class="edge">
+<title>agent&#45;&gt;collector</title>
+<path fill="none" stroke="#627e97" stroke-dasharray="5,2" d="M671.76,-192.87C642.59,-186.41 610.75,-178.1 582.27,-167.88 569.97,-163.47 568.31,-159.06 556,-154.68 519.11,-141.57 507.8,-145.85 470,-135.68 468.03,-135.15 466.04,-134.6 464.03,-134.04"/>
+<polygon fill="#627e97" stroke="#627e97" points="465.09,-131.79 457.68,-132.21 463.73,-136.5 465.09,-131.79"/>
+<text xml:space="preserve" text-anchor="middle" x="596.63" y="-157.98" font-family="Arial" font-size="11.00" fill="#344e68">OTLP</text>
+</g>
+<!-- pub -->
+<g id="node8" class="node">
+<title>pub</title>
+<path fill="#edf4ff" stroke="#97b0cd" d="M604.76,-235.36C604.76,-235.36 461.24,-235.36 461.24,-235.36 455.24,-235.36 449.24,-229.36 449.24,-223.36 449.24,-223.36 449.24,-198.88 449.24,-198.88 449.24,-192.88 455.24,-186.88 461.24,-186.88 461.24,-186.88 604.76,-186.88 604.76,-186.88 610.76,-186.88 616.76,-192.88 616.76,-198.88 616.76,-198.88 616.76,-223.36 616.76,-223.36 616.76,-229.36 610.76,-235.36 604.76,-235.36"/>
+<text xml:space="preserve" text-anchor="middle" x="533" y="-215.02" font-family="Arial" font-size="13.00" fill="#163351">Control Plane</text>
+<text xml:space="preserve" text-anchor="middle" x="533" y="-199.42" font-family="Arial" font-size="13.00" fill="#163351">publication&#45;worker · E5</text>
+</g>
+<!-- pub&#45;&gt;db -->
+<g id="edge6" class="edge">
+<title>pub&#45;&gt;db</title>
+<path fill="none" stroke="#627e97" d="M528.41,-186.39C527.49,-176.27 527.85,-164.53 531.99,-154.68 533.85,-150.23 536.44,-146.01 539.44,-142.08"/>
+<polygon fill="#627e97" stroke="#627e97" points="541.16,-143.84 543.82,-136.92 537.42,-140.67 541.16,-143.84"/>
+<text xml:space="preserve" text-anchor="middle" x="542.99" y="-157.98" font-family="Arial" font-size="11.00" fill="#344e68">SQL</text>
+</g>
+<!-- pub&#45;&gt;raw -->
+<g id="edge8" class="edge">
+<title>pub&#45;&gt;raw</title>
+<path fill="none" stroke="#627e97" d="M455.37,-186.44C438.69,-180.8 421.29,-174.48 405.32,-167.88 393.23,-162.88 391.2,-159.42 379,-154.68 360.05,-147.32 339.31,-140.63 319.47,-134.84"/>
+<polygon fill="#627e97" stroke="#627e97" points="320.19,-132.5 312.79,-132.92 318.84,-137.21 320.19,-132.5"/>
+<text xml:space="preserve" text-anchor="middle" x="423.66" y="-157.98" font-family="Arial" font-size="11.00" fill="#344e68">чтение</text>
+</g>
+<!-- pub&#45;&gt;index -->
+<g id="edge9" class="edge">
+<title>pub&#45;&gt;index</title>
+<path fill="none" stroke="#627e97" d="M580.11,-186.49C592.15,-180.44 605.06,-173.93 617,-167.88 628.51,-162.05 631.07,-159.91 642.87,-154.68 656.64,-148.57 671.59,-142.51 685.93,-136.97"/>
+<polygon fill="#627e97" stroke="#627e97" points="686.75,-139.28 692.41,-134.49 685,-134.71 686.75,-139.28"/>
+<text xml:space="preserve" text-anchor="middle" x="673.44" y="-157.98" font-family="Arial" font-size="11.00" fill="#344e68">публикация</text>
+</g>
+<!-- collector&#45;&gt;traces -->
+<g id="edge16" class="edge">
+<title>collector&#45;&gt;traces</title>
+<path fill="none" stroke="#627e97" d="M456.29,-91.32C460.92,-89.9 465.53,-88.51 470,-87.2 542.76,-65.82 628.06,-43.36 678.7,-30.3"/>
+<polygon fill="#627e97" stroke="#627e97" points="679.19,-32.7 685.36,-28.58 677.97,-27.96 679.19,-32.7"/>
+<text xml:space="preserve" text-anchor="middle" x="595.1" y="-58.3" font-family="Arial" font-size="11.00" fill="#344e68">OTLP</text>
+</g>
+<!-- metrics&#45;&gt;api -->
+<g id="edge19" class="edge">
+<title>metrics&#45;&gt;api</title>
+<path fill="none" stroke="#627e97" stroke-dasharray="5,2" d="M716.66,-298.96C651.29,-285.01 534.95,-259.66 436,-235.36 428.37,-233.49 420.38,-231.45 412.47,-229.39"/>
+<polygon fill="#627e97" stroke="#627e97" points="413.46,-227.12 406.07,-227.72 412.22,-231.86 413.46,-227.12"/>
+<text xml:space="preserve" text-anchor="middle" x="587.75" y="-257.66" font-family="Arial" font-size="11.00" fill="#344e68">опрос</text>
+</g>
+<!-- metrics&#45;&gt;agent -->
+<g id="edge20" class="edge">
+<title>metrics&#45;&gt;agent</title>
+<path fill="none" stroke="#627e97" stroke-dasharray="5,2" d="M768,-292.34C768,-278.88 768,-259.91 768,-243.79"/>
+<polygon fill="#627e97" stroke="#627e97" points="770.45,-244.19 768,-237.19 765.55,-244.19 770.45,-244.19"/>
+<text xml:space="preserve" text-anchor="middle" x="783.28" y="-257.66" font-family="Arial" font-size="11.00" fill="#344e68">опрос</text>
+</g>
+<!-- dash&#45;&gt;metrics -->
+<g id="edge21" class="edge">
+<title>dash&#45;&gt;metrics</title>
+<path fill="none" stroke="#627e97" d="M868.04,-385.83C846.79,-370.11 819.06,-349.58 798.18,-334.14"/>
+<polygon fill="#627e97" stroke="#627e97" points="799.68,-332.2 792.6,-330.01 796.77,-336.14 799.68,-332.2"/>
+<text xml:space="preserve" text-anchor="middle" x="862.38" y="-357.34" font-family="Arial" font-size="11.00" fill="#344e68">PromQL</text>
+</g>
+</g>
+</svg>

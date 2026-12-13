@@ -1,0 +1,47 @@
+digraph Deployment {
+ graph [fontname="Arial",fontcolor="#122f47",pad=0.25,ranksep=1.1,compound=true,newrank=true,nodesep=0.38,bgcolor="white",splines=spline,labelloc=t,fontsize=18]
+ node [fontname="Arial",fontsize=13,margin="0.22,0.12",shape=box,style="filled,rounded",fillcolor="#edf4ff",color="#97b0cd",fontcolor="#163351"]
+ edge [fontname="Arial",fontsize=11,color="#627e97",fontcolor="#344e68",arrowsize=0.7]
+ label=<<B>Целевое развёртывание · закрытый контур</B><BR/><FONT POINT-SIZE="12">Резервирование и GPU требуют отдельного испытания · пунктиром показаны служебные связи</FONT>>
+ user [label="Внутренние каналы\nБраузер и CI"]
+ gw [label="DMZ · Балансировщик и шлюзы × 2\nTLS, квоты и проверка JWT",fillcolor="#f1edfc"]
+ subgraph cluster_control {
+   graph [label="Internal · Control Plane",labeljust=l,color="#b2c7dc",style=rounded,fontsize=14]
+   {rank=same; api ing w}
+   api [label="API × 2\nбез локальной сессии"]
+   w [label="Воркеры ревью × N\nаренда заданий"]
+   ing [label="Публикация знаний\nиндексация проекций"]
+ }
+ subgraph cluster_data {
+   graph [label="Internal · Data Plane",labeljust=l,style=rounded,color="#88b3a8",fontsize=14]
+   node [fillcolor="#e8f7f1",color="#8bbcab"]
+   ocr [label="Изолированный OCR\nCPU, без внешнего доступа"]
+   db [label="PostgreSQL и реплика\nправа, очередь, аудит"]
+   file [label="Объектное хранилище\nдокументы и вырезки"]
+   vec [label="Qdrant и Neo4j\nограниченные проекции"]
+   route [label="Маршрутизатор моделей\nлимит очереди"]
+   gpu [label="Пул GPU · от 16 ГБ на GPU\nvLLM · Qwen2.5 7B AWQ\nодна модель на GPU"]
+ }
+ subgraph cluster_admin {
+   graph [label="Управление",labeljust=l,style=rounded,color="#caad89",fontsize=14]
+   node [fillcolor="#fff3e4",color="#d5aa80"]
+   {rank=same; vault obs}
+   vault [label="Vault\nвременные учётные данные"]
+   obs [label="OTel Collector и Jaeger\nPrometheus и Grafana"]
+ }
+ user -> gw [label="HTTPS"]
+ gw -> api [label="mTLS"]
+ api -> ocr [label="байты"]
+ api -> db [label="SQL"]
+ api -> file [label="загрузка"]
+ w -> db [label="очередь"]
+ ing -> db [label="снимок"]
+ ing -> file [label="чтение"]
+ ing -> vec [label="индексация"]
+ w -> vec [label="поиск"]
+ w -> route [label="запрос"]
+ route -> gpu [label="по свободным слотам"]
+ api -> vault [label="секреты",style=dashed,ltail=cluster_control]
+ api -> obs [label="трассы и метрики",style=dashed,ltail=cluster_control]
+ gpu -> obs [label="метрики",style=dashed]
+}

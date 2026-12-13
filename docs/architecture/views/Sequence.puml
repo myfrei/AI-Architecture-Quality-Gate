@@ -1,0 +1,66 @@
+@startuml
+hide footbox
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam ParticipantBackgroundColor #E6F0F6
+skinparam ParticipantBorderColor #376080
+skinparam SequenceArrowColor #365777
+skinparam LifeLineBorderColor #96A8BC
+skinparam NoteBackgroundColor #F6F2DB
+skinparam NoteBorderColor #BDAB66
+title Проверка P01 · FULL · MVP
+autonumber
+actor "Куратор" as U
+participant "Шлюз и API" as A
+database "PostgreSQL" as P
+participant "Воркер" as W
+participant "LangGraph" as L
+participant "Tools" as T
+database "Qdrant" as Q
+database "Neo4j" as G
+participant "Qwen" as M
+U -> A : POST /v1/reviews\nтокен, ключ, SHA, diff
+A -> A : Лимиты и входные фильтры
+alt Чужой проект
+ A --> U : 404
+else Доступ к Quiz
+ A -> A : Проверить SHA и diff
+ A -> P : Проверить права и проекцию
+ A -> P : Записать задание,\nверсию прав и traceparent
+ A --> U : 202 и review_id
+ W -> P : Аренда на 30 с\nс продлением
+ W -> L : review(job, authorize)
+ L -> W : Проверить\nактуальность
+ L -> T : Сверить SHA,\nвычислить дельту
+ T -> P : Загрузить факты FULL
+ loop До двух раундов с проверкой допуска
+  L -> T : retrieve с текущим фокусом
+  T -> Q : E5, фильтры прав,\nпроекта, версии и ID
+  Q --> T : Разрешённые кандидаты
+  L -> T : rerank и plan
+  T --> L : Порядок mMARCO и план CDC
+  L -> T : call
+  T -> G : Подтвердить связи\nв проекции
+  alt Первый раунд
+   G --> T : Подписка на топик
+   T --> L : verify запрашивает WRITES
+  else Повторный поиск
+   T -> G : Пройти CONSUMED_BY\nи WRITES
+   G --> T : Пары ID утверждений
+   T --> L : verify подтверждает полноту
+  end
+ end
+ L -> T : decide · сравнить\nбазу и патч
+ T --> L : BLOCK, PRESENT,\nпуть из четырёх рёбер
+ opt Разрешена генерация
+  L -> M : Передать коды и группы фактов
+  M --> L : Порядок кодов и ссылок
+ end
+ L -> L : guard · сверить коды\nи ссылки или взять шаблон
+ L --> W : Итог, шаги и основания
+ W -> P : Сверить права и аренду,\nсохранить отчёт
+ U -> A : GET /v1/reviews/{id}
+ A -> P : Проверить владельца,\nправа и редакцию
+ A --> U : DONE при актуальной проверке
+end
+@enduml

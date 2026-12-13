@@ -1,0 +1,259 @@
+<svg width="1142pt" height="845pt"
+ viewBox="0.00 0.00 1142.00 845.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" role="img" aria-labelledby="view-title view-description"><title id="view-title">Контейнеры ядра MVP</title><desc id="view-description">Nginx и FastAPI принимают запросы. Декодер работает без сети. Публикация и проверка используют PostgreSQL, Neo4j и Qdrant. Локальная Qwen готовит пояснение.</desc>
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(18 826.78)">
+<title>C2</title>
+<polygon fill="white" stroke="none" points="-18,18 -18,-826.78 1124.07,-826.78 1124.07,18 -18,18"/>
+<text xml:space="preserve" text-anchor="start" x="442.01" y="-789.58" font-family="Arial" font-weight="bold" font-size="18.00" fill="#122f47">C2. Контейнеры ядра MVP</text>
+<text xml:space="preserve" text-anchor="start" x="292.66" y="-777.88" font-family="Arial" font-size="11.00" fill="#122f47">Профиль GGUF · синий — управление, зелёный — данные, фиолетовый — вход, охра — трассировка.</text>
+<!-- n1 -->
+<g id="node1" class="node">
+<title>n1</title>
+<path fill="#253c53" stroke="#253c53" d="M168.5,-771.78C168.5,-771.78 13.45,-771.78 13.45,-771.78 7.45,-771.78 1.45,-765.78 1.45,-759.78 1.45,-759.78 1.45,-714.5 1.45,-714.5 1.45,-708.5 7.45,-702.5 13.45,-702.5 13.45,-702.5 168.5,-702.5 168.5,-702.5 174.5,-702.5 180.5,-708.5 180.5,-714.5 180.5,-714.5 180.5,-759.78 180.5,-759.78 180.5,-765.78 174.5,-771.78 168.5,-771.78"/>
+<text xml:space="preserve" text-anchor="start" x="48.19" y="-751.54" font-family="Arial" font-weight="bold" font-size="14.00" fill="white">Разработчик</text>
+<text xml:space="preserve" text-anchor="start" x="54.3" y="-740.24" font-family="Arial" font-size="11.00" fill="white">Пользователь</text>
+<text xml:space="preserve" text-anchor="start" x="15.13" y="-713.44" font-family="Arial" font-size="13.00" fill="white">Проверяет патч в TEAM.</text>
+</g>
+<!-- n9 -->
+<g id="node3" class="node">
+<title>n9</title>
+<path fill="#594895" stroke="#594895" d="M449.05,-728.28C449.05,-728.28 293.99,-728.28 293.99,-728.28 287.99,-728.28 281.99,-722.28 281.99,-716.28 281.99,-716.28 281.99,-658 281.99,-658 281.99,-652 287.99,-646 293.99,-646 293.99,-646 449.05,-646 449.05,-646 455.05,-646 461.05,-652 461.05,-658 461.05,-658 461.05,-716.28 461.05,-716.28 461.05,-722.28 455.05,-728.28 449.05,-728.28"/>
+<text xml:space="preserve" text-anchor="start" x="315.12" y="-708.04" font-family="Arial" font-weight="bold" font-size="14.00" fill="white">Интерфейс ревью</text>
+<text xml:space="preserve" text-anchor="start" x="350.13" y="-696.74" font-family="Arial" font-size="11.00" fill="white">Браузер</text>
+<text xml:space="preserve" text-anchor="start" x="295.67" y="-669.94" font-family="Arial" font-size="13.00" fill="white">Показывает патч, путь и</text>
+<text xml:space="preserve" text-anchor="start" x="337.21" y="-656.94" font-family="Arial" font-size="13.00" fill="white">источники.</text>
+</g>
+<!-- n1&#45;&gt;n9 -->
+<g id="edge1" class="edge">
+<title>n1&#45;&gt;n9</title>
+<path fill="none" stroke="#627e97" stroke-width="1.1" d="M180.87,-721.18C210.4,-715.88 243.41,-709.96 273.51,-704.55"/>
+<polygon fill="#627e97" stroke="#627e97" stroke-width="1.1" points="273.6,-706.96 279.87,-703.41 272.76,-702.27 273.6,-706.96"/>
+<text xml:space="preserve" text-anchor="middle" x="229.62" y="-734.59" font-family="Arial" font-size="11.00" fill="#344e68">Открывает</text>
+<text xml:space="preserve" text-anchor="middle" x="229.62" y="-721.39" font-family="Arial" font-size="11.00" fill="#344e68">проверку</text>
+</g>
+<!-- n2 -->
+<g id="node2" class="node">
+<title>n2</title>
+<path fill="#253c53" stroke="#253c53" d="M169.95,-677.28C169.95,-677.28 12,-677.28 12,-677.28 6,-677.28 0,-671.28 0,-665.28 0,-665.28 0,-607 0,-607 0,-601 6,-595 12,-595 12,-595 169.95,-595 169.95,-595 175.95,-595 181.95,-601 181.95,-607 181.95,-607 181.95,-665.28 181.95,-665.28 181.95,-671.28 175.95,-677.28 169.95,-677.28"/>
+<text xml:space="preserve" text-anchor="start" x="63.75" y="-657.04" font-family="Arial" font-weight="bold" font-size="14.00" fill="white">Куратор</text>
+<text xml:space="preserve" text-anchor="start" x="54.3" y="-645.74" font-family="Arial" font-size="11.00" fill="white">Пользователь</text>
+<text xml:space="preserve" text-anchor="start" x="25.96" y="-618.94" font-family="Arial" font-size="13.00" fill="white">Утверждает знания и</text>
+<text xml:space="preserve" text-anchor="start" x="13.68" y="-605.94" font-family="Arial" font-size="13.00" fill="white">проверяет патчи в FULL.</text>
+</g>
+<!-- n2&#45;&gt;n9 -->
+<g id="edge2" class="edge">
+<title>n2&#45;&gt;n9</title>
+<path fill="none" stroke="#627e97" stroke-width="1.1" d="M182.41,-652.7C211.6,-658.04 244.06,-663.99 273.69,-669.41"/>
+<polygon fill="#627e97" stroke="#627e97" stroke-width="1.1" points="273.21,-671.74 280.33,-670.63 274.07,-667.06 273.21,-671.74"/>
+<text xml:space="preserve" text-anchor="middle" x="229.62" y="-684.21" font-family="Arial" font-size="11.00" fill="#344e68">Подтверждает</text>
+<text xml:space="preserve" text-anchor="middle" x="229.62" y="-671.01" font-family="Arial" font-size="11.00" fill="#344e68">факты</text>
+</g>
+<!-- n10 -->
+<g id="node4" class="node">
+<title>n10</title>
+<path fill="#594895" stroke="#594895" d="M453.74,-596.28C453.74,-596.28 289.3,-596.28 289.3,-596.28 283.3,-596.28 277.3,-590.28 277.3,-584.28 277.3,-584.28 277.3,-526 277.3,-526 277.3,-520 283.3,-514 289.3,-514 289.3,-514 453.74,-514 453.74,-514 459.74,-514 465.74,-520 465.74,-526 465.74,-526 465.74,-584.28 465.74,-584.28 465.74,-590.28 459.74,-596.28 453.74,-596.28"/>
+<text xml:space="preserve" text-anchor="start" x="355.96" y="-576.04" font-family="Arial" font-weight="bold" font-size="14.00" fill="white">Шлюз</text>
+<text xml:space="preserve" text-anchor="start" x="357.46" y="-564.74" font-family="Arial" font-size="11.00" fill="white">Nginx</text>
+<text xml:space="preserve" text-anchor="start" x="290.98" y="-537.94" font-family="Arial" font-size="13.00" fill="white">Отдаёт UI и ограничивает</text>
+<text xml:space="preserve" text-anchor="start" x="320.96" y="-524.94" font-family="Arial" font-size="13.00" fill="white">размер запроса.</text>
+</g>
+<!-- n9&#45;&gt;n10 -->
+<g id="edge3" class="edge">
+<title>n9&#45;&gt;n10</title>
+<path fill="none" stroke="#627e97" stroke-width="1.1" d="M371.52,-645.88C371.52,-632.87 371.52,-618.36 371.52,-604.82"/>
+<polygon fill="#627e97" stroke="#627e97" stroke-width="1.1" points="373.9,-605.01 371.52,-598.21 369.14,-605.01 373.9,-605.01"/>
+<text xml:space="preserve" text-anchor="middle" x="361.92" y="-617.84" font-family="Arial" font-size="11.00" fill="#344e68">Запрашивает отчёт</text>
+</g>
+<!-- n11 -->
+<g id="node5" class="node">
+<title>n11</title>
+<path fill="#204f9a" stroke="#204f9a" d="M761.27,-596.28C761.27,-596.28 598.99,-596.28 598.99,-596.28 592.99,-596.28 586.99,-590.28 586.99,-584.28 586.99,-584.28 586.99,-526 586.99,-526 586.99,-520 592.99,-514 598.99,-514 598.99,-514 761.27,-514 761.27,-514 767.27,-514 773.27,-520 773.27,-526 773.27,-526 773.27,-584.28 773.27,-584.28 773.27,-590.28 767.27,-596.28 761.27,-596.28"/>
+<text xml:space="preserve" text-anchor="start" x="642.39" y="-576.04" font-family="Arial" font-weight="bold" font-size="14.00" fill="white">Review API</text>
+<text xml:space="preserve" text-anchor="start" x="660.57" y="-564.74" font-family="Arial" font-size="11.00" fill="white">FastAPI</text>
+<text xml:space="preserve" text-anchor="start" x="600.67" y="-537.94" font-family="Arial" font-size="13.00" fill="white">Проверяет токен и права,</text>
+<text xml:space="preserve" text-anchor="start" x="604.28" y="-524.94" font-family="Arial" font-size="13.00" fill="white">ведёт очередь и импорт.</text>
+</g>
+<!-- n10&#45;&gt;n11 -->
+<g id="edge4" class="edge">
+<title>n10&#45;&gt;n11</title>
+<path fill="none" stroke="#627e97" stroke-width="1.1" d="M466.18,-555.14C501.71,-555.14 542.3,-555.14 578.45,-555.14"/>
+<polygon fill="#627e97" stroke="#627e97" stroke-width="1.1" points="578.1,-557.52 584.9,-555.14 578.1,-552.76 578.1,-557.52"/>
+<text xml:space="preserve" text-anchor="middle" x="525.64" y="-571.64" font-family="Arial" font-size="11.00" fill="#344e68">Передаёт запрос в</text>
+<text xml:space="preserve" text-anchor="middle" x="525.64" y="-558.44" font-family="Arial" font-size="11.00" fill="#344e68">Unix&#45;сокет</text>
+</g>
+<!-- n12 -->
+<g id="node6" class="node">
+<title>n12</title>
+<path fill="#106455" stroke="#106455" d="M1086.85,-712.28C1086.85,-712.28 913.73,-712.28 913.73,-712.28 907.73,-712.28 901.73,-706.28 901.73,-700.28 901.73,-700.28 901.73,-642 901.73,-642 901.73,-636 907.73,-630 913.73,-630 913.73,-630 1086.85,-630 1086.85,-630 1092.85,-630 1098.85,-636 1098.85,-642 1098.85,-642 1098.85,-700.28 1098.85,-700.28 1098.85,-706.28 1092.85,-712.28 1086.85,-712.28"/>
+<text xml:space="preserve" text-anchor="start" x="973.06" y="-692.04" font-family="Arial" font-weight="bold" font-size="14.00" fill="white">Декодер</text>
+<text xml:space="preserve" text-anchor="start" x="967.89" y="-680.74" font-family="Arial" font-size="11.00" fill="white">OCR, Python</text>
+<text xml:space="preserve" text-anchor="start" x="915.41" y="-653.94" font-family="Arial" font-size="13.00" fill="white">Извлекает факты и области</text>
+<text xml:space="preserve" text-anchor="start" x="929.86" y="-640.94" font-family="Arial" font-size="13.00" fill="white">без сетевого доступа.</text>
+</g>
+<!-- n11&#45;&gt;n12 -->
+<g id="edge5" class="edge">
+<title>n11&#45;&gt;n12</title>
+<path fill="none" stroke="#627e97" stroke-width="1.1" d="M773.58,-588.85C811.16,-602.55 854.8,-618.46 893.64,-632.62"/>
+<polygon fill="#627e97" stroke="#627e97" stroke-width="1.1" points="892.57,-634.76 899.77,-634.86 894.2,-630.29 892.57,-634.76"/>
+<text xml:space="preserve" text-anchor="middle" x="834.61" y="-643.44" font-family="Arial" font-size="11.00" fill="#344e68">Передаёт файл в</text>
+<text xml:space="preserve" text-anchor="middle" x="834.61" y="-630.24" font-family="Arial" font-size="11.00" fill="#344e68">Unix&#45;сокет</text>
+</g>
+<!-- n23 -->
+<g id="node9" class="node">
+<title>n23</title>
+<path fill="#106455" stroke="#106455" d="M1076.01,-403.28C1076.01,-403.28 924.57,-403.28 924.57,-403.28 918.57,-403.28 912.57,-397.28 912.57,-391.28 912.57,-391.28 912.57,-333 912.57,-333 912.57,-327 918.57,-321 924.57,-321 924.57,-321 1076.01,-321 1076.01,-321 1082.01,-321 1088.01,-327 1088.01,-333 1088.01,-333 1088.01,-391.28 1088.01,-391.28 1088.01,-397.28 1082.01,-403.28 1076.01,-403.28"/>
+<text xml:space="preserve" text-anchor="start" x="941.95" y="-383.04" font-family="Arial" font-weight="bold" font-size="14.00" fill="white">Реестр и очередь</text>
+<text xml:space="preserve" text-anchor="start" x="970.33" y="-371.74" font-family="Arial" font-size="11.00" fill="white">PostgreSQL</text>
+<text xml:space="preserve" text-anchor="start" x="926.25" y="-344.94" font-family="Arial" font-size="13.00" fill="white">Права, редакции, факты,</text>
+<text xml:space="preserve" text-anchor="start" x="951.53" y="-331.94" font-family="Arial" font-size="13.00" fill="white">отчёты и аудит.</text>
+</g>
+<!-- n11&#45;&gt;n23 -->
+<g id="edge6" class="edge">
+<title>n11&#45;&gt;n23</title>
+<path fill="none" stroke="#627e97" stroke-width="1.1" d="M712.13,-513.66C731.08,-490.96 757.14,-464.06 785.71,-446.94 824.48,-423.72 841.34,-435.36 883.51,-419.14 892.83,-415.55 902.42,-411.49 911.9,-407.22"/>
+<polygon fill="#627e97" stroke="#627e97" stroke-width="1.1" points="912.76,-409.44 917.95,-404.45 910.78,-405.11 912.76,-409.44"/>
+<text xml:space="preserve" text-anchor="middle" x="834.61" y="-450.24" font-family="Arial" font-size="11.00" fill="#344e68">Ставит задания</text>
+</g>
+<!-- n24 -->
+<g id="node10" class="node">
+<title>n24</title>
+<path fill="#106455" stroke="#106455" d="M1082.52,-604.78C1082.52,-604.78 918.06,-604.78 918.06,-604.78 912.06,-604.78 906.06,-598.78 906.06,-592.78 906.06,-592.78 906.06,-547.5 906.06,-547.5 906.06,-541.5 912.06,-535.5 918.06,-535.5 918.06,-535.5 1082.52,-535.5 1082.52,-535.5 1088.52,-535.5 1094.52,-541.5 1094.52,-547.5 1094.52,-547.5 1094.52,-592.78 1094.52,-592.78 1094.52,-598.78 1088.52,-604.78 1082.52,-604.78"/>
+<text xml:space="preserve" text-anchor="start" x="930.28" y="-584.54" font-family="Arial" font-weight="bold" font-size="14.00" fill="white">Исходники и вырезки</text>
+<text xml:space="preserve" text-anchor="start" x="954.43" y="-573.24" font-family="Arial" font-size="11.00" fill="white">Том ingest_objects</text>
+<text xml:space="preserve" text-anchor="start" x="919.74" y="-546.44" font-family="Arial" font-size="13.00" fill="white">Хранит байты по SHA&#45;256.</text>
+</g>
+<!-- n11&#45;&gt;n24 -->
+<g id="edge7" class="edge">
+<title>n11&#45;&gt;n24</title>
+<path fill="none" stroke="#627e97" stroke-width="1.1" d="M773.58,-559.5C812.38,-561.33 857.63,-563.46 897.38,-565.34"/>
+<polygon fill="#627e97" stroke="#627e97" stroke-width="1.1" points="897.21,-567.71 904.12,-565.65 897.44,-562.96 897.21,-567.71"/>
+<text xml:space="preserve" text-anchor="middle" x="834.61" y="-567.72" font-family="Arial" font-size="11.00" fill="#344e68">Сохраняет файлы</text>
+</g>
+<!-- n28 -->
+<g id="node14" class="node">
+<title>n28</title>
+<path fill="#885124" stroke="#885124" d="M1094.07,-510.28C1094.07,-510.28 906.51,-510.28 906.51,-510.28 900.51,-510.28 894.51,-504.28 894.51,-498.28 894.51,-498.28 894.51,-440 894.51,-440 894.51,-434 900.51,-428 906.51,-428 906.51,-428 1094.07,-428 1094.07,-428 1100.07,-428 1106.07,-434 1106.07,-440 1106.07,-440 1106.07,-498.28 1106.07,-498.28 1106.07,-504.28 1100.07,-510.28 1094.07,-510.28"/>
+<text xml:space="preserve" text-anchor="start" x="963.34" y="-490.04" font-family="Arial" font-weight="bold" font-size="14.00" fill="white">Сбор трасс</text>
+<text xml:space="preserve" text-anchor="start" x="965.14" y="-478.74" font-family="Arial" font-size="11.00" fill="white">OTel Collector</text>
+<text xml:space="preserve" text-anchor="start" x="908.19" y="-451.94" font-family="Arial" font-size="13.00" fill="white">Отбирает технические поля и</text>
+<text xml:space="preserve" text-anchor="start" x="933.46" y="-438.94" font-family="Arial" font-size="13.00" fill="white">передаёт их в Jaeger.</text>
+</g>
+<!-- n11&#45;&gt;n28 -->
+<g id="edge16" class="edge">
+<title>n11&#45;&gt;n28</title>
+<path fill="none" stroke="#627e97" stroke-width="1.1" d="M773.61,-533.51C808.21,-525.1 847.78,-515.1 883.51,-505.14 884.4,-504.89 885.29,-504.64 886.18,-504.39"/>
+<polygon fill="#627e97" stroke="#627e97" stroke-width="1.1" points="886.81,-506.69 892.7,-502.54 885.51,-502.11 886.81,-506.69"/>
+<text xml:space="preserve" text-anchor="middle" x="834.61" y="-532.9" font-family="Arial" font-size="11.00" fill="#344e68">Передаёт трассы</text>
+</g>
+<!-- n13 -->
+<g id="node7" class="node">
+<title>n13</title>
+<path fill="#204f9a" stroke="#204f9a" d="M762.71,-381.28C762.71,-381.28 597.54,-381.28 597.54,-381.28 591.54,-381.28 585.54,-375.28 585.54,-369.28 585.54,-369.28 585.54,-311 585.54,-311 585.54,-305 591.54,-299 597.54,-299 597.54,-299 762.71,-299 762.71,-299 768.71,-299 774.71,-305 774.71,-311 774.71,-311 774.71,-369.28 774.71,-369.28 774.71,-375.28 768.71,-381.28 762.71,-381.28"/>
+<text xml:space="preserve" text-anchor="start" x="641.23" y="-361.04" font-family="Arial" font-weight="bold" font-size="14.00" fill="white">Публикация</text>
+<text xml:space="preserve" text-anchor="start" x="653.22" y="-349.74" font-family="Arial" font-size="11.00" fill="white">Python, E5</text>
+<text xml:space="preserve" text-anchor="start" x="602.48" y="-322.94" font-family="Arial" font-size="13.00" fill="white">Строит проекции TEAM и</text>
+<text xml:space="preserve" text-anchor="start" x="599.22" y="-309.94" font-family="Arial" font-size="13.00" fill="white">FULL. Активирует снимок.</text>
+</g>
+<!-- n13&#45;&gt;n23 -->
+<g id="edge8" class="edge">
+<title>n13&#45;&gt;n23</title>
+<path fill="none" stroke="#627e97" stroke-width="1.1" d="M774.87,-346.62C815.51,-349.43 863.04,-352.72 903.87,-355.54"/>
+<polygon fill="#627e97" stroke="#627e97" stroke-width="1.1" points="903.6,-357.91 910.55,-356 903.93,-353.16 903.6,-357.91"/>
+<text xml:space="preserve" text-anchor="middle" x="834.61" y="-357.06" font-family="Arial" font-size="11.00" fill="#344e68">Публикует снимок</text>
+</g>
+<!-- n13&#45;&gt;n24 -->
+<g id="edge9" class="edge">
+<title>n13&#45;&gt;n24</title>
+<path fill="none" stroke="#627e97" stroke-width="1.1" d="M706.92,-381.56C725.66,-408.32 753.33,-441.84 785.71,-462.14 823.8,-486.02 851.02,-456.88 883.51,-487.94 895.36,-499.27 883.63,-510.88 894.51,-523.14 896.55,-525.44 898.72,-527.63 901.01,-529.72"/>
+<polygon fill="#627e97" stroke="#627e97" stroke-width="1.1" points="899.29,-531.38 906.02,-533.94 902.35,-527.74 899.29,-531.38"/>
+<text xml:space="preserve" text-anchor="middle" x="834.61" y="-491.24" font-family="Arial" font-size="11.00" fill="#344e68">Сверяет вырезки</text>
+</g>
+<!-- n25 -->
+<g id="node11" class="node">
+<title>n25</title>
+<path fill="#106455" stroke="#106455" d="M1070.6,-189.28C1070.6,-189.28 929.99,-189.28 929.99,-189.28 923.99,-189.28 917.99,-183.28 917.99,-177.28 917.99,-177.28 917.99,-119 917.99,-119 917.99,-113 923.99,-107 929.99,-107 929.99,-107 1070.6,-107 1070.6,-107 1076.6,-107 1082.6,-113 1082.6,-119 1082.6,-119 1082.6,-177.28 1082.6,-177.28 1082.6,-183.28 1076.6,-189.28 1070.6,-189.28"/>
+<text xml:space="preserve" text-anchor="start" x="940" y="-169.04" font-family="Arial" font-weight="bold" font-size="14.00" fill="white">Векторный индекс</text>
+<text xml:space="preserve" text-anchor="start" x="983.48" y="-157.74" font-family="Arial" font-size="11.00" fill="white">Qdrant</text>
+<text xml:space="preserve" text-anchor="start" x="931.67" y="-130.94" font-family="Arial" font-size="13.00" fill="white">Отбирает фрагменты в</text>
+<text xml:space="preserve" text-anchor="start" x="935.28" y="-117.94" font-family="Arial" font-size="13.00" fill="white">выбранной проекции.</text>
+</g>
+<!-- n13&#45;&gt;n25 -->
+<g id="edge10" class="edge">
+<title>n13&#45;&gt;n25</title>
+<path fill="none" stroke="#627e97" stroke-width="1.1" d="M712.41,-298.64C741.41,-260.37 780.8,-209 785.71,-205.74 788.52,-203.88 852.49,-186.73 909.69,-171.63"/>
+<polygon fill="#627e97" stroke="#627e97" stroke-width="1.1" points="910.13,-173.97 916.09,-169.94 908.91,-169.37 910.13,-173.97"/>
+<text xml:space="preserve" text-anchor="middle" x="834.61" y="-222.24" font-family="Arial" font-size="11.00" fill="#344e68">Записывает</text>
+<text xml:space="preserve" text-anchor="middle" x="834.61" y="-209.04" font-family="Arial" font-size="11.00" fill="#344e68">векторы</text>
+</g>
+<!-- n26 -->
+<g id="node12" class="node">
+<title>n26</title>
+<path fill="#106455" stroke="#106455" d="M1094.07,-296.28C1094.07,-296.28 906.51,-296.28 906.51,-296.28 900.51,-296.28 894.51,-290.28 894.51,-284.28 894.51,-284.28 894.51,-226 894.51,-226 894.51,-220 900.51,-214 906.51,-214 906.51,-214 1094.07,-214 1094.07,-214 1100.07,-214 1106.07,-220 1106.07,-226 1106.07,-226 1106.07,-284.28 1106.07,-284.28 1106.07,-290.28 1100.07,-296.28 1094.07,-296.28"/>
+<text xml:space="preserve" text-anchor="start" x="959.45" y="-276.04" font-family="Arial" font-weight="bold" font-size="14.00" fill="white">Граф знаний</text>
+<text xml:space="preserve" text-anchor="start" x="985.92" y="-264.74" font-family="Arial" font-size="11.00" fill="white">Neo4j</text>
+<text xml:space="preserve" text-anchor="start" x="908.19" y="-237.94" font-family="Arial" font-size="13.00" fill="white">Хранит утверждённые связи с</text>
+<text xml:space="preserve" text-anchor="start" x="958.76" y="-224.94" font-family="Arial" font-size="13.00" fill="white">источниками.</text>
+</g>
+<!-- n13&#45;&gt;n26 -->
+<g id="edge11" class="edge">
+<title>n13&#45;&gt;n26</title>
+<path fill="none" stroke="#627e97" stroke-width="1.1" d="M775.09,-317.99C809.32,-309.64 848.26,-299.82 883.51,-290.14 884.4,-289.9 885.29,-289.65 886.18,-289.4"/>
+<polygon fill="#627e97" stroke="#627e97" stroke-width="1.1" points="886.78,-291.71 892.68,-287.59 885.49,-287.13 886.78,-291.71"/>
+<text xml:space="preserve" text-anchor="middle" x="834.61" y="-317.75" font-family="Arial" font-size="11.00" fill="#344e68">Публикует связи</text>
+</g>
+<!-- n14 -->
+<g id="node8" class="node">
+<title>n14</title>
+<path fill="#204f9a" stroke="#204f9a" d="M746.82,-205.28C746.82,-205.28 613.43,-205.28 613.43,-205.28 607.43,-205.28 601.43,-199.28 601.43,-193.28 601.43,-193.28 601.43,-135 601.43,-135 601.43,-129 607.43,-123 613.43,-123 613.43,-123 746.82,-123 746.82,-123 752.82,-123 758.82,-129 758.82,-135 758.82,-135 758.82,-193.28 758.82,-193.28 758.82,-199.28 752.82,-205.28 746.82,-205.28"/>
+<text xml:space="preserve" text-anchor="start" x="639.29" y="-185.04" font-family="Arial" font-weight="bold" font-size="14.00" fill="white">Агент ревью</text>
+<text xml:space="preserve" text-anchor="start" x="632.43" y="-173.74" font-family="Arial" font-size="11.00" fill="white">Python, LangGraph</text>
+<text xml:space="preserve" text-anchor="start" x="622.34" y="-146.94" font-family="Arial" font-size="13.00" fill="white">Проверяет патч по</text>
+<text xml:space="preserve" text-anchor="start" x="615.11" y="-133.94" font-family="Arial" font-size="13.00" fill="white">разрешённым фактам.</text>
+</g>
+<!-- n14&#45;&gt;n23 -->
+<g id="edge12" class="edge">
+<title>n14&#45;&gt;n23</title>
+<path fill="none" stroke="#627e97" stroke-width="1.1" d="M735.47,-205.76C751.06,-216.22 768.51,-226.59 785.71,-234.14 826.66,-252.1 852.31,-225.72 883.51,-257.74 899.81,-274.47 880.25,-290.64 894.51,-309.14 897.94,-313.59 901.84,-317.69 906.08,-321.48"/>
+<polygon fill="#627e97" stroke="#627e97" stroke-width="1.1" points="904.47,-323.23 911.23,-325.73 907.5,-319.56 904.47,-323.23"/>
+<text xml:space="preserve" text-anchor="middle" x="834.61" y="-274.24" font-family="Arial" font-size="11.00" fill="#344e68">Берёт и завершает</text>
+<text xml:space="preserve" text-anchor="middle" x="834.61" y="-261.04" font-family="Arial" font-size="11.00" fill="#344e68">задания</text>
+</g>
+<!-- n14&#45;&gt;n25 -->
+<g id="edge13" class="edge">
+<title>n14&#45;&gt;n25</title>
+<path fill="none" stroke="#627e97" stroke-width="1.1" d="M759.15,-127.25C767.95,-124.27 776.92,-121.72 785.71,-119.94 826.1,-111.76 871.27,-115.84 909.64,-123.15"/>
+<polygon fill="#627e97" stroke="#627e97" stroke-width="1.1" points="908.96,-125.44 916.09,-124.43 909.88,-120.77 908.96,-125.44"/>
+<text xml:space="preserve" text-anchor="middle" x="834.61" y="-123.24" font-family="Arial" font-size="11.00" fill="#344e68">Ищет фрагменты</text>
+</g>
+<!-- n14&#45;&gt;n26 -->
+<g id="edge14" class="edge">
+<title>n14&#45;&gt;n26</title>
+<path fill="none" stroke="#627e97" stroke-width="1.1" d="M758.87,-142.6C799.83,-136.08 848.65,-136.51 883.51,-162.94 897.93,-173.87 883.02,-188.16 894.51,-202.14 896.19,-204.19 897.98,-206.16 899.84,-208.07"/>
+<polygon fill="#627e97" stroke="#627e97" stroke-width="1.1" points="897.9,-209.5 904.47,-212.44 901.16,-206.04 897.9,-209.5"/>
+<text xml:space="preserve" text-anchor="middle" x="834.61" y="-166.24" font-family="Arial" font-size="11.00" fill="#344e68">Проверяет пути</text>
+</g>
+<!-- n27 -->
+<g id="node13" class="node">
+<title>n27</title>
+<path fill="#106455" stroke="#106455" d="M1085.04,-82.28C1085.04,-82.28 915.54,-82.28 915.54,-82.28 909.54,-82.28 903.54,-76.28 903.54,-70.28 903.54,-70.28 903.54,-12 903.54,-12 903.54,-6 909.54,0 915.54,0 915.54,0 1085.04,0 1085.04,0 1091.04,0 1097.04,-6 1097.04,-12 1097.04,-12 1097.04,-70.28 1097.04,-70.28 1097.04,-76.28 1091.04,-82.28 1085.04,-82.28"/>
+<text xml:space="preserve" text-anchor="start" x="944.28" y="-62.04" font-family="Arial" font-weight="bold" font-size="14.00" fill="white">Локальная Qwen</text>
+<text xml:space="preserve" text-anchor="start" x="976.75" y="-50.74" font-family="Arial" font-size="11.00" fill="white">llama.cpp</text>
+<text xml:space="preserve" text-anchor="start" x="917.22" y="-23.94" font-family="Arial" font-size="13.00" fill="white">Упорядочивает основания.</text>
+<text xml:space="preserve" text-anchor="start" x="952.62" y="-10.94" font-family="Arial" font-size="13.00" fill="white">Профиль GGUF.</text>
+</g>
+<!-- n14&#45;&gt;n27 -->
+<g id="edge15" class="edge">
+<title>n14&#45;&gt;n27</title>
+<path fill="none" stroke="#627e97" stroke-width="1.1" d="M724.92,-122.61C742.59,-107.94 763.93,-92.65 785.71,-82.74 819.68,-67.29 859.23,-57.57 895,-51.46"/>
+<polygon fill="#627e97" stroke="#627e97" stroke-width="1.1" points="895.09,-53.86 901.41,-50.4 894.31,-49.16 895.09,-53.86"/>
+<text xml:space="preserve" text-anchor="middle" x="834.61" y="-99.24" font-family="Arial" font-size="11.00" fill="#344e68">Запрашивает</text>
+<text xml:space="preserve" text-anchor="middle" x="834.61" y="-86.04" font-family="Arial" font-size="11.00" fill="#344e68">пояснение</text>
+</g>
+<!-- n14&#45;&gt;n28 -->
+<g id="edge17" class="edge">
+<title>n14&#45;&gt;n28</title>
+<path fill="none" stroke="#627e97" stroke-width="1.1" d="M721.99,-205.77C741.21,-227.85 762.53,-256.51 774.71,-286.14 789.53,-322.19 760.45,-343.46 785.71,-373.14 815.08,-407.65 846.09,-376.39 883.51,-401.94 890.1,-406.44 888.35,-411.06 894.51,-416.14 897.41,-418.53 900.42,-420.85 903.54,-423.09"/>
+<polygon fill="#627e97" stroke="#627e97" stroke-width="1.1" points="901.73,-424.74 908.68,-426.66 904.44,-420.83 901.73,-424.74"/>
+<text xml:space="preserve" text-anchor="middle" x="834.61" y="-405.24" font-family="Arial" font-size="11.00" fill="#344e68">Передаёт трассы</text>
+</g>
+</g>
+</svg>
