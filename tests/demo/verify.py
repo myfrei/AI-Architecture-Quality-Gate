@@ -1,0 +1,103 @@
+"""Verify the extracted Quiz project using only Python 3.11+ and its standard library."""
+
+import hashlib
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+from xml.etree import ElementTree
+
+from examples.request import build
+from tests.api.check_api import FILES
+from tests.load.score import require
+from tests.verify_results import verify
+
+ROOT = Path(__file__).resolve().parents[2]
+VIEWS = ("C1", "C2", "C3", "C4", "DataFlow", "Deployment", "ER", "MVP", "Sequence")
+
+
+def check_links(root: Path, page: Path) -> int:
+    """Check relative paths and simple heading fragments in the bundled Markdown."""
+    count = 0
+    body = re.sub(r"^```.*?^```", "", page.read_text(encoding="utf-8"), flags=re.M | re.S)
+    for link in re.findall(r"\]\(([^)]+)\)", body):
+        url = urlsplit(link.strip("<>"))
+        if url.scheme in ("https", "http"):
+            continue
+        target = (page.parent / unquote(url.path)).resolve() if url.path else page
+        require(
+            not url.scheme and not url.netloc and target.is_relative_to(root) and target.exists(),
+            f"Missing or non-portable link in {page.name}: {link}",
+        )
+        if url.fragment:
+            headings = re.findall(r"^#+ (.+)$", target.read_text(encoding="utf-8"), re.M)
+            anchors = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
+            require(unquote(url.fragment) in anchors, f"Missing heading: {link}")
+        count += 1
+    return count
+
+
+def documentation(root: Path) -> None:
+    docs = root / "docs"
+    arch = docs / "architecture"
+    add = (arch / "ADD.md").read_text(encoding="utf-8")
+    require((arch / "workspace.dsl").stat().st_size > 0, "Empty C4 workspace")
+    for view in VIEWS:
+        source = ".puml" if view in {"Sequence", "ER", "C4"} else ".dot"
+        require((arch / "views" / (view + source)).stat().st_size > 0, f"Empty source: {view}")
+        graphic = f"views/{view}.svg"
+        svg = ElementTree.parse(arch / graphic).getroot()
+        require(graphic in add and svg.tag == "{http://www.w3.org/2000/svg}svg", graphic)
+    records = sorted((arch / "decisions").glob("adr-*.md"))
+    require(len(records) >= 10, "Incomplete architecture decisions")
+    for adr in records:
+        require(adr.name in add, f"Unlisted decision: {adr.name}")
+    pages = [
+        root / "README.md",
+        docs / "demo/README.md",
+        docs / "results/README.md",
+        arch / "ADD.md",
+    ]
+    pages.extend(records)
+    for area in ("frontend", "tests", "infra"):
+        folder = root / area
+        pages.extend(folder.glob("*.md"))
+        pages.extend(folder.glob("*/*.md"))
+    links = sum(check_links(root, p) for p in pages)
+    print(f"Documentation OK: {len(VIEWS)} views, {len(records)} ADRs, {links} local links")
+
+
+def smoke(root: Path) -> None:
+    for name, (_, digest) in FILES.items():
+        doc = root / "examples/sources" / name
+        require(hashlib.sha256(doc.read_bytes()).hexdigest() == digest, f"Changed source: {name}")
+    for case, verdict, code in (("P03", "PASS", 0), ("P01", "BLOCK", 1), ("U01", "REVIEW", 2)):
+        job = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                "-S",
+                "-E",
+                "-m",
+                "archguard",
+                "--manifest",
+                "../examples/quiz.json",
+            ],
+            cwd=root / "backend",
+            input=json.dumps(build(case)).encode(),
+            capture_output=True,
+            timeout=15,
+        )
+        require(
+            job.returncode == code and json.loads(job.stdout)["verdict"] == verdict,
+            f"Unexpected CLI result for {case}",
+        )
+    print("Quiz OK: five source files, P03 PASS, P01 BLOCK, U01 REVIEW")
+
+
+if __name__ == "__main__":
+    documentation(ROOT)
+    smoke(ROOT)
+    verify(ROOT / "docs/results")

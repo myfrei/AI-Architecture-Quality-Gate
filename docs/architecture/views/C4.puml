@@ -1,0 +1,62 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam classBackgroundColor #EDF4FF
+skinparam classBorderColor #587594
+skinparam ArrowColor #537794
+hide empty fields
+hide circle
+title C4. Код агента ревью · MVP\n<size:12>Основные поля и методы backend/archguard/agent</size>
+
+class Job {
+  id, attempt, subject_id, scope_id
+  projection_id, snapshot_id, epoch
+  body, approval_hash, rule_hash
+}
+class _Run {
+  job, authorize, deadline
+  +check()
+}
+class _Memory <<TypedDict>> {
+  parsed, search, ranked, selected
+  result, verified, focus, rounds
+  raw, template, prompt, draft, public
+}
+class Agent {
+  tools, generate, graph
+  +review(job, authorize): Outcome
+  _verify(state, runtime)
+  _decide(state, runtime)
+  _guard(state, runtime)
+}
+class Tools {
+  +parse(request, scope): Parsed
+  +retrieve(parsed, focus): Search
+  +rerank(search): list[str]
+  +plan(parsed, search, ranked, focus): Plan
+  +call(parsed, search, plan): Result
+  +verify(parsed, search, plan, result)
+  +decide(parsed, search, ranked, result)
+}
+class Plan {
+  tools, focus
+}
+class Result {
+  view, routes
+}
+class Outcome {
+  raw, public, steps
+}
+class Step {
+  name, tool
+}
+_Run --> Job : хранит задание
+Agent ..> _Run : задаёт контекст
+Agent ..> _Memory : ведёт состояние
+Agent --> Tools : вызывает
+Agent ..> Outcome : возвращает
+Tools ..> Plan : выбирает
+Tools ..> Result : проверяет
+Outcome "1" --> "*" Step : содержит
+@enduml

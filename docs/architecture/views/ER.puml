@@ -1,0 +1,165 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam classBackgroundColor #ECF4F7
+skinparam classBorderColor #638499
+skinparam ArrowColor #537794
+hide circle
+hide methods
+title Данные MVP · доступ, доказательства и история проверок\n<size:12>Срез PostgreSQL · пунктиром обозначены логические связи с индексами</size>
+entity project {
+ * id <<PK>>
+ active_snapshot_id
+ acl_epoch
+}
+entity local_identity {
+ * alias <<PK>>
+ subject_id, role_id
+ token_hash, valid_until
+}
+entity subject_revision {
+ * project_id
+ * subject_id
+ version
+}
+entity membership {
+ * project_id
+ * subject_id
+ * role_id
+}
+entity app_role {
+ * id <<PK>>
+ capabilities
+}
+entity role_scope {
+ * project_id
+ * role_id
+ * scope_id
+}
+entity scope {
+ * id <<PK>>
+ project_id, label
+}
+entity snapshot {
+ * id <<PK>>
+ project_id, status
+ model_version, rule_hash
+}
+entity snapshot_projection {
+ * snapshot_id
+ * scope_id
+ projection_id
+}
+entity projection {
+ * id <<PK>>
+ scope_id, project_id, revision
+}
+entity document {
+ * id <<PK>>
+ scope_id, revision
+ sha256, object_key
+}
+entity chunk {
+ * id <<PK>>
+ document_id, projection_id
+ page, bbox, crop_hash
+}
+entity vector_point <<Qdrant>> #E4F6ED {
+ * id = chunk_id
+ projection_id, scope_id
+ vector[384]
+}
+entity assertion {
+ * id <<PK>>
+ projection_id
+ subject, predicate, object
+ qualifier, state, confirmed_by
+}
+entity evidence {
+ * assertion_id
+ * chunk_id
+ projection_id
+}
+entity graph_fact <<Neo4j>> #E4F6ED {
+ assertion_id, chunk_id
+ snapshot_id = projection_id
+ scope_id, project_id
+}
+entity review_session {
+ * id <<PK>>
+ subject_id, scope_id
+ expires_at
+}
+entity review {
+ * id <<PK>>
+ session_id, acl_epoch
+ snapshot_id, projection_id
+ base_sha, head_sha
+ status, lease_until, verdict
+}
+entity review_input {
+ * review_id <<PK>>
+ body, traceparent
+}
+entity review_output {
+ * review_id <<PK>>
+ body
+}
+entity review_reference {
+ * id <<PK>>
+ review_id, projection_id
+ assertion_id, chunk_id
+}
+entity step {
+ * review_id
+ * ordinal
+ state, tool
+}
+entity finding {
+ * id <<PK>>
+ review_id, rule_id
+ file, line, outcome
+}
+entity finding_fact {
+ * finding_id
+ * assertion_id
+ projection_id
+}
+entity audit_event {
+ * id <<PK>>
+ review_id, actor_ref
+ action, at, trace_id
+}
+project ||--o{ snapshot
+project ||--o{ app_role
+app_role ||--o{ membership
+app_role ||--o{ local_identity
+app_role ||--o{ role_scope
+project ||--o{ subject_revision
+project ||--o{ scope
+scope ||--o{ role_scope
+scope ||--o{ projection
+snapshot ||--o{ snapshot_projection
+projection ||--o{ snapshot_projection
+scope ||--o{ document
+document ||--o{ chunk
+projection ||--o{ chunk
+chunk ||..o| vector_point
+chunk ||--o{ evidence
+assertion ||--o{ evidence
+evidence ||..o{ graph_fact
+projection ||--o{ assertion
+scope ||--o{ review_session
+review_session ||--o{ review
+snapshot_projection ||--o{ review
+review ||--o| review_input
+review ||--o| review_output
+review ||--o{ step
+review ||--o{ finding
+review |o--o{ audit_event
+finding ||--o{ finding_fact
+assertion ||--o{ finding_fact
+review ||--o{ review_reference
+evidence ||--o{ review_reference
+@enduml
