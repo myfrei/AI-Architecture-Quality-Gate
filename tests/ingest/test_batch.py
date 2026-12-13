@@ -85,6 +85,23 @@ class BatchTests(unittest.TestCase):
         self.assertNotEqual(projection_manifest(batch, "FULL"), projection_manifest(update, "FULL"))
         self.assertEqual(set(projection_manifest(batch, "TEAM")[1]), {"adr-cdc"})
 
+    def test_complete_routes_are_bound_to_approval_and_never_change_team(self) -> None:
+        original = self.draft()
+        for entry in self.entries:
+            entry["complete"] = True
+        approved = self.draft()
+        validate(approved, RULE, self.root)
+        self.assertNotEqual(digest(original), digest(approved))
+        self.assertEqual(
+            projection_manifest(original, "TEAM"), projection_manifest(approved, "TEAM")
+        )
+        self.assertNotEqual(
+            projection_manifest(original, "FULL"), projection_manifest(approved, "FULL")
+        )
+        approved["documents"]["adr-cdc"]["complete"] = True
+        with self.assertRaisesRegex(Rejected, "UNRESOLVED_SOURCE"):
+            validate(approved, RULE, self.root)
+
     def test_missing_source_and_forged_hash(self) -> None:
         self.entries[0]["sha256"] = "f" * 64
         with self.assertRaisesRegex(Rejected, "INVALID_SOURCE_HASH"):

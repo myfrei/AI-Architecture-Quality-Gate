@@ -152,6 +152,12 @@ BEGIN
     END;
 
     SET LOCAL ROLE archguard_agent;
+    PERFORM assertion_id, chunk_id, expected_count FROM active_evidence LIMIT 0;
+    IF has_any_column_privilege(current_user, 'document', 'SELECT')
+       OR has_any_column_privilege(current_user, 'active_evidence', 'INSERT,UPDATE')
+       OR has_table_privilege(current_user, 'active_evidence', 'DELETE') THEN
+        RAISE EXCEPTION 'Excessive privileges for retrieval';
+    END IF;
     BEGIN
         UPDATE assertion SET state = 'REJECTED' WHERE id = fact;
         RAISE EXCEPTION 'Agent was allowed to change a fact';

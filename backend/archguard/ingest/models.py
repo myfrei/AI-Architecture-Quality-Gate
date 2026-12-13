@@ -56,7 +56,7 @@ class Candidate:
                 and self.bbox[1] <= cell[1] < cell[3] <= self.bbox[3]
             ):
                 raise ValueError("Cell outside evidence")
-        if self.predicate == "APPLIES_TO":
+        if self.predicate == "APPLIES_TO" and self.subject != "WS-01":
             if not self.qualifier or not re.fullmatch(
                 r"[A-Za-z_]\w*\.[A-Za-z_]\w*", self.qualifier, re.ASCII
             ):

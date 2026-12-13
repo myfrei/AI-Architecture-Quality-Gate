@@ -12,7 +12,7 @@ from typing import Any
 from archguard.json_input import STRICT_JSON
 from archguard.policy import TrustedManifest
 
-from .config import MAX_BYTES, MAX_FACTS, MODEL_VERSION, SOURCES
+from .config import CORE_SOURCES, MAX_BYTES, MAX_FACTS, MODEL_VERSION, ROUTE_SOURCES, SOURCES
 from .models import Candidate, digest
 
 OBJECTS = Path("/objects")
@@ -65,7 +65,9 @@ def candidate(value: dict[str, Any], key: str) -> Candidate:
             "cells": tuple(tuple(box) for box in value["cells"]),
         }
     )
-    boxes = {"adr-cdc": 0, "connector-table": 4, "delivery-flow": 2}
+    boxes = {"adr-cdc": 0, "connector-table": 4, "delivery-flow": 2, "ownership": 4, "sockets": 0}
+    if key == "sockets" and fact.subject != "WS-01":
+        raise Rejected("INVALID_SOURCE_FACT")
     if fact.predicate != SOURCES[key][1] or len(fact.cells) != boxes[key]:
         raise Rejected("INVALID_SOURCE_FACT")
     return fact
@@ -74,7 +76,8 @@ def candidate(value: dict[str, Any], key: str) -> Candidate:
 def make_batch(
     entries: list[dict[str, Any]], rule: dict[str, Any], root: Path = OBJECTS
 ) -> dict[str, Any]:
-    if len(entries) != len(SOURCES) or {e["key"] for e in entries} != SOURCES.keys():
+    keys = {e["key"] for e in entries}
+    if len(entries) != len(keys) or keys not in (CORE_SOURCES.keys(), SOURCES.keys()):
         raise Rejected("INVALID_SOURCE_SET")
     docs = {}
     count = 0
@@ -113,6 +116,8 @@ def make_batch(
             "rows": rows,
             "warnings": warnings,
         }
+        if key in ROUTE_SOURCES and entry.get("complete") is True:
+            docs[key]["complete"] = True
     return {"documents": docs, "policy": rule, "model": MODEL_VERSION}
 
 
@@ -120,15 +125,18 @@ def validate(batch: dict[str, Any], rule: dict[str, Any], root: Path = OBJECTS) 
     docs = batch["documents"]
     if (
         batch.keys() != {"documents", "model", "policy"}
-        or docs.keys() != SOURCES.keys()
+        or docs.keys() not in (CORE_SOURCES.keys(), SOURCES.keys())
         or batch["model"] != MODEL_VERSION
         or batch["policy"] != rule
     ):
         raise Rejected("STALE_BATCH")
     count = 0
     for key, doc in docs.items():
+        fields = {"revision", "scope", "sha256", "warnings", "rows"}
+        if key in ROUTE_SOURCES and doc.get("complete") is True:
+            fields.add("complete")
         if (
-            doc.keys() != {"revision", "scope", "sha256", "warnings", "rows"}
+            doc.keys() != fields
             or type(doc["revision"]) is not int
             or doc["revision"] <= 0
             or doc["scope"] != SOURCES[key][0]
@@ -144,6 +152,8 @@ def validate(batch: dict[str, Any], rule: dict[str, Any], root: Path = OBJECTS) 
             candidate(row["fact"], key)
             verify_object(row["crop_hash"], root)
     adr = docs["adr-cdc"]
+    if "sockets" in docs and len(docs["sockets"]["rows"]) != 1:
+        raise Rejected("POLICY_EVIDENCE_MISMATCH")
     clause = candidate(adr["rows"][0]["fact"], "adr-cdc")
     point = re.match(r"(\d+)[.)]\s+Правило\s+", clause.text)
     if (
@@ -163,6 +173,6 @@ def projection_manifest(batch: dict[str, Any], scope: str) -> tuple[str, dict[st
     docs = {
         key: batch["documents"][key]
         for key, (label, _) in SOURCES.items()
-        if scope == "FULL" or label == "TEAM"
+        if key in batch["documents"] and (scope == "FULL" or label == "TEAM")
     }
     return digest({**batch, "documents": docs, "scope": scope}), docs

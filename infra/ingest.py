@@ -23,15 +23,19 @@ sys.path.insert(0, str(REPO))
 from infra.stack import StackError, check_secrets  # noqa: E402
 
 from archguard.ingest.config import (  # noqa: E402
+    CORE_SOURCES,
     MAX_BATCH,
     MAX_BYTES,
     MODEL_HASHES,
     MODEL_REVISION,
+    ROUTE_SOURCES,
     SOURCES,
 )
+from archguard.retrieval.config import RERANK_HASHES, RERANK_REVISION, RERANK_URLS  # noqa: E402
 
 IMAGE = "archguard-ingest:local"
 MODEL = Path.home() / ".cache" / "archguard" / "multilingual-e5-small" / MODEL_REVISION
+RERANKER = Path.home() / ".cache" / "archguard" / "mmarco" / RERANK_REVISION
 
 
 def checksum(path: Path) -> str:
@@ -42,13 +46,12 @@ def checksum(path: Path) -> str:
     return sha.hexdigest()
 
 
-def prepare() -> None:
-    MODEL.mkdir(parents=True, exist_ok=True)
-    for name, expected in MODEL_HASHES.items():
-        dest = MODEL / name
+def ensure_artifacts(root: Path, hashes: dict[str, str], urls: dict[str, str]) -> None:
+    root.mkdir(parents=True, exist_ok=True)
+    for name, expected in hashes.items():
+        dest = root / name
         if not dest.exists():
-            url = f"https://huggingface.co/intfloat/multilingual-e5-small/resolve/{MODEL_REVISION}/onnx/{name}"
-            with tempfile.NamedTemporaryFile(dir=MODEL) as tmp:
+            with tempfile.NamedTemporaryFile(dir=root) as tmp:
                 subprocess.run(
                     [
                         "curl",
@@ -61,7 +64,7 @@ def prepare() -> None:
                         "2",
                         "--output",
                         tmp.name,
-                        url,
+                        urls[name],
                     ],
                     check=True,
                     timeout=1800,
@@ -71,6 +74,12 @@ def prepare() -> None:
                 os.link(tmp.name, dest)
         if dest.is_symlink() or checksum(dest) != expected:
             raise ValueError("Invalid model")
+
+
+def prepare() -> None:
+    base = f"https://huggingface.co/intfloat/multilingual-e5-small/resolve/{MODEL_REVISION}/onnx"
+    ensure_artifacts(MODEL, MODEL_HASHES, {name: f"{base}/{name}" for name in MODEL_HASHES})
+    ensure_artifacts(RERANKER, RERANK_HASHES, RERANK_URLS)
     subprocess.run(
         ["docker", "build", "--tag", IMAGE, str(INFRA / "ingest")], check=True, timeout=1800
     )
@@ -92,7 +101,14 @@ def job(project: str, *args: str, data: bytes = b"") -> dict[str, Any]:
     )
     if network.strip() != b"true":
         raise ValueError("Data network is not internal")
-    service = "registrar" if args[0] == "register" else "publisher"
+    service = {
+        "register": "registrar",
+        "status": "publisher",
+        "publish": "publisher",
+        "review": "reviewer",
+    }[args[0]]
+    if service == "reviewer" and not RERANKER.is_dir():
+        raise ValueError("Missing local reranker")
     result = subprocess.run(
         [
             "docker",
@@ -115,7 +131,12 @@ def job(project: str, *args: str, data: bytes = b"") -> dict[str, Any]:
         input=data,
         stdout=subprocess.PIPE,
         timeout=300,
-        env=dict(os.environ, ARCHGUARD_SECRETS_DIR=str(root), ARCHGUARD_MODEL_DIR=str(MODEL)),
+        env=dict(
+            os.environ,
+            ARCHGUARD_SECRETS_DIR=str(root),
+            ARCHGUARD_MODEL_DIR=str(MODEL),
+            ARCHGUARD_RERANK_DIR=str(RERANKER),
+        ),
         cwd=INFRA,
         check=True,
     )
@@ -165,15 +186,23 @@ def decode(key: str, raw: bytes) -> dict[str, Any]:
     return dict(output)
 
 
-def ingest(project: str, source: Path, versions: list[str]) -> dict[str, Any]:
+def ingest(
+    project: str, source: Path, versions: list[str], *, complete_routes: bool = False
+) -> dict[str, Any]:
+    extra = SOURCES.keys() - CORE_SOURCES.keys()
+    keys = (
+        SOURCES
+        if any((source / (key + ext)).exists() for key in extra for ext in (".pdf", ".png"))
+        else CORE_SOURCES
+    )
     revisions: dict[str, int] = {}
     for item in versions:
         key, _, number = item.partition("=")
-        if key not in SOURCES or key in revisions or not 1 <= int(number) <= 2147483647:
+        if key not in keys or key in revisions or not 1 <= int(number) <= 2147483647:
             raise ValueError("Invalid revision")
         revisions[key] = int(number)
     entries = []
-    for key in SOURCES:
+    for key in keys:
         paths = [
             source / (key + ext) for ext in (".pdf", ".png") if (source / (key + ext)).exists()
         ]
@@ -190,6 +219,7 @@ def ingest(project: str, source: Path, versions: list[str]) -> dict[str, Any]:
                 "key": key,
                 "source": base64.b64encode(raw).decode(),
                 "revision": revisions.get(key, 1),
+                "complete": complete_routes and key in ROUTE_SOURCES,
             }
         )
     draft = job(project, "register", data=json.dumps(entries).encode())
@@ -222,6 +252,11 @@ def main() -> int:
     upload = commands.add_parser("import")
     upload.add_argument("--sources", type=Path, default=REPO / "examples" / "sources")
     upload.add_argument("--revision", action="append", default=[], metavar="KEY=N")
+    upload.add_argument(
+        "--complete-routes",
+        action="store_true",
+        help="Attest exhaustive subscription and write registries in this draft",
+    )
     publish = commands.add_parser("publish")
     publish.add_argument("--confirm", required=True, metavar="SHA256")
     publish.add_argument("--previous", required=True, metavar="UUID|first")
@@ -232,7 +267,9 @@ def main() -> int:
             prepare()
             return 0
         if args.action == "import":
-            result = ingest(args.project, args.sources, args.revision)
+            result = ingest(
+                args.project, args.sources, args.revision, complete_routes=args.complete_routes
+            )
         elif args.action == "publish":
             if not re.fullmatch("[0-9a-f]{64}", args.confirm):
                 parser.error("Expected the complete batch SHA-256")

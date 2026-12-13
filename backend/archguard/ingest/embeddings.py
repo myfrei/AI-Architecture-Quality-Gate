@@ -31,18 +31,29 @@ class Encoder:
         self.tokenizer.no_truncation()
 
     def passage(self, text: str) -> list[float]:
-        tokens = self.tokenizer.encode("passage: " + text)
-        if not 1 <= len(tokens.ids) <= 320:
+        return self._encode("passage: " + text, query=False)
+
+    def query(self, text: str) -> list[float]:
+        return self._encode("query: " + text, query=True)
+
+    def _encode(self, text: str, *, query: bool) -> list[float]:
+        tokens = self.tokenizer.encode(text)
+        size = min(len(tokens.ids), 512) if query else len(tokens.ids)
+        if not 1 <= size <= (512 if query else 320):
             raise ValueError("Invalid evidence length")
         values = {
             "input_ids": tokens.ids,
             "attention_mask": tokens.attention_mask,
             "token_type_ids": tokens.type_ids,
         }
-        inputs = {name: np.asarray([values[name]], dtype=np.int64) for name in self.names}
+        # Preserve the final separator. Evidence passages are never truncated.
+        inputs = {
+            name: np.asarray([values[name][: size - 1] + values[name][-1:]], dtype=np.int64)
+            for name in self.names
+        }
         # One unpadded passage per call, so the mask covers the entire sequence.
         states = self.model.run(None, inputs)[0]
-        if states.shape != (1, len(tokens.ids), 384):
+        if states.shape != (1, size, 384):
             raise ValueError("Unexpected encoder output")
         vector = states[0].mean(axis=0)
         norm = np.linalg.norm(vector)

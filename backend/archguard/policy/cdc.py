@@ -16,10 +16,11 @@ def is_table_name(value: str) -> bool:
 
 
 @dataclass(frozen=True, slots=True)
-class _Config:
+class CaptureConfig:
     tables: dict[str, int]
     tables_known: bool
     topic: str
+    topic_line: int
     issue: int | None
 
 
@@ -30,7 +31,7 @@ def _value_start(text: str, offset: int) -> int:
     return match.start()
 
 
-def _read(text: str) -> _Config:
+def read_capture(text: str) -> CaptureConfig:
     data = STRICT_JSON.decode(text)
     if not isinstance(data, dict):
         raise ValueError("Expected a JSON object")
@@ -39,6 +40,7 @@ def _read(text: str) -> _Config:
     tables: dict[str, int] = {}
     tables_known = False
     topic = ""
+    topic_line = 1
     issues: list[int] = []
     cursor = 0
     line = 1
@@ -66,11 +68,12 @@ def _read(text: str) -> _Config:
             _, cursor = STRICT_JSON.raw_decode(text, start)
             if key == "topic" and isinstance(value, str) and _TOPIC.fullmatch(value):
                 topic = value
+                topic_line = line
             else:
                 issues.append(line)
     if not {"include", "topic"} <= data.keys():
         issues.append(1)
-    return _Config(tables, tables_known, topic, min(issues, default=None))
+    return CaptureConfig(tables, tables_known, topic, topic_line, min(issues, default=None))
 
 
 def _uncertain(change: FileChange, issue: int | None = None) -> Finding:
@@ -90,11 +93,11 @@ def evaluate_cdc(
         return None, (_uncertain(change),)
     connector = match[1]
     try:
-        before = _read(change.before)
+        before = read_capture(change.before)
     except (ValueError, RecursionError):
         return None, (_uncertain(change),)
     try:
-        after = _read(change.after)
+        after = read_capture(change.after)
     except json.JSONDecodeError as error:
         return None, (_uncertain(change, error.lineno),)
     except (ValueError, RecursionError):
