@@ -14,8 +14,9 @@ from PIL import Image, ImageOps
 from .config import MAX_BYTES, MAX_FACTS, MAX_PAGES, MAX_PIXELS, SOURCES
 from .diagram import extract_diagram
 from .extra_sources import extract_ownership, extract_sockets
+from .guard import check_text
 from .models import Box, Candidate
-from .sources import extract_rule, extract_table
+from .sources import _ocr_lines, extract_rule, extract_table
 
 
 def _bounded(width: int, height: int) -> None:
@@ -105,10 +106,17 @@ def extract(key: str, raw: bytes) -> dict[str, Any]:
                             raise ValueError("Unaligned PDF coordinates")
                         scale = 2 if key in {"connector-table", "ownership"} else 3
                         _bounded(math.ceil(width * scale), math.ceil(height * scale))
+                        # Scan the entire page, including footers and pages without tables.
+                        # A rejected page aborts the whole decoder job before any IPC result.
+                        if len(page.chars) > 65_536:
+                            raise ValueError("PDF text limit exceeded")
+                        check_text(page.extract_text())
                         bitmap = surface.render(scale=scale, draw_annots=False)
                         try:
                             image = bitmap.to_pil().convert("RGB")
                             _bounded(*image.size)
+                            if page.images:
+                                check_text("\n".join(line for line, _ in _ocr_lines(image)))
                             collect(image, index + 1, page)
                         finally:
                             bitmap.close()

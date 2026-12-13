@@ -75,11 +75,18 @@ def initialize(root: Path) -> None:
 
 
 def verify_services(
-    rows: list[dict[str, Any]], project: str, port: int, *, api: bool = False
+    rows: list[dict[str, Any]],
+    project: str,
+    port: int,
+    *,
+    api: bool = False,
+    inference: bool = False,
 ) -> None:
     required = {*DATABASES, "gateway"}
     if api:
         required.update(API_SERVICES)
+    if inference:
+        required.add("llm")
     if {r["Service"] for r in rows} != required or len(rows) != len(required):
         raise StackError("Expected one healthy container for each service")
     for row in rows:
@@ -88,15 +95,20 @@ def verify_services(
             raise StackError(f"{service} is not healthy")
         network = "control" if service == "gateway" else "data"
         expected_network = "none" if service == "decoder" else f"{project}_{network}"
-        if row["Networks"] != expected_network:
+        expected = {expected_network}
+        if service == "llm":
+            expected = {f"{project}_inference"}
+        elif inference and service == "review-worker":
+            expected.add(f"{project}_inference")
+        if set(row["Networks"].split(",")) != expected:
             raise StackError(f"Unexpected network for {service}")
         ports = [
             (p["URL"], p["PublishedPort"], p["TargetPort"], p["Protocol"])
             for p in row.get("Publishers") or []
             if p.get("PublishedPort")
         ]
-        expected = [("127.0.0.1", port, 8088, "tcp")] if service == "gateway" else []
-        if ports != expected:
+        expected_ports = [("127.0.0.1", port, 8088, "tcp")] if service == "gateway" else []
+        if ports != expected_ports:
             raise StackError(f"Unexpected port mapping for {service}")
 
 
@@ -123,30 +135,46 @@ def probe_gateway(port: int, *, api: bool = False) -> None:
         conn.close()
 
 
-def execute(action: str, project: str, root: Path, port: int, *, api: bool = False) -> None:
+def execute(
+    action: str, project: str, root: Path, port: int, *, api: bool = False, llm: str | None = None
+) -> None:
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,47}", project) or not 1 <= port <= 65535:
         raise StackError("Invalid project name or port")
     if not root.is_absolute() or root.resolve().is_relative_to(INFRA.parent):
         raise StackError("Use an absolute secrets directory outside the repository")
     env = dict(os.environ, ARCHGUARD_SECRETS_DIR=str(root), ARCHGUARD_PORT=str(port))
+    api = api or llm is not None
     if api or action == "prepare":
         sys.path.insert(0, str(INFRA.parent))
         from infra.ingest import MODEL, RERANKER, prepare
 
+        if llm is not None:
+            from infra.generation import PROFILES
+
+            if llm not in PROFILES:
+                raise StackError("Unsupported LLM profile")
+            serving = PROFILES[llm]
+            if action == "prepare":
+                serving.prepare()
+            elif action in {"up", "check"}:
+                serving.verify()
+            env.update(serving.environment())
+
         if action == "prepare":
             prepare()
-            subprocess.run(
-                [
-                    "docker",
-                    "build",
-                    "--pull=false",
-                    "-t",
-                    "archguard-api:local",
-                    str(INFRA / "api"),
-                ],
-                check=True,
-                timeout=900,
-            )
+            for component in ("api", "agent"):
+                subprocess.run(
+                    [
+                        "docker",
+                        "build",
+                        "--pull=false",
+                        "-t",
+                        f"archguard-{component}:local",
+                        str(INFRA / component),
+                    ],
+                    check=True,
+                    timeout=900,
+                )
             return
         if action == "up" and not all(
             (root_dir / name).is_file()
@@ -164,7 +192,7 @@ def execute(action: str, project: str, root: Path, port: int, *, api: bool = Fal
             check=True,
             text=True,
             stdout=subprocess.PIPE if capture else None,
-            timeout=900 if action == "pull" else 240,
+            timeout=900 if action == "pull" or llm == "vllm" else 240,
         )
         return result.stdout or ""
 
@@ -176,6 +204,7 @@ def execute(action: str, project: str, root: Path, port: int, *, api: bool = Fal
             "--file",
             "compose.yaml",
             *(("--file", "api/compose.yaml") if api else ()),
+            *(("--file", "agent/compose.yaml", "--file", f"agent/{llm}.yaml") if llm else ()),
             *args,
             capture=capture,
         )
@@ -196,9 +225,11 @@ def execute(action: str, project: str, root: Path, port: int, *, api: bool = Fal
         initialize(root)
         print(f"Credentials ready in {root}")
         return
-    if not api and action in {"up", "stop"}:
-        services = compose("ps", "--all", "--services", capture=True).splitlines()
-        if set(services).intersection(API_SERVICES):
+    if not llm and action in {"up", "stop"}:
+        services = compose("ps", "--services", capture=True).splitlines()
+        if "llm" in services:
+            raise StackError("This project includes local generation. Specify --llm PROFILE.")
+        if not api and set(services).intersection(API_SERVICES):
             raise StackError("This project includes API services. Repeat with --api.")
     if action == "stop":
         compose("stop")
@@ -228,21 +259,34 @@ def execute(action: str, project: str, root: Path, port: int, *, api: bool = Fal
             "-d",
             "--wait",
             "--wait-timeout",
-            "120",
+            "600" if llm == "vllm" else "120",
             "--pull",
             "never",
             "gateway",
             *(API_SERVICES if api else ()),
+            *(("llm",) if llm else ()),
         )
     status = compose("ps", "--format", "json", capture=True)
-    verify_services([json.loads(s) for s in status.splitlines() if s], project, port, api=api)
-    if (
-        docker(
-            "network", "inspect", f"{project}_data", "--format", "{{.Internal}}", capture=True
-        ).strip()
-        != "true"
-    ):
-        raise StackError("Data network must be internal")
+    verify_services(
+        [json.loads(s) for s in status.splitlines() if s],
+        project,
+        port,
+        api=api,
+        inference=bool(llm),
+    )
+    for network in ("data", "inference") if llm else ("data",):
+        if (
+            docker(
+                "network",
+                "inspect",
+                f"{project}_{network}",
+                "--format",
+                "{{.Internal}}",
+                capture=True,
+            ).strip()
+            != "true"
+        ):
+            raise StackError(f"Network {network} must be internal")
     probe_gateway(port, api=api)
     print(f"ArchGuard: OK  http://127.0.0.1:{port}/healthz")
 
@@ -253,13 +297,16 @@ def main() -> int:
         "action", choices=("init", "pull", "prepare", "up", "check", "status", "stop")
     )
     parser.add_argument("--api", action="store_true", help="Include the API and background workers")
+    parser.add_argument(
+        "--llm", choices=("gguf", "vllm"), help="Include the API and local Qwen server"
+    )
     parser.add_argument("--project", default="archguard")
     parser.add_argument("--port", type=int, default=os.getenv("ARCHGUARD_PORT", "8088"))
     args = parser.parse_args()
     default_root = Path.home() / ".config" / "archguard" / args.project
     root = Path(os.getenv("ARCHGUARD_SECRETS_DIR", str(default_root)))
     try:
-        execute(args.action, args.project, root, args.port, api=args.api)
+        execute(args.action, args.project, root, args.port, api=args.api, llm=args.llm)
     except subprocess.CalledProcessError as exc:
         print(f"Compose or Docker failed (exit {exc.returncode})", file=sys.stderr)
         return 1

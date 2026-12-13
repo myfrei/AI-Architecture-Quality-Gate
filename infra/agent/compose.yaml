@@ -1,0 +1,31 @@
+services:
+  review-worker:
+    networks: [inference]
+    environment:
+      ARCHGUARD_GENERATION: local
+
+  llm:
+    image: ${ARCHGUARD_LLM_IMAGE:?Use stack.py}
+    user: ${ARCHGUARD_LLM_USER:?Use stack.py}
+    pull_policy: never
+    networks: [inference]
+    read_only: true
+    volumes:
+      - ${ARCHGUARD_LLM_DIR:?Use stack.py}:/weights:ro
+    environment:
+      HOME: /tmp
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      VLLM_NO_USAGE_STATS: "1"
+      DO_NOT_TRACK: "1"
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    restart: unless-stopped
+    healthcheck:
+      interval: 5s
+      timeout: 4s
+      retries: 8
+
+networks:
+  inference:
+    internal: true

@@ -1,0 +1,38 @@
+services:
+  llm:
+    entrypoint: ["vllm", "serve"]
+    command:
+      - /weights
+      - --served-model-name
+      - archguard
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --quantization
+      - awq
+      - --dtype
+      - half
+      - --max-model-len
+      - "4096"
+      - --max-num-seqs
+      - "2"
+      - --gpu-memory-utilization
+      - "0.85"
+      - --no-enable-prefix-caching
+      - --generation-config
+      - vllm
+      - --disable-uvicorn-access-log
+      - --no-enable-log-requests
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    shm_size: 2g
+    tmpfs: ["/tmp:rw,size=4g"]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=3).close()"]
+      start_period: 8m

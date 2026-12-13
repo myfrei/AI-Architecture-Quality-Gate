@@ -6,6 +6,8 @@
 
 ## Запуск
 
+Профиль `--api` запускает LangGraph с шаблонными пояснениями. Для работы с Qwen выберите [профиль локальной генерации](../agent/README.md) при подготовке и запуске. API, права и вердикты в обоих режимах одинаковы.
+
 Выполняйте команды из корня репозитория. Нужны Python 3.11+, Docker с Compose и `curl`. Для первого запуска используйте отдельное имя проекта и свободный локальный порт. Если задана `ARCHGUARD_SECRETS_DIR`, она заменяет каталог ключей для всех имён проектов. Выберите отдельный каталог для тестового проекта.
 
 ```bash
@@ -63,7 +65,7 @@ curl -fsS -H "$auth" "$base/evidence/$eid" -o "${TMPDIR:-/tmp}/$eid.png"
 curl -i -H "@$keys/api_A.header" "$base/reviews/$rid"
 ```
 
-Последняя команда показывает отказ в чтении чужого результата, в том числе для куратора. Для проверки с полными правами повторите POST под A с файлом `api_A.header`. TEAM не даёт разрешения на слияние. Текст пояснения строится по шаблону `TEMPLATE`.
+Последняя команда показывает отказ в чтении чужого результата, в том числе для куратора. Для проверки с полными правами повторите POST под A с файлом `api_A.header`. TEAM не даёт разрешения на слияние. Поле `explanation_mode` принимает `TEMPLATE` для базового текста или `MODEL`, когда сервер принял обоснование модели.
 
 ## Публикация куратором
 
@@ -108,7 +110,7 @@ python3 tests/api/check_lifecycle.py --project "$project" --port "$port" --revis
 docker run --rm --pull never --network none --read-only --tmpfs /tmp \
   -v "$PWD/backend:/app/backend:ro" -v "$PWD/infra:/app/infra:ro" \
   -v "$PWD/tests:/app/tests:ro" -v "$PWD/examples:/app/examples:ro" \
-  --entrypoint python archguard-api:local -m unittest discover -s tests
+  --entrypoint python archguard-agent:local -m unittest discover -s tests
 ```
 
 ## Границы стенда
