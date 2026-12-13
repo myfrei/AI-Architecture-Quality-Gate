@@ -59,6 +59,7 @@ class Demo:
         key: str = "",
         media: str = "application/json",
         trace_ids: list[str] | None = None,
+        timeout: float = 125,
     ) -> Any:
         headers = {}
         if alias:
@@ -73,7 +74,7 @@ class Demo:
             headers["Content-Type"] = media
             if not isinstance(body, bytes):
                 body = json.dumps(body).encode()
-        conn = HTTPConnection("127.0.0.1", self.port, timeout=125)
+        conn = HTTPConnection("127.0.0.1", self.port, timeout=timeout)
         try:
             conn.request("GET" if body is None else "POST", "/v1/" + path, body, headers)
             reply = conn.getresponse()
@@ -114,14 +115,11 @@ class Demo:
             check((item["revision"] is None) == (full["active_snapshot_id"] is None), "Readiness")
         return full, team
 
-    def upload(self, filename: str, revision: int = 1) -> dict[str, Any]:
+    def submit_file(self, filename: str, raw: bytes, revision: int, status: int) -> dict[str, Any]:
         boundary = uuid4().hex
-        raw = (ROOT / "examples/sources" / filename).read_bytes()
-        scope, expected = FILES[filename]
-        check(hashlib.sha256(raw).hexdigest() == expected, "Refusing to approve a changed fixture")
         fields = {
             "doc_key": Path(filename).stem,
-            "scope_id": scope,
+            "scope_id": FILES[filename][0],
             "project_id": "quiz",
             "revision": str(revision),
         }
@@ -132,15 +130,22 @@ class Demo:
         body += f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode()
         body += raw + f"\r\n--{boundary}--\r\n".encode()
         result = self.call(
-            "A", "imports", 202, body=body, media=f"multipart/form-data; boundary={boundary}"
+            "A", "imports", status, body=body, media=f"multipart/form-data; boundary={boundary}"
         )
+        return dict(result)
+
+    def upload(self, filename: str, revision: int = 1) -> dict[str, Any]:
+        raw = (ROOT / "examples/sources" / filename).read_bytes()
+        expected = FILES[filename][1]
+        check(hashlib.sha256(raw).hexdigest() == expected, "Refusing to approve a changed fixture")
+        result = self.submit_file(filename, raw, revision, 202)
         check(result["status"] == "PENDING", f"Recognition failed for {filename}")
         path = "imports/" + result["import_id"]
         check(self.call("A", path) == result, "Draft changed")
         self.call("B", path, 404)
         for candidate in result["candidates"]:
             ref = candidate["source"]
-            check(ref["document"] == fields["doc_key"], "Wrong citation")
+            check(ref["document"] == Path(filename).stem, "Wrong citation")
             self.call("A", "evidence/" + ref["id"])
             self.call("B", "evidence/" + ref["id"], 404)
         return dict(result)

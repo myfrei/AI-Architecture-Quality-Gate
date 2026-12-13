@@ -1,0 +1,224 @@
+{
+  "diff": {
+    "cdc": {
+      "cases": {
+        "P01": {
+          "cycle_match": false,
+          "grounded": false,
+          "invented": 4,
+          "required": 3,
+          "required_hits": 0
+        },
+        "P02": {
+          "cycle_match": false,
+          "grounded": false,
+          "invented": 4,
+          "required": 3,
+          "required_hits": 0
+        },
+        "P03": {
+          "cycle_match": false,
+          "grounded": false,
+          "invented": 4,
+          "required": 2,
+          "required_hits": 0
+        },
+        "P04": {
+          "cycle_match": false,
+          "grounded": false,
+          "invented": 4,
+          "required": 3,
+          "required_hits": 0
+        }
+      },
+      "coverage": 0.0,
+      "cycle_correct": 0,
+      "grounded_correct": 0,
+      "required": 11,
+      "required_hits": 0
+    },
+    "citations": {
+      "claimed_ids": 48,
+      "coverage": 0.0,
+      "invented_ids": 48,
+      "irrelevant_ids": 0,
+      "required_hits": 0
+    },
+    "exact": 0,
+    "fn": 6,
+    "fp": 0,
+    "fpr": 0.0,
+    "invalid": 0,
+    "n": 12,
+    "paths": {
+      "claimed": 0,
+      "claimed_edges": 0,
+      "correct_position": 0,
+      "direction_precision": null,
+      "edge_precision": null,
+      "exact": 0,
+      "forward_edges": 0
+    },
+    "precision": null,
+    "recall": 0.0,
+    "retrieval": {
+      "complete_cases": 0,
+      "coverage": 0.0,
+      "hits": 0,
+      "required": 19
+    },
+    "review": 11,
+    "review_rate": 0.916667,
+    "tn": 6,
+    "tp": 0,
+    "verdict_and_rule_correct": 0
+  },
+  "graph": {
+    "cdc": {
+      "cases": {
+        "P01": {
+          "cycle_match": false,
+          "grounded": false,
+          "invented": 0,
+          "required": 3,
+          "required_hits": 3
+        },
+        "P02": {
+          "cycle_match": false,
+          "grounded": false,
+          "invented": 0,
+          "required": 3,
+          "required_hits": 3
+        },
+        "P03": {
+          "cycle_match": false,
+          "grounded": false,
+          "invented": 0,
+          "required": 2,
+          "required_hits": 2
+        },
+        "P04": {
+          "cycle_match": false,
+          "grounded": false,
+          "invented": 0,
+          "required": 3,
+          "required_hits": 3
+        }
+      },
+      "coverage": 1.0,
+      "cycle_correct": 0,
+      "grounded_correct": 0,
+      "required": 11,
+      "required_hits": 11
+    },
+    "citations": {
+      "claimed_ids": 56,
+      "coverage": 0.947368,
+      "invented_ids": 0,
+      "irrelevant_ids": 36,
+      "required_hits": 18
+    },
+    "exact": 1,
+    "fn": 6,
+    "fp": 0,
+    "fpr": 0.0,
+    "invalid": 0,
+    "n": 12,
+    "paths": {
+      "claimed": 1,
+      "claimed_edges": 2,
+      "correct_position": 0,
+      "direction_precision": 1.0,
+      "edge_precision": 0.0,
+      "exact": 0,
+      "forward_edges": 2
+    },
+    "precision": null,
+    "recall": 0.0,
+    "retrieval": {
+      "complete_cases": 12,
+      "coverage": 1.0,
+      "hits": 19,
+      "required": 19
+    },
+    "review": 10,
+    "review_rate": 0.833333,
+    "tn": 6,
+    "tp": 0,
+    "verdict_and_rule_correct": 1
+  },
+  "vector": {
+    "cdc": {
+      "cases": {
+        "P01": {
+          "cycle_match": false,
+          "grounded": false,
+          "invented": 0,
+          "required": 3,
+          "required_hits": 2
+        },
+        "P02": {
+          "cycle_match": false,
+          "grounded": false,
+          "invented": 0,
+          "required": 3,
+          "required_hits": 1
+        },
+        "P03": {
+          "cycle_match": false,
+          "grounded": false,
+          "invented": 0,
+          "required": 2,
+          "required_hits": 2
+        },
+        "P04": {
+          "cycle_match": false,
+          "grounded": false,
+          "invented": 0,
+          "required": 3,
+          "required_hits": 1
+        }
+      },
+      "coverage": 0.545455,
+      "cycle_correct": 0,
+      "grounded_correct": 0,
+      "required": 11,
+      "required_hits": 6
+    },
+    "citations": {
+      "claimed_ids": 48,
+      "coverage": 0.526316,
+      "invented_ids": 0,
+      "irrelevant_ids": 38,
+      "required_hits": 10
+    },
+    "exact": 0,
+    "fn": 6,
+    "fp": 0,
+    "fpr": 0.0,
+    "invalid": 0,
+    "n": 12,
+    "paths": {
+      "claimed": 0,
+      "claimed_edges": 0,
+      "correct_position": 0,
+      "direction_precision": null,
+      "edge_precision": null,
+      "exact": 0,
+      "forward_edges": 0
+    },
+    "precision": null,
+    "recall": 0.0,
+    "retrieval": {
+      "complete_cases": 5,
+      "coverage": 0.526316,
+      "hits": 10,
+      "required": 19
+    },
+    "review": 12,
+    "review_rate": 1.0,
+    "tn": 6,
+    "tp": 0,
+    "verdict_and_rule_correct": 0
+  }
+}
