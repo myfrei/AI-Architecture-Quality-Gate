@@ -13,6 +13,7 @@ from PIL import Image, ImageOps
 
 from .config import MAX_BYTES, MAX_FACTS, MAX_PAGES, MAX_PIXELS, SOURCES
 from .diagram import extract_diagram
+from .extra_sources import extract_ownership, extract_sockets
 from .models import Box, Candidate
 from .sources import extract_rule, extract_table
 
@@ -33,10 +34,14 @@ def _pixels(image: Image.Image, box: Box) -> tuple[int, int, int, int]:
 
 def evidence(image: Image.Image, fact: Candidate) -> bytes:
     region = _pixels(image, fact.bbox)
-    if fact.predicate == "CONSUMED_BY":
+    if fact.predicate in {"CONSUMED_BY", "OWNS"}:
         if len(fact.cells) != 4:
             raise ValueError("Unbounded table row")
         crop = Image.new("RGB", (region[2] - region[0], region[3] - region[1]), "white")
+        if fact.predicate == "OWNS":
+            # Keep the rule above the header without revealing adjacent ownership rows.
+            bottom = math.ceil(fact.cells[0][1] * image.height)
+            crop.paste(image.crop((region[0], region[1], region[2], bottom)), (0, 0))
         for cell in fact.cells:
             coords = _pixels(image, cell)
             crop.paste(image.crop(coords), (coords[0] - region[0], coords[1] - region[1]))
@@ -56,10 +61,13 @@ def extract(key: str, raw: bytes) -> dict[str, Any]:
 
     def collect(image: Image.Image, page: int, table: pdfplumber.page.Page | None = None) -> None:
         nonlocal budget
-        if key == "connector-table":
+        if key in {"connector-table", "ownership"}:
             if table is None:
                 raise ValueError("Expected text PDF for the registry")
-            candidates, warnings = extract_table(table, page)
+            reader = extract_ownership if key == "ownership" else extract_table
+            candidates, warnings = reader(table, page)
+        elif key == "sockets":
+            candidates, warnings = extract_sockets(image, page)
         elif key == "adr-cdc":
             candidates, warnings = extract_rule(image, page)
         else:
@@ -95,7 +103,7 @@ def extract(key: str, raw: bytes) -> dict[str, Any]:
                         width, height = surface.get_size()
                         if abs(width - page.width) > 0.1 or abs(height - page.height) > 0.1:
                             raise ValueError("Unaligned PDF coordinates")
-                        scale = 2 if key == "connector-table" else 3
+                        scale = 2 if key in {"connector-table", "ownership"} else 3
                         _bounded(math.ceil(width * scale), math.ceil(height * scale))
                         bitmap = surface.render(scale=scale, draw_annots=False)
                         try:

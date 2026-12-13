@@ -27,8 +27,10 @@ class PublicationTest(unittest.TestCase):
             active = publish(first, None)
             self.assertEqual(active, publish(first, None))
             views = active["projections"]
-            self.assertEqual(views["TEAM"]["chunks"], 1)
-            self.assertEqual(views["FULL"]["chunks"], 5)
+            team_count = 5 if "ownership" in docs else 1
+            full_count = 10 if "sockets" in docs else 5
+            self.assertEqual(views["TEAM"]["chunks"], team_count)
+            self.assertEqual(views["FULL"]["chunks"], full_count)
             facts = db.execute(
                 """
                 SELECT s.label,a.subject,a.predicate,a.object,c.page
@@ -40,11 +42,12 @@ class PublicationTest(unittest.TestCase):
                 (active["snapshot"],),
             ).fetchall()
             self.assertEqual(
-                [r[1:] for r in facts if r[0] == "TEAM"], [("CDC-01", "APPLIES_TO", "status", 1)]
+                [r[1:] for r in facts if r[0] == "TEAM" and r[2] != "OWNS"],
+                [("CDC-01", "APPLIES_TO", "status", 1)],
             )
             self.assertIn(("FULL", "notification.status", "CONSUMED_BY", "worker", 2), facts)
             self.assertIn(("FULL", "worker", "WRITES", "notification.delivery", 1), facts)
-            self.assertEqual(len(facts), 6)
+            self.assertEqual(len(facts), team_count + full_count)
             with db.transaction():
                 db.execute("SELECT pg_advisory_xact_lock(hashtextextended('quiz.publish',0))")
                 with self.assertRaisesRegex(Rejected, "PUBLISH_BUSY"):

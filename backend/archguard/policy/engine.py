@@ -2,7 +2,7 @@ import re
 
 from .cdc import CONNECTOR_PATH, evaluate_cdc
 from .manifest import TrustedManifest, manifest_sha
-from .models import CaptureDelta, Finding, InvalidInput, PolicyResult, Verdict
+from .models import CaptureDelta, FileChange, Finding, InvalidInput, PolicyResult, Verdict
 from .patch import apply_patch
 
 _REQUEST_FIELDS = {"project_id", "base_sha", "head_sha", "task", "diff"}
@@ -31,7 +31,9 @@ def _request(data: object) -> dict[str, str]:
     return fields
 
 
-def evaluate(manifest: TrustedManifest, request: object) -> PolicyResult:
+def verify_request(
+    manifest: TrustedManifest, request: object
+) -> tuple[dict[str, str], tuple[FileChange, ...]]:
     """Verify the entire patch before applying any rule. Does not read the filesystem."""
     fields = _request(request)
     if fields["project_id"] != manifest.project_id:
@@ -45,10 +47,15 @@ def evaluate(manifest: TrustedManifest, request: object) -> PolicyResult:
     head_sha = manifest_sha(head)
     if head_sha == manifest.base_sha or head_sha != fields["head_sha"]:
         raise InvalidInput("HEAD_MISMATCH")
+    return fields, tuple(sorted(changes, key=lambda change: change.path))
+
+
+def evaluate(manifest: TrustedManifest, request: object) -> PolicyResult:
+    fields, changes = verify_request(manifest, request)
 
     findings: list[Finding] = []
     deltas: list[CaptureDelta] = []
-    for change in sorted(changes, key=lambda item: item.path):
+    for change in changes:
         if not CONNECTOR_PATH.fullmatch(change.path):
             findings.append(
                 Finding(
@@ -72,5 +79,10 @@ def evaluate(manifest: TrustedManifest, request: object) -> PolicyResult:
     else:
         verdict = "PASS"
     return PolicyResult(
-        manifest.project_id, manifest.base_sha, head_sha, verdict, tuple(deltas), tuple(findings)
+        manifest.project_id,
+        manifest.base_sha,
+        fields["head_sha"],
+        verdict,
+        tuple(deltas),
+        tuple(findings),
     )

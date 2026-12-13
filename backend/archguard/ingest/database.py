@@ -15,7 +15,7 @@ Database = psycopg.Connection[tuple[Any, ...]]
 
 
 def connect(role: str) -> Database:
-    if role not in {"api", "ingest"}:
+    if role not in {"api", "ingest", "agent"}:
         raise ValueError("Invalid role")
     return psycopg.connect(
         host="postgres",
@@ -24,7 +24,8 @@ def connect(role: str) -> Database:
         password=Path("/run/secrets/pg_" + role).read_text().strip(),
         autocommit=True,
         connect_timeout=5,
-        options="-c search_path=archguard,pg_catalog -c statement_timeout=30000 -c lock_timeout=5000",
+        options="-c search_path=archguard,pg_catalog -c statement_timeout=30000 -c lock_timeout=5000"
+        + (" -c default_transaction_read_only=on" if role == "agent" else ""),
     )
 
 
@@ -51,6 +52,8 @@ def documents(db: Database, batch: dict[str, Any], *, create: bool = False) -> d
     labels = scopes(db)
     ids = {}
     for key, (scope, _) in SOURCES.items():
+        if key not in batch["documents"]:
+            continue
         doc = batch["documents"][key]
         args = (labels[scope], key, doc["revision"], doc["sha256"], doc["sha256"])
         if create:

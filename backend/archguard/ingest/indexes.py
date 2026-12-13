@@ -19,6 +19,7 @@ _ENDPOINTS = {
     "APPLIES_TO": ("Rule", "Service"),
     "CONSUMED_BY": ("Resource", "Service"),
     "WRITES": ("Service", "Resource"),
+    "OWNS": ("Service", "Resource"),
 }
 _TEAM_PREDICATES = {predicate for scope, predicate in SOURCES.values() if scope == "TEAM"}
 _MAX_RESPONSE = 4 * 1024 * 1024
@@ -69,6 +70,7 @@ def _validate(scope: str, scope_id: str, projection_id: str, records: list[Recor
         if (
             fact.predicate not in _ENDPOINTS
             or (scope == "TEAM" and fact.predicate not in _TEAM_PREDICATES)
+            or (scope == "TEAM" and fact.predicate == "APPLIES_TO" and fact.subject != "CDC-01")
             or any(
                 str(UUID(i)) != i
                 for i in (record.assertion_id, record.chunk_id, record.document_id)
