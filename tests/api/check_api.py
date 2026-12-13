@@ -96,6 +96,21 @@ class Demo:
         finally:
             conn.close()
 
+    def workspaces(self) -> tuple[dict[str, Any], dict[str, Any]]:
+        full = self.call("A", "workspace")
+        team = self.call("B", "workspace")
+        keys = {"project_id", "scope", "capabilities", "access_tag", "revision"}
+        check(set(team) == keys and set(full) == keys | {"active_snapshot_id"}, "Workspace fields")
+        check(full["project_id"] == team["project_id"] == "quiz", "Wrong workspace")
+        check(full["scope"] == "FULL" and team["scope"] == "TEAM", "Wrong workspace scope")
+        check(set(full["capabilities"]) == {"review", "import", "publish"}, "Curator actions")
+        check(team["capabilities"] == ["review"], "Developer actions")
+        check(full["access_tag"] != team["access_tag"], "Workspace identity shared")
+        for item in (full, team):
+            check(re.fullmatch("[0-9a-f]{64}", item["access_tag"]), "Invalid access tag")
+            check((item["revision"] is None) == (full["active_snapshot_id"] is None), "Readiness")
+        return full, team
+
     def upload(self, filename: str, revision: int = 1) -> dict[str, Any]:
         boundary = uuid4().hex
         raw = (ROOT / "examples/sources" / filename).read_bytes()
@@ -140,6 +155,7 @@ class Demo:
         raise TimeoutError("Job did not complete")
 
     def publish(self, previous: str | None = None, revision: int = 1) -> str:
+        before, team_before = self.workspaces()
         drafts = [
             self.upload(name, revision if name == "delivery-flow.png" else 1) for name in FILES
         ]
@@ -157,6 +173,14 @@ class Demo:
         ticket = self.call("A", "snapshots", 202, body=body)
         snapshot = str(ticket["snapshot_id"])
         self.poll("A", "snapshots/" + snapshot, "ACTIVE")
+        after, team_after = self.workspaces()
+        check(after["active_snapshot_id"] == snapshot, "Active snapshot pointer")
+        check(before["access_tag"] == after["access_tag"], "Publication changed curator access")
+        check(
+            team_before["access_tag"] == team_after["access_tag"], "Publication changed TEAM access"
+        )
+        if previous is not None:
+            check(team_before == team_after, "Closed revision leaked through workspace")
         self.call("B", "snapshots/" + snapshot, 404)
         check(
             self.call("A", "snapshots", 202, body=body)["snapshot_id"] == snapshot,
@@ -176,6 +200,13 @@ class Demo:
         return result
 
     def checks(self) -> None:
+        self.call("", "workspace", 401)
+        self.call("", "examples", 401)
+        workspace_a, workspace_b = self.workspaces()
+        cases = json.loads((ROOT / "examples/cases.json").read_text())
+        catalog = {"examples": [{"id": c["id"], "request": build(c["id"])} for c in cases]}
+        for alias in ("A", "B"):
+            check(self.call(alias, "examples") == catalog, "Example differs from a public request")
         self.call("", "reviews/" + str(uuid4()), 401)
         self.call("B", "reviews/" + str(uuid4()), 404)
         self.call("B", "evidence/" + str(uuid4()), 404)
@@ -200,6 +231,8 @@ class Demo:
         )
         full = self.review("A", "P01", key)
         team = self.review("B", "P01", key)
+        check(full["revision"] == workspace_a["revision"], "Unexpected FULL revision")
+        check(team["revision"] == workspace_b["revision"], "Unexpected TEAM revision")
         check(full == self.review("A", "P01", key), "Full result changed")
         check(full["verdict"] == team["verdict"] == "BLOCK", "Wrong CDC verdict")
         check(
@@ -224,7 +257,7 @@ class Demo:
                 self.call(alias, "evidence/" + ref["id"])
                 self.call(other, "evidence/" + ref["id"], 404)
         check(self.review("B", "P09", uuid4().hex)["verdict"] == "REVIEW", "Hidden rule disclosed")
-        for case in json.loads((ROOT / "examples/cases.json").read_text()):
+        for case in cases:
             result = self.review("A", case["id"], uuid4().hex)
             check(
                 result["verdict"] == case["verdict"]

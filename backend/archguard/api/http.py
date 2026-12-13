@@ -24,7 +24,7 @@ from archguard.policy import InvalidInput, TrustedManifest
 from archguard.policy.engine import verify_request
 from archguard.policy.manifest import MAX_MANIFEST_BYTES
 
-from . import decoder, imports, reviews
+from . import decoder, imports, reviews, workspace
 from .access import Fault, Principal, authenticate, token_digest
 
 app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, redirect_slashes=False)
@@ -149,6 +149,33 @@ def _manifest() -> TrustedManifest:
     if len(raw) > MAX_MANIFEST_BYTES:
         raise Fault(503, "UNAVAILABLE")
     return TrustedManifest.from_dict(STRICT_JSON.decode(raw.decode()))
+
+
+@app.get("/v1/workspace")
+async def get_workspace(request: Request) -> Response:
+    def read(db: Database, actor: Principal) -> Response:
+        return JSONResponse(workspace.read(db, actor))
+
+    return await run_in_threadpool(_authorized, request, read)
+
+
+@lru_cache(maxsize=1)
+def _examples() -> dict[str, list[dict[str, Any]]]:
+    # Only the bundled fixtures are shared. Access is checked on every response.
+    try:
+        catalog = STRICT_JSON.decode(Path("/app/requests.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise Fault(503, "UNAVAILABLE") from None
+    return workspace.examples(_manifest(), catalog)
+
+
+@app.get("/v1/examples")
+async def get_examples(request: Request) -> Response:
+    def read(db: Database, actor: Principal) -> Response:
+        actor.require("review")
+        return JSONResponse(_examples())
+
+    return await run_in_threadpool(_authorized, request, read)
 
 
 @app.post("/v1/reviews")
