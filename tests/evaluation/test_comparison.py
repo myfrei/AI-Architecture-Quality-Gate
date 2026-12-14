@@ -14,7 +14,7 @@ from unittest.mock import Mock, patch
 from tests.quality.score import CASES, FACTS, REQUIRED, labels
 
 from .protocol import MODES, SCHEMA, SYSTEM, valid
-from .run import ROOT, batch, evidence, recalculate
+from .run import batch, evidence, recalculate
 from .score import CYCLE_EDGES, score
 
 
@@ -153,11 +153,13 @@ class ProtocolTests(unittest.TestCase):
             "quiz_full_v1",
             frozenset(SOURCES),
         )
-        reviewer = Reviewer(ROOT / "examples")
+        from tests.projects.fixtures import demo
+
+        reviewer = Reviewer(demo())
         reviewer.encoder = Mock()
         reviewer.reranker = Mock()
         reviewer.reranker.rank.return_value = ["chunk-" + x for x in ("F01", "F02", "F03", "F06")]
-        self.enterContext(patch.object(trial, "Reviewer", return_value=reviewer))
+        self.enterContext(patch.object(Reviewer, "active", return_value=reviewer))
         self.enterContext(patch.object(trial, "_projection", return_value=projection))
         search = self.enterContext(patch.object(store, "nearest", return_value={}))
         self.enterContext(patch.object(graph, "verified", return_value=projection))

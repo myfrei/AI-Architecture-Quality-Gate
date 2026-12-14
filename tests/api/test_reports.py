@@ -8,17 +8,16 @@ from typing import Any
 from uuid import uuid4
 
 from examples.request import build
+from tests.projects.fixtures import demo
 
 from archguard.api.reports import report
 from archguard.ingest.config import SOURCES
-from archguard.policy import TrustedManifest
 from archguard.policy.engine import verify_request
 from archguard.retrieval.impact import analyze
 from archguard.retrieval.models import Fact, Projection, Routes
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
-MANIFEST = TrustedManifest.from_dict(json.loads((EXAMPLES / "quiz.json").read_text()))
-ACTORS = json.loads((EXAMPLES / "services.json").read_text())
+MANIFEST = demo()
 
 
 def _fact(document: str, subject: str, target: str) -> Fact:
@@ -63,7 +62,7 @@ def _raw(case: str = "P01", scope: str = "FULL") -> dict[str, Any]:
     )
     routes = Routes(((sub.id, write.id),), True) if scope == "FULL" else Routes()
     fields, changes = verify_request(MANIFEST, build(case))
-    return analyze(MANIFEST, fields, changes, ACTORS, view, routes, [f.chunk_id for f in facts])
+    return analyze(MANIFEST, fields, changes, view, routes, [f.chunk_id for f in facts])
 
 
 class ReportTests(unittest.TestCase):
@@ -74,7 +73,7 @@ class ReportTests(unittest.TestCase):
                     raw = _raw(case["id"], scope)
                     original = deepcopy(raw)
                     key = uuid4()
-                    public = report(key, raw)
+                    public = report(key, raw, MANIFEST)
                     self.assertEqual(raw, original)
                     self.assertEqual(public["review_id"], str(key))
                     self.assertEqual(public["status"], "DONE")
@@ -103,7 +102,7 @@ class ReportTests(unittest.TestCase):
         raw = _raw("P09", "TEAM")
         raw["context"] = [{"text": "private"}]
         raw["findings"][0].update(reason="private", trace="private")
-        public = report(uuid4(), raw)
+        public = report(uuid4(), raw, MANIFEST)
         self.assertNotIn("private", json.dumps(public))
         self.assertEqual(public["findings"][0]["file"], "services/worker/routes.json")
         self.assertEqual(public["findings"][0]["sources"], [])
@@ -119,7 +118,7 @@ class ReportTests(unittest.TestCase):
             else:
                 item[key] = "WS-01" if key == "rule" else []
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, "^INVALID_REPORT$"):
-                report(uuid4(), raw)
+                report(uuid4(), raw, MANIFEST)
 
     def test_path_needs_evidence_for_both_graph_edges_and_a_real_change(self) -> None:
         for index, field, value in (
@@ -134,11 +133,11 @@ class ReportTests(unittest.TestCase):
             raw = _raw()
             raw["findings"][0]["edges"][index][field] = value
             with self.subTest(index=index, field=field), self.assertRaises(ValueError):
-                report(uuid4(), raw)
+                report(uuid4(), raw, MANIFEST)
         raw = _raw()
         raw["deltas"][0]["topic_after"] = "other"
         with self.assertRaises(ValueError):
-            report(uuid4(), raw)
+            report(uuid4(), raw, MANIFEST)
 
     def test_invalid_or_inconsistent_source_cannot_be_cited(self) -> None:
         for key, value in (
@@ -153,11 +152,11 @@ class ReportTests(unittest.TestCase):
             raw = _raw()
             raw["evidence"][0][key] = raw["findings"][0]["sources"][0][key] = value
             with self.subTest(key=key, value=value), self.assertRaises(ValueError):
-                report(uuid4(), raw)
+                report(uuid4(), raw, MANIFEST)
         raw = _raw()
         raw["findings"][0]["sources"][0]["page"] = 2
         with self.assertRaises(ValueError):
-            report(uuid4(), raw)
+            report(uuid4(), raw, MANIFEST)
 
     def test_verdict_and_diagnostic_cannot_contradict_findings(self) -> None:
         for case, field, value in (
@@ -173,7 +172,7 @@ class ReportTests(unittest.TestCase):
             raw = _raw(case)
             raw[field] = value
             with self.subTest(case=case, field=field), self.assertRaises(ValueError):
-                report(uuid4(), raw)
+                report(uuid4(), raw, MANIFEST)
 
     def test_malformed_findings_have_no_sensitive_public_exception(self) -> None:
         changes: tuple[dict[str, object], ...] = (
@@ -191,4 +190,4 @@ class ReportTests(unittest.TestCase):
                 self.subTest(key=list(change)),
                 self.assertRaisesRegex(ValueError, "^INVALID_REPORT$"),
             ):
-                report(uuid4(), raw)
+                report(uuid4(), raw, MANIFEST)

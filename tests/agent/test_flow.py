@@ -48,10 +48,13 @@ class FlowTests(unittest.TestCase):
             build("P01"),
             uuid4(),
             "b" * 64,
+            "quiz",
+            MANIFEST.version,
         )
         self.model = Mock(return_value=DRAFT)
         self.check = Mock()
         self.tools = Mock(spec=Tools)
+        self.tools.reviewer.manifest = MANIFEST
         self.tools.reviewer.rule_hash = self.job.rule_hash
         self.agent = Agent(self.tools, self.model)
         self.configure(self.job, "P01", ("CDC",))
@@ -90,6 +93,7 @@ class FlowTests(unittest.TestCase):
             changes,
             (),
             view,
+            {},
         )
         self.tools.retrieve.return_value = Search(view, "", {}, None)
         self.tools.rerank.return_value = []

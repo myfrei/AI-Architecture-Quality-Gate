@@ -11,7 +11,7 @@ from .reviewer import Reviewer
 
 
 def main() -> int:
-    if len(sys.argv) != 3 or sys.argv[1] != "review" or sys.argv[2] not in ("TEAM", "FULL"):
+    if len(sys.argv) != 4 or sys.argv[1] != "review" or sys.argv[2] not in ("TEAM", "FULL"):
         return 4
     try:
         raw = sys.stdin.buffer.read(512 * 1024 + 1)
@@ -22,7 +22,7 @@ def main() -> int:
         print("INVALID_REQUEST", file=sys.stderr)
         return 3
     try:
-        report = Reviewer().review(request, scope=sys.argv[2])
+        report = Reviewer.active(sys.argv[3]).review(request, scope=sys.argv[2])
     except InvalidInput as exc:
         print(exc.code, file=sys.stderr)
         return 3

@@ -6,7 +6,7 @@ from copy import deepcopy
 from typing import Any
 from uuid import uuid4
 
-from tests.api.test_reports import _raw
+from tests.api.test_reports import MANIFEST, _raw
 
 from archguard.agent.explanation import prepare, render
 from archguard.api.reports import report
@@ -20,7 +20,7 @@ def _draft(*claims: object) -> str:
 
 
 def _public(case: str = "P01", scope: str = "FULL") -> dict[str, Any]:
-    return report(uuid4(), _raw(case, scope))
+    return report(uuid4(), _raw(case, scope), MANIFEST)
 
 
 class ExplanationTests(unittest.TestCase):

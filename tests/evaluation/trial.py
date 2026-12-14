@@ -83,7 +83,7 @@ def _infer(payload: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def experiment(requests: list[dict[str, str]], expected: dict[str, str]) -> None:
-    reviewer = Reviewer()
+    reviewer = Reviewer.active("quiz")
     view = _projection()
     facts = sorted(view.facts, key=_key)
     # Pin the demonstration registry before any model input. Alias one assertion and chunk

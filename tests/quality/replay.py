@@ -12,7 +12,7 @@ def main() -> None:
     from archguard.retrieval.impact import analyze
     from archguard.retrieval.reviewer import Reviewer
 
-    reviewer = Reviewer()
+    reviewer = Reviewer.active("quiz")
     decisions: list[dict[str, Any]] = []
     with connect("agent") as db:
         original = store.load(db, "FULL", "quiz")
@@ -24,7 +24,7 @@ def main() -> None:
         paths = graph.routes(view, topics)
         for request in json.load(sys.stdin):
             fields, changes = verify_request(reviewer.manifest, request)
-            raw = analyze(reviewer.manifest, fields, changes, reviewer.actors, view, paths, [])
+            raw = analyze(reviewer.manifest, fields, changes, view, paths, [])
             decisions.append(
                 {
                     "verdict": raw["verdict"],

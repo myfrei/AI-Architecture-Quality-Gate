@@ -19,7 +19,7 @@ from tests.quality.score import (
     score,
     target_hash,
 )
-from tests.retrieval.test_impact import ACTORS, MANIFEST
+from tests.retrieval.test_impact import MANIFEST
 
 from archguard.api.reports import report
 from archguard.ingest.config import SOURCES
@@ -77,8 +77,8 @@ def sample() -> dict[str, Any]:
     rows = {}
     for case, label in labels().items():
         fields, changes = verify_request(MANIFEST, change_topic() if case == TOPIC else build(case))
-        result = analyze(MANIFEST, fields, changes, ACTORS, view, routes, [])
-        body = report(uuid4(), result)
+        result = analyze(MANIFEST, fields, changes, view, routes, [])
+        body = report(uuid4(), result, MANIFEST)
         links = {(body["review_id"], f.chunk_id): (f.id, f.chunk_id) for f in view.facts}
         decision = {
             "verdict": result["verdict"],

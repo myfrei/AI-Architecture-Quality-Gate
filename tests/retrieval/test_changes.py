@@ -27,7 +27,18 @@ def check(
     owners: dict[str, tuple[str, ...]] = OWNERS,
 ) -> ServiceCheck:
     change = FileChange(path, before, after, tuple(range(1, after.count("\n") + 2)), (1,))
-    return analyze_service(change, scope=scope, actors=actors, owners=owners, gateway=gateway)
+    bindings = {
+        f"services/{key}/{suffix}": (code, value)
+        for key, value in actors.items()
+        for suffix, code in (("update.sql", "DB-01"), ("routes.json", "WS-01"))
+    }
+    return analyze_service(
+        change,
+        binding=bindings.get(path),
+        owners=owners,
+        gateway=gateway,
+        visible=scope == "FULL" or (scope == "TEAM" and path.endswith("/update.sql")),
+    )
 
 
 class ChangeTests(unittest.TestCase):

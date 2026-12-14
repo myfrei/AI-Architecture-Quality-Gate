@@ -1,13 +1,14 @@
-"""Build the public Report from the checked, internal Quiz result."""
+"""Build the public Report from the checked, internal project result."""
 
 import re
 from typing import Any
 from uuid import UUID
 
-from archguard.ingest.config import MAX_FACTS, SOURCES
+from archguard.ingest.config import MAX_FACTS
 from archguard.ingest.models import valid_box
-from archguard.policy.cdc import CONNECTOR_PATH, is_table_name
+from archguard.policy.cdc import is_table_name
 from archguard.policy.patch import is_safe_path
+from archguard.projects.package import EXTRACTORS, Project
 
 _RULES = {"CDC-01": "adr-cdc", "DB-01": "ownership", "WS-01": "sockets"}
 _EDGES = ("CAPTURED_BY", "PUBLISHES", "CONSUMED_BY", "WRITES")
@@ -23,9 +24,9 @@ def _positive(value: object) -> bool:
     return type(value) is int and value > 0
 
 
-def _source(ref: dict[str, Any], scope: str) -> dict[str, Any]:
+def _source(ref: dict[str, Any], scope: str, project: Project) -> dict[str, Any]:
     document = ref["document"]
-    _expect(document in SOURCES and (scope == "FULL" or SOURCES[document][0] == "TEAM"))
+    _expect(document in {EXTRACTORS[s["extractor"]] for s in project.visible(scope).values()})
     for key in ("id", "assertion_id"):
         _expect(str(UUID(ref[key])) == ref[key])
     _expect(_positive(ref["revision"]) and _positive(ref["page"]))
@@ -39,12 +40,12 @@ def _source(ref: dict[str, Any], scope: str) -> dict[str, Any]:
     }
 
 
-def _path(item: dict[str, Any], deltas: list[dict[str, Any]]) -> list[str]:
+def _path(project: Project, item: dict[str, Any], deltas: list[dict[str, Any]]) -> list[str]:
     path, edges = item["path"], item["edges"]
     _expect(isinstance(path, list) and len(path) == 5)
     _expect(all(re.fullmatch(r"[a-zA-Z0-9_.-]{1,128}", node) for node in path))
     _expect(path[0] == path[-1] == item["table"] and is_table_name(path[0]))
-    _expect(item["file"] == f"cdc/{path[1]}.json")
+    _expect(project.binding(item["file"]) == ("CDC-01", path[1]))
     _expect(isinstance(edges, list) and len(edges) == 4)
     for index, edge in enumerate(edges):
         _expect(edge["type"] == _EDGES[index])
@@ -77,7 +78,7 @@ def _team_reason(item: dict[str, Any]) -> str:
 
 
 def _finding(
-    item: dict[str, Any], raw: dict[str, Any], evidence: dict[str, dict[str, Any]]
+    project: Project, item: dict[str, Any], raw: dict[str, Any], evidence: dict[str, dict[str, Any]]
 ) -> dict[str, Any]:
     scope = raw["scope"]
     file, reason = item["file"], item["reason"]
@@ -90,18 +91,18 @@ def _finding(
     sources = []
     for ref in item["sources"]:
         _expect(ref == evidence[ref["id"]])
-        sources.append(_source(ref, scope))
+        sources.append(_source(ref, scope, project))
     _expect(len(sources) == len({s["id"] for s in sources}))
     documents = {s["document"] for s in sources}
-    if CONNECTOR_PATH.fullmatch(file):
-        _expect(documents <= {"adr-cdc", "connector-table", "delivery-flow"})
-        expected_rule = "CDC-01"
-    elif file.endswith("/update.sql"):
-        _expect(documents <= {"ownership"})
-        expected_rule = "DB-01"
-    else:
-        _expect(not documents or (file.endswith("/routes.json") and documents == {"sockets"}))
-        expected_rule = "WS-01"
+    _expect(file in project.files)
+    binding = project.binding(file)
+    expected_rule = binding[0] if binding else ""
+    allowed = {
+        "CDC-01": {"adr-cdc", "connector-table", "delivery-flow"},
+        "DB-01": {"ownership"},
+        "WS-01": {"sockets"},
+    }
+    _expect(documents <= allowed.get(expected_rule, set()))
 
     public = {
         "outcome": item["outcome"],
@@ -117,29 +118,30 @@ def _finding(
         _expect("rule" not in item)
     if "path" in item or "edges" in item:
         _expect(scope == "FULL" and raw["capture_cycle"] == "PRESENT")
-        public["path"] = _path(item, raw["deltas"])
+        public["path"] = _path(project, item, raw["deltas"])
     return public
 
 
-def report(review_id: UUID, raw: dict[str, Any]) -> dict[str, Any]:
+def report(review_id: UUID, raw: dict[str, Any], project: Project) -> dict[str, Any]:
     """Fail closed on inconsistent evidence. Emit only fields allowed by the HTTP contract."""
     try:
         scope = raw["scope"]
         _expect(
             isinstance(review_id, UUID)
             and scope in ("TEAM", "FULL")
-            and raw["project_id"] == "quiz"
+            and raw["project_id"] == project.project_id
+            and raw["base_sha"] == project.base_sha
         )
         _expect(re.fullmatch(r"[a-f0-9]{40}(?:[a-f0-9]{24})?", raw["head_sha"]))
         _expect(re.fullmatch(r"[a-zA-Z0-9._-]{1,80}", raw["revision"]))
         refs = raw["evidence"]
         _expect(isinstance(refs, list) and len(refs) <= MAX_FACTS)
         for ref in refs:
-            _source(ref, scope)
+            _source(ref, scope, project)
         evidence = {r["id"]: r for r in refs}
         _expect(len(refs) == len(evidence) == len({r["assertion_id"] for r in refs}))
         _expect(isinstance(raw["findings"], list))
-        findings = [_finding(f, raw, evidence) for f in raw["findings"]]
+        findings = [_finding(project, f, raw, evidence) for f in raw["findings"]]
         violation = any(f["outcome"] == "VIOLATION" for f in findings)
         verdict = "BLOCK" if violation else "REVIEW" if findings else "PASS"
         _expect(raw["verdict"] == verdict)

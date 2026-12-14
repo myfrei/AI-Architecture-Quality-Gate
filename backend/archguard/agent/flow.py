@@ -132,6 +132,16 @@ class Agent:
                 steps.append(Step(name, tool))
         if raw is None or public is None or time.monotonic() >= ctx.deadline:
             raise Unavailable("INCOMPLETE_REVIEW")
+        # Tools and explanation guards consume typed roles. Only the project’s
+        # own document keys cross the persistence and HTTP boundaries.
+        keys = self.tools.reviewer.manifest.roles
+        for item in public["findings"]:
+            for ref in item["sources"]:
+                ref["document"] = keys[ref["document"]]
+        raw = {
+            **raw,
+            "evidence": [{**ref, "document": keys[ref["document"]]} for ref in raw["evidence"]],
+        }
         return Outcome(raw, public, tuple(steps))
 
     def _authorize(self, state: _Memory, runtime: Runtime[_Run]) -> _Memory:
@@ -142,7 +152,12 @@ class Agent:
     def _parse(self, state: _Memory, runtime: Runtime[_Run]) -> _Memory:
         with telemetry.step("parse"):
             job = runtime.context.job
-            if self.tools.reviewer.rule_hash != job.rule_hash:
+            if (
+                self.tools.reviewer.rule_hash != job.rule_hash
+                or self.tools.reviewer.manifest.version != job.package_version
+                or self.tools.reviewer.manifest.project_id != job.project_id
+                or job.body["project_id"] != job.project_id
+            ):
                 raise Unavailable("STALE_PROJECTION")
             parsed = self.tools.parse(job.body, job.scope)
             if parsed.projection.id != str(job.projection_id) or parsed.projection.scope_id != str(
@@ -212,7 +227,7 @@ class Agent:
                     raw = _incomplete(state["parsed"])
             else:
                 raw = _incomplete(state["parsed"])
-            template = report(runtime.context.job.id, raw)
+            template = report(runtime.context.job.id, raw, self.tools.reviewer.manifest)
             prompt = (
                 prepare(template) if self.generate is not None and not state["incomplete"] else None
             )

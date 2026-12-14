@@ -22,7 +22,6 @@ from archguard.ingest.config import MAX_BYTES
 from archguard.ingest.database import Database, connect
 from archguard.json_input import STRICT_JSON
 from archguard.policy import InvalidInput, TrustedManifest
-from archguard.policy.engine import verify_request
 from archguard.policy.manifest import MAX_MANIFEST_BYTES
 from archguard.projects import registry
 from archguard.projects.package import EXTRACTORS, ID
@@ -97,7 +96,7 @@ def _failure(exc: Fault, request_id: str) -> Response:
 async def boundary(request: Request, call_next: Callable[..., Any]) -> Response:
     correlation = uuid4()
     request.state.trace_id = correlation.hex
-    if request.method == "POST" and request.scope["path"] == "/v1/reviews":
+    if request.method == "POST" and request.scope["path"].endswith("/reviews"):
         with telemetry.admission(correlation.int) as span:
             request.state.traceparent = span.parent
             response = await _dispatch(request, call_next, correlation)
@@ -205,6 +204,7 @@ async def get_examples(request: Request) -> Response:
     return await run_in_threadpool(_authorized, request, read)
 
 
+@app.post("/v2/projects/{project_id}/reviews")
 @app.post("/v1/reviews")
 async def submit_review(request: Request) -> Response:
     keys = request.headers.getlist("idempotency-key")
@@ -212,16 +212,16 @@ async def submit_review(request: Request) -> Response:
         raise Fault(422, "INVALID_INPUT")
     body = await _json(request)
     _project(request, body)
-    fields, _ = verify_request(_manifest(), body)
 
     def submit(db: Database, actor: Principal) -> Response:
         actor.require("review")
-        status, data = reviews.submit(db, actor, keys[0], fields, request.state.traceparent)
+        status, data = reviews.submit(db, actor, keys[0], body, request.state.traceparent)
         return JSONResponse(data, status_code=status)
 
     return await run_in_threadpool(_authorized, request, submit)
 
 
+@app.get("/v2/projects/{project_id}/reviews/{review_id}")
 @app.get("/v1/reviews/{review_id}")
 async def get_review(request: Request, review_id: str) -> Response:
     uid = _uuid(review_id)
@@ -390,6 +390,7 @@ def crop(key: str) -> bytes:
     return raw
 
 
+@app.get("/v2/projects/{project_id}/evidence/{evidence_id}")
 @app.get("/v1/evidence/{evidence_id}")
 async def get_evidence(request: Request, evidence_id: str) -> Response:
     uid = _uuid(evidence_id)

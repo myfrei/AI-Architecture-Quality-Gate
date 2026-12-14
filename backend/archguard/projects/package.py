@@ -13,6 +13,7 @@ from archguard.policy import manifest_sha
 from archguard.policy.cdc import is_table_name
 from archguard.policy.engine import verify_request
 from archguard.policy.manifest import MAX_MANIFEST_BYTES, _validate_files
+from archguard.policy.models import CapturePolicy
 from archguard.policy.patch import is_safe_path
 
 # A role is internal to the engine. Document keys belong to a project.
@@ -104,6 +105,24 @@ class Project:
             if rule["id"] == "CDC-01":
                 return dict(rule["parameters"])
         return {}
+
+    @property
+    def capture(self) -> CapturePolicy | None:
+        args = self.policy
+        return (
+            CapturePolicy(args["connector"], frozenset(args["allowed_tables"]), args["source"])
+            if args
+            else None
+        )
+
+    def binding(self, path: str) -> tuple[str, str] | None:
+        file = self.files.get(path)
+        if file:
+            for rule in self.config["rules"]:
+                code, parser, _ = RULES[rule["type"]]
+                if parser == file["parser"]:
+                    return code, file["service"]
+        return None
 
     def visible(self, scope: str) -> dict[str, Row]:
         return {k: v for k, v in self.sources.items() if scope == "FULL" or v["scope"] == "TEAM"}

@@ -14,7 +14,7 @@ from archguard.ingest.config import SOURCES
 from archguard.retrieval.models import Fact, Projection
 
 try:
-    from tests.agent.test_tools import ADR, HERE, SUB, WRITE
+    from tests.agent.test_tools import ADR, SUB, WRITE
     from tests.ingest.test_batch import RULE
     from tests.projects.fixtures import demo
 
@@ -65,7 +65,7 @@ def _projection(scope: str, *facts: Fact) -> Projection:
 
 class ReviewBoundaries(unittest.TestCase):
     def setUp(self) -> None:
-        self.reviewer = Reviewer(HERE)
+        self.reviewer = Reviewer(demo())
         rank = Mock(side_effect=lambda _, rows: list(rows))
         self.reviewer.__dict__.update(encoder=Mock(), reranker=Mock(rank=rank))
         self.model = Mock(return_value=None)
@@ -107,6 +107,8 @@ class ReviewBoundaries(unittest.TestCase):
             build(case),
             self.visible.snapshot,
             self.reviewer.rule_hash,
+            "quiz",
+            self.reviewer.manifest.version,
         )
 
     def test_private_write_changes_full_diagnosis_only(self) -> None:
@@ -270,7 +272,7 @@ class ReviewBoundaries(unittest.TestCase):
         self.assertNotIn(marker, json.dumps(render.call_args.args))
         writes = [c.args for c in db.execute.call_args_list]
         audit = [params for sql, params in writes if "INSERT INTO audit_event" in sql]
-        self.assertEqual(audit, [(job.id, job.subject_id, "review.done")])
+        self.assertEqual(audit, [(job.project_id, job.id, job.subject_id, "review.done")])
         (report,) = [params[1].obj for sql, params in writes if "INSERT INTO review_output" in sql]
         self.assertEqual(
             (report["scope"], report["verdict"], report["explanation_mode"]),

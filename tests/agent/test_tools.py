@@ -8,6 +8,7 @@ from typing import Any
 from unittest.mock import Mock, patch
 
 from examples.request import build
+from tests.projects.fixtures import demo
 
 from archguard.ingest.config import SOURCES
 from archguard.policy import InvalidInput, manifest_sha
@@ -80,7 +81,7 @@ TEAM = Projection(
 
 class ToolTests(unittest.TestCase):
     def setUp(self) -> None:
-        reviewer = Reviewer(HERE)
+        reviewer = Reviewer(demo())
         self.encoder = Mock()
         self.rank = Mock(return_value=[])
         reviewer.__dict__.update(encoder=self.encoder, reranker=Mock(rank=self.rank))

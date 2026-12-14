@@ -1,9 +1,9 @@
 import unittest
 from dataclasses import replace
-from pathlib import Path
 from unittest.mock import Mock, patch
 
 from examples.request import build
+from tests.projects.fixtures import demo
 
 from archguard.policy import InvalidInput
 from archguard.retrieval.models import Projection, Unavailable
@@ -18,7 +18,7 @@ except ModuleNotFoundError as exc:
 
 class ReviewerTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.worker = reviewer.Reviewer(Path(__file__).resolve().parents[2] / "examples")
+        self.worker = reviewer.Reviewer(demo())
         self.connect = self.enterContext(patch.object(reviewer, "connect"))
         self.load = self.enterContext(patch.object(store, "load"))
         self.original = Projection(

@@ -86,12 +86,13 @@ def _uncertain(change: FileChange, issue: int | None = None) -> Finding:
 
 
 def evaluate_cdc(
-    change: FileChange, policy: CapturePolicy
+    change: FileChange, policy: CapturePolicy, *, connector: str | None = None
 ) -> tuple[CaptureDelta | None, tuple[Finding, ...]]:
-    match = CONNECTOR_PATH.fullmatch(change.path)
-    if match is None:
-        return None, (_uncertain(change),)
-    connector = match[1]
+    if connector is None:
+        match = CONNECTOR_PATH.fullmatch(change.path)
+        if match is None:
+            return None, (_uncertain(change),)
+        connector = match[1]
     try:
         before = read_capture(change.before)
     except (ValueError, RecursionError):
