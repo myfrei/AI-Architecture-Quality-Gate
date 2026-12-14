@@ -1,0 +1,1 @@
+UPDATE checkout.orders SET quantity = 1

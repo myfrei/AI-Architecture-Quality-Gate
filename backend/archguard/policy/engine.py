@@ -1,4 +1,6 @@
 import re
+from collections.abc import Mapping
+from typing import Protocol
 
 from .cdc import CONNECTOR_PATH, evaluate_cdc
 from .manifest import TrustedManifest, manifest_sha
@@ -31,8 +33,17 @@ def _request(data: object) -> dict[str, str]:
     return fields
 
 
+class Base(Protocol):
+    @property
+    def project_id(self) -> str: ...
+    @property
+    def base_files(self) -> Mapping[str, str]: ...
+    @property
+    def base_sha(self) -> str: ...
+
+
 def verify_request(
-    manifest: TrustedManifest, request: object
+    manifest: Base, request: object
 ) -> tuple[dict[str, str], tuple[FileChange, ...]]:
     """Verify the entire patch before applying any rule. Does not read the filesystem."""
     fields = _request(request)
