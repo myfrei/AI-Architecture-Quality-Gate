@@ -4,8 +4,8 @@ digraph DataFlow {
  edge [fontname="Arial",fontsize=11,color="#627e97",fontcolor="#344e68",arrowsize=0.7]
  label=<<B>Потоки данных MVP</B><BR/><FONT POINT-SIZE="12">Публикация знаний и проверка одного изменения · пунктиром показан повторный поиск</FONT>>
  {rank=same
-   docs [label="Импорт Quiz\nСкан, таблица, схема",fillcolor="#fff3e4"]
-   pr [label="Проверка Quiz\nЗадача, SHA и diff",fillcolor="#fff3e4"]
+   docs [label="Документы проекта\nСкан, таблица, схема",fillcolor="#fff3e4"]
+   pr [label="Патч проекта\nЗадача, SHA и diff",fillcolor="#fff3e4"]
  }
  intake [label="API → автономный декодер\nOCR, таблицы и стрелки"]
  input [label="Шлюз и API\nДопуск, лимиты, SHA и фильтры"]
@@ -21,6 +21,9 @@ digraph DataFlow {
  guard [label="Проверка кодов и ссылок\nШаблон при отказе модели"]
  report [label="Личный отчёт по SHA\nPASS / BLOCK / REVIEW",fillcolor="#194a75",fontcolor="white"]
  audit [label="Журнал PostgreSQL\nСобытия, шаги и статусы",fillcolor="#e8f7f1"]
+ package [label="CLI оператора\nПакет, версия, назначения",fillcolor="#fff3e4"]
+ package -> intake [label="проверенные файлы"]
+ package -> pg [label="черновик и права"]
  docs -> intake [label="байты"]
  intake -> raw [label="файлы по SHA-256"]
  intake -> validate [label="кандидаты и области"]
@@ -28,7 +31,7 @@ digraph DataFlow {
  publish -> idx [label="индексы"]
  publish -> pg [label="активный снимок"]
  pr -> input [label="запрос"]
- input -> pg [label="задание"]
+ input -> pg [label="проект и версия"]
  pg -> plan [label="контекст по правам"]
  plan -> scope [label="факты и запрос"]
  idx -> scope [label="разрешённые ID"]

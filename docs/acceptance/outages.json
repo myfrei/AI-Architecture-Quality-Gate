@@ -1,0 +1,42 @@
+{
+  "baseline": {
+    "case": "P01",
+    "verdict": "BLOCK",
+    "mode": "MODEL",
+    "paths": 1
+  },
+  "without_model": {
+    "case": "P01",
+    "verdict": "BLOCK",
+    "mode": "TEMPLATE",
+    "paths": 1
+  },
+  "without_graph": [
+    {
+      "case": "P01",
+      "verdict": "REVIEW",
+      "mode": "TEMPLATE",
+      "paths": 0
+    },
+    {
+      "case": "P07",
+      "verdict": "REVIEW",
+      "mode": "TEMPLATE",
+      "paths": 0
+    }
+  ],
+  "restored": [
+    {
+      "case": "P01",
+      "verdict": "BLOCK",
+      "mode": "MODEL",
+      "paths": 1
+    },
+    {
+      "case": "P07",
+      "verdict": "PASS",
+      "mode": "TEMPLATE",
+      "paths": 0
+    }
+  ]
+}

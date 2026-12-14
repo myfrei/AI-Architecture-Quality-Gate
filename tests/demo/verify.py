@@ -1,4 +1,4 @@
-"""Verify the extracted Quiz project using only Python 3.11+ and its standard library."""
+"""Verify the extracted ArchGuard project using only Python 3.11+ and its standard library."""
 
 import hashlib
 import json
@@ -11,6 +11,7 @@ from xml.etree import ElementTree
 
 from examples.quiz.request import build
 from tests.api.check_api import FILES
+from tests.load.projects import calculate
 from tests.load.score import require
 from tests.verify_results import verify
 
@@ -51,13 +52,16 @@ def documentation(root: Path) -> None:
         svg = ElementTree.parse(arch / graphic).getroot()
         require(graphic in add and svg.tag == "{http://www.w3.org/2000/svg}svg", graphic)
     records = sorted((arch / "decisions").glob("adr-*.md"))
-    require(len(records) >= 10, "Incomplete architecture decisions")
+    require(len(records) >= 12, "Incomplete architecture decisions")
     for adr in records:
         require(adr.name in add, f"Unlisted decision: {adr.name}")
     pages = [
         root / "README.md",
         docs / "demo/README.md",
         docs / "results/README.md",
+        docs / "acceptance/README.md",
+        docs / "projects.md",
+        root / "examples/quiz/README.md",
         arch / "ADD.md",
     ]
     pages.extend(records)
@@ -101,3 +105,33 @@ if __name__ == "__main__":
     documentation(ROOT)
     smoke(ROOT)
     verify(ROOT / "docs/results")
+    run = ROOT / "docs/acceptance"
+    require(
+        calculate(run) == json.loads((run / "summary.json").read_text()),
+        "Changed project measurements",
+    )
+    require(
+        (run / "gate.json").read_bytes() == (ROOT / "docs/results/gate.json").read_bytes(),
+        "Changed Quiz case, path or citation",
+    )
+    require(
+        json.loads((run / "outages.json").read_text())
+        == json.loads((ROOT / "docs/results/contracts.json").read_text())["recovery"][
+            "observations"
+        ],
+        "Unexpected recovery result",
+    )
+    history = json.loads((run / "history.json").read_text())
+    require(
+        history["legacy"] == history["schema_008"] == history["adopted"]
+        and history["legacy"]["review"]["count"] == 18,
+        "Migration records changed",
+    )
+    items = json.loads((run / "inventory.json").read_text())
+    require(
+        set(items) == {"empty", "orders", "quiz", "warehouse"}
+        and len(items["empty"]["images"]) == 14
+        and all(i == items["empty"] for i in items.values()),
+        "Deployment changed",
+    )
+    print("Project measurements and all four deployment records agree.")

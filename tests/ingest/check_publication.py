@@ -16,6 +16,12 @@ class PublicationTest(unittest.TestCase):
     def test_isolation_and_recovery(self) -> None:
         first, second = sys.argv[1:]
         with connect("ingest") as db:
+            names: dict[str, str] = dict(
+                db.execute(
+                    "SELECT label,collection_name FROM scope WHERE project_id='quiz'"
+                ).fetchall()
+            )
+            self.assertEqual(set(names), {"TEAM", "FULL"})
             before = head(db, "quiz")
             self.assertIn(before["batch"], (None, first))
             docs = load_batch(db, first, "quiz")["documents"]
@@ -70,7 +76,7 @@ class PublicationTest(unittest.TestCase):
             ) -> dict[str, Any]:
                 if host == "qdrant":
                     calls.append(path)
-                    if method == "PUT" and "/quiz_full_v1/" in path:
+                    if method == "PUT" and f"/{names['FULL']}/" in path:
                         raise RuntimeError("Simulated unavailable FULL index")
                 return request(host, port, auth, path, body, method)
 
@@ -79,7 +85,7 @@ class PublicationTest(unittest.TestCase):
                 self.assertRaisesRegex(RuntimeError, "Simulated unavailable FULL index"),
             ):
                 publish("quiz", second, active["snapshot"])
-            self.assertIn("/collections/quiz_team_v1/points/scroll", calls)
+            self.assertIn(f"/collections/{names['TEAM']}/points/scroll", calls)
             self.assertEqual(head(db, "quiz"), active)
             self.assertIsNotNone(
                 db.execute(

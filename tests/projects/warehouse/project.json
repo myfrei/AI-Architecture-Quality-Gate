@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "project_id": "warehouse",
+  "display_name": "Склад",
+  "files": [
+    {"path":"apps/checkout/sql/change.sql","service":"checkout","parser":"sql.update.v1"},
+    {"path":"components/picking/ws/inbound.json","service":"picker","parser":"websocket.json.v1"}
+  ],
+  "sources": [
+    {"key":"owners","file":"sources/table-owners.pdf","extractor":"ownership.pdf.v1","scope":"TEAM","title":"Реестр склада"},
+    {"key":"entry","file":"sources/connections.png","extractor":"websocket.png.v1","scope":"FULL","title":"Подключение терминалов"}
+  ],
+  "rules": [
+    {"id":"DB-01","type":"ownership.write.v1","bindings":{"ownership":"owners"}},
+    {"id":"WS-01","type":"websocket.gateway.v1","bindings":{"sockets":"entry"}}
+  ]
+}

@@ -1,4 +1,6 @@
-# Импорт документов Quiz
+# Операторский импорт документов
+
+Для обычной публикации используйте [интерфейс куратора](../../docs/projects.md). Ниже приведён отдельный пример операторского режима на учебном пакете Quiz.
 
 Команды выполняет оператор с доступом к Docker и ключам [локального стенда](../README.md). Используйте доверенную копию кода и [политики CDC-01](../../examples/quiz/quiz.json). Автор проверяемого изменения не должен управлять ими. В этом профиле PostgreSQL связывает подтверждения с одним техническим субъектом `local_curator`. Проверяется право `publish` в обеих областях. Интерфейс не устанавливает личность отдельного пользователя.
 
@@ -9,6 +11,9 @@
 ```bash
 python3 infra/stack.py up
 python3 infra/ingest.py prepare
+work=$(mktemp -d)
+python3 examples/quiz/export.py "$work/quiz"
+python3 infra/projects.py register "$work/quiz" --stack archguard
 ```
 
 Первая подготовка требует сети, Docker и curl. Она собирает образ `archguard-ingest:local` с Tesseract rus+eng и получает две локальные модели с токенизаторами. [Multilingual E5](https://huggingface.co/intfloat/multilingual-e5-small) занимает около 487 МБ, [mMARCO QInt8](https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1) — около 136 МБ. Ревизии и SHA-256 закреплены отдельно для [кодировщика](../../backend/archguard/ingest/config.py) и [ранжирования](../../backend/archguard/retrieval/config.py). Если контрольная сумма не совпадает, восстановите проверенную копию модели.
@@ -17,15 +22,15 @@ python3 infra/ingest.py prepare
 
 ## Проверка и подтверждение
 
-1. Выполните `python3 infra/ingest.py status` и запишите значение `snapshot`. На пустом стенде оно равно `null`.
-2. Для учебного набора выполните `python3 infra/ingest.py import --complete-routes`. Подтверждая этот пакет, вы подтверждаете и полноту перечней подписок и записей в модели Quiz. Если она неизвестна, используйте `import` без флага. В stdout будут хеш `batch`, каталог `previews`, правило и список кандидатов. В каталоге находятся `manifest.json` и файлы `<crop_hash>.png`. Сверьте каждый факт, страницу, границы, направление стрелки и видимость с оригиналами. Вывод и вырезки содержат данные FULL. Каталог доступен владельцу и находится за пределами репозитория.
+1. Выполните `python3 infra/ingest.py status --project-id quiz` и запишите значение `snapshot`. На пустом стенде оно равно `null`.
+2. Для учебного набора выполните `python3 infra/ingest.py import --package "$work/quiz" --complete-routes`. Подтверждая этот пакет, вы подтверждаете и полноту перечней подписок и записей в модели Quiz. Если она неизвестна, используйте `import` без флага. В stdout будут хеш `batch`, каталог `previews`, правило и список кандидатов. В каталоге находятся `manifest.json` и файлы `<crop_hash>.png`. Сверьте каждый факт, страницу, границы, направление стрелки и видимость с оригиналами. Вывод и вырезки содержат данные FULL. Каталог доступен владельцу и находится за пределами репозитория.
 3. Проверьте привязку правила к пункту 2 на странице 1 скана редакции 1. В примере коннектор `status` может читать только `notification.outbox`. Изменить исполняемую политику текстом документа нельзя.
 4. Если все данные верны и поля `warnings` пусты, подставьте полный SHA-256 подтверждаемого черновика. Для первого снимка используйте `first`. При обновлении укажите записанный на первом шаге UUID.
 
 ```bash
 BATCH='<хеш проверенного черновика>'
-python3 infra/ingest.py publish --confirm "$BATCH" --previous first
-python3 infra/ingest.py status
+python3 infra/ingest.py publish --project-id quiz --confirm "$BATCH" --previous first
+python3 infra/ingest.py status --project-id quiz
 ```
 
 Для другого проекта Compose передавайте `--project ИМЯ` **перед** подкомандой. Чтобы использовать другой каталог входных файлов, укажите `import --sources /путь/к/файлам`. Для новой редакции одного документа передайте, например, `import --revision delivery-flow=2`. Указывайте номера всех редакций выше первой, для остальных используется 1. Смена редакции скана требует обновления доверенной ссылки на правило. Повторный импорт тех же файлов и редакций даёт тот же хеш при неизменных результатах распознавания. Подмена содержимого под прежней редакцией отклоняется.
@@ -81,8 +86,11 @@ docker run --rm --pull never --network none --read-only --tmpfs /tmp \
 ```bash
 python3 infra/stack.py init --project quiztest
 python3 infra/stack.py up --project quiztest --port 18089
-python3 infra/ingest.py --project quiztest import
-python3 infra/ingest.py --project quiztest import --revision delivery-flow=2
+work=$(mktemp -d)
+python3 examples/quiz/export.py "$work/quiz"
+python3 infra/projects.py register "$work/quiz" --stack quiztest
+python3 infra/ingest.py --project quiztest import --package "$work/quiz"
+python3 infra/ingest.py --project quiztest import --package "$work/quiz" --revision delivery-flow=2
 
 FIRST='<хеш первой редакции>'
 SECOND='<хеш второй редакции>'

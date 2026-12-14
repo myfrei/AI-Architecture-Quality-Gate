@@ -8,7 +8,7 @@ python3 examples/quiz/request.py P03 | python3 infra/review.py --project-id quiz
 python3 examples/quiz/request.py P09 | python3 infra/review.py --project-id quiz --scope TEAM
 ```
 
-Первая команда должна вернуть BLOCK, вторая PASS, третья REVIEW. Для другого проекта укажите `--project ИМЯ` у `infra/review.py`. Стандартный ввод принимает один проверяемый [запрос](../README.md#контракт-ввода). Результат в stdout относится только к двум SHA, области и редакции проекции из ответа.
+Первая команда должна вернуть BLOCK, вторая PASS, третья REVIEW. Для другого проекта замените `--project-id quiz` и сформируйте запрос к его пакету. Параметр `--project` задаёт имя установки Compose. Стандартный ввод принимает один проверяемый [запрос](../README.md#контракт-ввода). Результат в stdout относится только к двум SHA, области и редакции проекции из ответа.
 
 | Код | Значение |
 | --- | --- |

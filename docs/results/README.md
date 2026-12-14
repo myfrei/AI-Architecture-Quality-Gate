@@ -1,5 +1,7 @@
 # ArchGuard на учебном проекте Quiz
 
+Исторический эксперимент AG-09. [Измерения после отделения проектов](../acceptance/README.md) опубликованы отдельно. Команды ниже адаптированы к расположению учебного пакета в текущей ветке. Для побайтового повтора исходного протокола используйте поставку AG-10.
+
 13 декабря 2026 года · CPU · локальная Qwen2.5-1.5B · [Разметка изменений](../../examples/quiz/cases.json) · [Документы](../../examples/quiz/sources/)
 
 **Обход графа дал все 19 обязательных оснований, векторный поиск дал 10.** Даже с полным набором фактов модель самостоятельно не заблокировала ни одного из шести нарушений. В рабочем конвейере решение принимают проверяемые правила. Все 12 решений совпали с разметкой, ещё три неполных изменения получили REVIEW.
@@ -149,8 +151,7 @@ python3 infra/stack.py up "${profile[@]}"
 python3 infra/stack.py stop "${profile[@]}"
 python3 infra/stack.py up "${profile[@]}"
 python3 infra/stack.py check "${profile[@]}"
-python3 infra/access.py issue A --project "$project"
-python3 infra/access.py issue B --project "$project"
+python3 examples/quiz/demo.py --stack "$project" --issue
 
 out=$(mktemp -d)
 echo "$out"

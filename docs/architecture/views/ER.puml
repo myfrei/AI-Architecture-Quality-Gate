@@ -10,13 +10,29 @@ hide methods
 title Данные MVP · доступ, доказательства и история проверок\n<size:12>Срез PostgreSQL · пунктиром обозначены логические связи с индексами</size>
 entity project {
  * id <<PK>>
- active_snapshot_id
+ draft_version, active_snapshot_id
  acl_epoch
 }
 entity local_identity {
  * alias <<PK>>
- subject_id, role_id
+ subject_id <<UK>>
  token_hash, valid_until
+}
+entity package {
+ * project_id
+ * version
+ base_sha, rules_sha, body
+}
+entity package_file {
+ * project_id
+ * version
+ * source_key
+ content
+}
+entity operator_grant {
+ * project_id
+ * subject_id
+ role_id
 }
 entity subject_revision {
  * project_id
@@ -39,12 +55,12 @@ entity role_scope {
 }
 entity scope {
  * id <<PK>>
- project_id, label
+ project_id, label, collection_name
 }
 entity snapshot {
  * id <<PK>>
  project_id, status
- model_version, rule_hash
+ package_version, model_version, rule_hash
 }
 entity snapshot_projection {
  * snapshot_id
@@ -93,7 +109,7 @@ entity review_session {
 }
 entity review {
  * id <<PK>>
- session_id, acl_epoch
+ session_id, project_id, acl_epoch
  snapshot_id, projection_id
  base_sha, head_sha
  status, lease_until, verdict
@@ -134,7 +150,12 @@ entity audit_event {
 project ||--o{ snapshot
 project ||--o{ app_role
 app_role ||--o{ membership
-app_role ||--o{ local_identity
+project ||--o{ package
+package ||--o{ package_file
+package ||--o{ snapshot
+app_role ||--o{ operator_grant
+local_identity ||--o{ operator_grant
+local_identity ||..o{ membership
 app_role ||--o{ role_scope
 project ||--o{ subject_revision
 project ||--o{ scope

@@ -1,0 +1,148 @@
+{
+  "quiz/c1": {
+    "rps": 0.34,
+    "projects": {
+      "quiz": {
+        "submitted": 103,
+        "completed": 102,
+        "drained": 1,
+        "errors": 0,
+        "timeouts": 0,
+        "rps": 0.34,
+        "templates": 0,
+        "span_anomalies": 4,
+        "template_share": 0.0,
+        "latency": {
+          "n": 102,
+          "p50_ms": 2746.926,
+          "p95_ms": 3926.346
+        },
+        "queue": {
+          "n": 102,
+          "p50_ms": 310.507,
+          "p95_ms": 464.994
+        }
+      }
+    }
+  },
+  "quiz/c2": {
+    "rps": 0.413333,
+    "projects": {
+      "quiz": {
+        "submitted": 126,
+        "completed": 124,
+        "drained": 2,
+        "errors": 0,
+        "timeouts": 0,
+        "rps": 0.413333,
+        "templates": 0,
+        "span_anomalies": 1,
+        "template_share": 0.0,
+        "latency": {
+          "n": 124,
+          "p50_ms": 4597.052,
+          "p95_ms": 5746.176
+        },
+        "queue": {
+          "n": 124,
+          "p50_ms": 2057.758,
+          "p95_ms": 3225.3
+        }
+      }
+    }
+  },
+  "mixed/c1": {
+    "rps": 0.37,
+    "projects": {
+      "quiz": {
+        "submitted": 56,
+        "completed": 56,
+        "drained": 0,
+        "errors": 0,
+        "timeouts": 0,
+        "rps": 0.186667,
+        "templates": 0,
+        "span_anomalies": 0,
+        "template_share": 0.0,
+        "latency": {
+          "n": 56,
+          "p50_ms": 2699.87,
+          "p95_ms": 3605.611
+        },
+        "queue": {
+          "n": 56,
+          "p50_ms": 305.837,
+          "p95_ms": 459.926
+        }
+      },
+      "orders": {
+        "submitted": 56,
+        "completed": 55,
+        "drained": 1,
+        "errors": 0,
+        "timeouts": 0,
+        "rps": 0.183333,
+        "templates": 0,
+        "span_anomalies": 2,
+        "template_share": 0.0,
+        "latency": {
+          "n": 55,
+          "p50_ms": 2692.508,
+          "p95_ms": 2813.231
+        },
+        "queue": {
+          "n": 55,
+          "p50_ms": 348.67,
+          "p95_ms": 461.041
+        }
+      }
+    }
+  },
+  "mixed/c2": {
+    "rps": 0.443333,
+    "projects": {
+      "quiz": {
+        "submitted": 68,
+        "completed": 67,
+        "drained": 1,
+        "errors": 0,
+        "timeouts": 0,
+        "rps": 0.223333,
+        "templates": 0,
+        "span_anomalies": 0,
+        "template_share": 0.0,
+        "latency": {
+          "n": 67,
+          "p50_ms": 4256.421,
+          "p95_ms": 5802.94
+        },
+        "queue": {
+          "n": 67,
+          "p50_ms": 1979.422,
+          "p95_ms": 2353.34
+        }
+      },
+      "orders": {
+        "submitted": 67,
+        "completed": 66,
+        "drained": 1,
+        "errors": 0,
+        "timeouts": 0,
+        "rps": 0.22,
+        "templates": 0,
+        "span_anomalies": 0,
+        "template_share": 0.0,
+        "latency": {
+          "n": 66,
+          "p50_ms": 4253.05,
+          "p95_ms": 5195.253
+        },
+        "queue": {
+          "n": 66,
+          "p50_ms": 2019.367,
+          "p95_ms": 3108.579
+        }
+      }
+    }
+  }
+}
