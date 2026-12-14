@@ -2,7 +2,7 @@ import unittest
 from dataclasses import replace
 from unittest.mock import Mock, patch
 
-from examples.request import build
+from examples.quiz.request import build
 from tests.projects.fixtures import demo
 
 from archguard.policy import InvalidInput

@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from examples.request import build
+from examples.quiz.request import build
 from tests.projects.fixtures import demo
 
 from archguard.api.reports import report
@@ -16,7 +16,7 @@ from archguard.policy.engine import verify_request
 from archguard.retrieval.impact import analyze
 from archguard.retrieval.models import Fact, Projection, Routes
 
-EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
+EXAMPLES = Path(__file__).resolve().parents[2] / "examples/quiz"
 MANIFEST = demo()
 
 

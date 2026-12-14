@@ -8,7 +8,7 @@ from dataclasses import replace
 from unittest.mock import Mock, call, patch
 from uuid import uuid4
 
-from examples.request import build
+from examples.quiz.request import build
 from tests.api.test_reports import MANIFEST, _raw
 
 from archguard.agent.contracts import Job

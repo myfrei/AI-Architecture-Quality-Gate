@@ -5,9 +5,8 @@ from typing import Any
 from unittest.mock import Mock
 from uuid import uuid4
 
-from examples.request import build
-from tests.quality.check_quality import change_topic, compare_path, controls, observation
-from tests.quality.score import (
+from examples.quiz.request import build
+from examples.quiz.score import (
     DOCUMENTS,
     FACTS,
     PATH,
@@ -19,6 +18,7 @@ from tests.quality.score import (
     score,
     target_hash,
 )
+from tests.quality.check_quality import change_topic, compare_path, controls, observation
 from tests.retrieval.test_impact import MANIFEST
 
 from archguard.api.reports import report

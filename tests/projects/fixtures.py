@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from examples.export import export
+from examples.quiz.export import export
 
 from archguard.projects.package import Project, load
 

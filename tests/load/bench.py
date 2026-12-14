@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from examples.request import build
+from examples.quiz.request import build
 from infra.generation import PROFILES
 from tests.api.check_api import Demo, check
 from tests.load.prepare import index_counts
@@ -202,11 +202,19 @@ def manifest(op: Operator) -> Row:
     )
 
 
-def measure(op: Operator, clients: int, seconds: int) -> Row:
-    bodies = {key: build(key) for key in CASES}
+def measure(
+    op: Operator,
+    clients: int,
+    seconds: int,
+    workload: dict[str, tuple[Demo, dict[str, str]]] | None = None,
+) -> Row:
+    targets = workload if workload is not None else {key: (op.demo, build(key)) for key in CASES}
+    sequence = list(targets)
+    check(len(sequence) >= 3, "Need three warm-up requests")
     warmup = []
-    for i, case in enumerate(CASES[:3]):
-        row = request(op.demo, bodies[case], case, now(), 0, i)
+    for i, case in enumerate(sequence[:3]):
+        endpoint, body = targets[case]
+        row = request(endpoint, body, case, now(), 0, i)
         check(row["status"] == "done", "Warm-up failed")
         warmup.append(
             {"case": case, "mode": row["mode"], "elapsed_us": row["end_us"] - row["start_us"]}
@@ -223,8 +231,9 @@ def measure(op: Operator, clients: int, seconds: int) -> Row:
         rows = []
         while now() - origin < window:
             i = next(seq)
-            case = CASES[i % len(CASES)]
-            sample = request(op.demo, bodies[case], case, origin, number, i)
+            case = sequence[i % len(sequence)]
+            endpoint, body = targets[case]
+            sample = request(endpoint, body, case, origin, number, i)
             rows.append(sample)
             if sample["status"] != "done":
                 # Never turn a failing service into a hot retry loop.
@@ -267,7 +276,7 @@ def measure(op: Operator, clients: int, seconds: int) -> Row:
         clients=clients,
         poll_ms=int(POLL * 1000),
         timeout_s=TIMEOUT,
-        sequence=list(CASES),
+        sequence=sequence,
         warmup=warmup,
         counters=delta,
         memory=[m for m in samples if m["at_us"] <= window],

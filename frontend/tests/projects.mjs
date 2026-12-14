@@ -41,7 +41,7 @@ const pick = async (name) => {
 try {
   await page.goto(origin);
   await locator('input[aria-label="Файл доступа"]').setInputFiles(
-    join(dir, "api_developer.header"),
+    join(dir, "api_A.header"),
   );
   await locator(".project-choice").first().waitFor();
   await shot("projects");

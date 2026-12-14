@@ -7,7 +7,7 @@ from pathlib import Path
 
 from archguard.policy import InvalidInput, TrustedManifest, evaluate
 
-EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+EXAMPLES = Path(__file__).resolve().parent
 
 
 def _digest(files: dict[str, str]) -> str:

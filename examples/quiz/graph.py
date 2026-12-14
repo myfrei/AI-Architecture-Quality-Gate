@@ -9,8 +9,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from examples.quiz.score import FACTS
 from tests.quality.check_quality import probe
-from tests.quality.score import FACTS
 
 ROOT = Path(__file__).resolve().parents[2]
 ROUTES = [["F02", "F04"], ["F03", "F05"]]

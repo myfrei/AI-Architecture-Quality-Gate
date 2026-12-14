@@ -17,11 +17,8 @@ from uuid import UUID, uuid4
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "backend")]
 
-from examples.request import build, digest  # noqa: E402
-from infra.ingest import decode  # noqa: E402
-from tests.api.check_api import FILES, Demo, check  # noqa: E402
-from tests.api.check_lifecycle import container  # noqa: E402
-from tests.quality.score import (  # noqa: E402
+from examples.quiz.request import build, digest  # noqa: E402
+from examples.quiz.score import (  # noqa: E402
     CASES,
     DOCUMENTS,
     EXAMPLES,
@@ -36,6 +33,9 @@ from tests.quality.score import (  # noqa: E402
     score,
     target_hash,
 )
+from infra.ingest import decode  # noqa: E402
+from tests.api.check_api import FILES, Demo, check  # noqa: E402
+from tests.api.check_lifecycle import container  # noqa: E402
 from tests.retrieval import test_impact as fixture  # noqa: E402
 
 from archguard.retrieval import graph  # noqa: E402

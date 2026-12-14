@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree
 
-from examples.request import build
+from examples.quiz.request import build
 from tests.api.check_api import FILES
 from tests.load.score import require
 from tests.verify_results import verify
@@ -71,7 +71,7 @@ def documentation(root: Path) -> None:
 
 def smoke(root: Path) -> None:
     for name, (_, digest) in FILES.items():
-        doc = root / "examples/sources" / name
+        doc = root / "examples/quiz/sources" / name
         require(hashlib.sha256(doc.read_bytes()).hexdigest() == digest, f"Changed source: {name}")
     for case, verdict, code in (("P03", "PASS", 0), ("P01", "BLOCK", 1), ("U01", "REVIEW", 2)):
         job = subprocess.run(
@@ -83,7 +83,7 @@ def smoke(root: Path) -> None:
                 "-m",
                 "archguard",
                 "--manifest",
-                "../examples/quiz.json",
+                "../examples/quiz/quiz.json",
             ],
             cwd=root / "backend",
             input=json.dumps(build(case)).encode(),

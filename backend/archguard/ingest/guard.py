@@ -1,4 +1,4 @@
-"""Reject known sensitive fields and model directives in the Quiz source templates."""
+"""Reject known sensitive fields and model directives in the supported source templates."""
 
 import re
 import unicodedata

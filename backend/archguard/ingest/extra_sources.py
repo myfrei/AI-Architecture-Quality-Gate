@@ -1,4 +1,4 @@
-"""Read the ownership register and the WebSocket policy from the Quiz templates."""
+"""Read the ownership register and the WebSocket policy from the supported templates."""
 
 import csv
 import re

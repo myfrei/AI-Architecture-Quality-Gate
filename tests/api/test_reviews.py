@@ -5,7 +5,7 @@ from dataclasses import replace
 from unittest.mock import MagicMock, Mock, patch
 from uuid import uuid4
 
-from examples.request import build
+from examples.quiz.request import build
 
 from archguard.agent.contracts import Outcome, Step
 from archguard.api.reports import report

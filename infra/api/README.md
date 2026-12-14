@@ -35,13 +35,13 @@ python3 infra/access.py issue B --project "$project"
 
 ### Демонстрация на учебных данных
 
-Только на **пустом тестовом стенде** с исходными [пятью документами Quiz](../../examples/sources/) можно автоматически подтвердить все десять фактов вместе с полнотой реестров подписок и записей. Сценарий сверяет SHA-256 каждого файла с эталоном перед отправкой.
+Только на **пустом тестовом стенде** с исходными [пятью документами Quiz](../../examples/quiz/sources/) можно автоматически подтвердить все десять фактов вместе с полнотой реестров подписок и записей. Сценарий сверяет SHA-256 каждого файла с эталоном перед отправкой.
 
 ```bash
 python3 tests/api/check_api.py --project "$project" --port "$port" --publish-demo
 ```
 
-Для повторной проверки готового набора опустите `--publish-demo`. Сценарий проверяет четыре конкурентных повтора запроса, смену A → B → A, недоступность чужих отчётов и вырезок, конфликт ключей и [15 эталонных патчей](../../examples/cases.json).
+Для повторной проверки готового набора опустите `--publish-demo`. Сценарий проверяет четыре конкурентных повтора запроса, смену A → B → A, недоступность чужих отчётов и вырезок, конфликт ключей и [15 эталонных патчей](../../examples/quiz/cases.json).
 
 | Запрос | Что увидит A | Что увидит B |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ base="http://127.0.0.1:$port/v1"
 keys="${ARCHGUARD_SECRETS_DIR:-$HOME/.config/archguard/$project}"
 auth="@$keys/api_B.header"
 key=$(python3 -c 'import uuid; print(uuid.uuid4())')
-ticket=$(python3 examples/request.py P01 | curl -fsS -H "$auth" \
+ticket=$(python3 examples/quiz/request.py P01 | curl -fsS -H "$auth" \
   -H "Idempotency-Key: $key" -H 'Content-Type: application/json' \
   --data-binary @- "$base/reviews")
 rid=$(printf '%s' "$ticket" | python3 -c 'import json,sys; print(json.load(sys.stdin)["review_id"])')
@@ -82,7 +82,7 @@ curl -i -H "@$keys/api_A.header" "$base/reviews/$rid"
 
 ```bash
 curl -fsS -H "@$keys/api_A.header" -F project_id=quiz -F scope_id=TEAM \
-  -F doc_key=adr-cdc -F revision=1 -F file=@examples/sources/adr-cdc.png "$base/imports"
+  -F doc_key=adr-cdc -F revision=1 -F file=@examples/quiz/sources/adr-cdc.png "$base/imports"
 ```
 
 1. Передайте по одному файлу в `POST /v1/imports`. Для `adr-cdc` и `ownership` укажите TEAM, для `connector-table`, `delivery-flow` и `sockets` — FULL. Поле `scope_id` задаёт маркировку документа по каталогу. Сервер сверяет её с `doc_key`. Допустимы PNG и PDF до 10 МиБ. Сервер ждёт распознавания в изолированном декодере. Ответ `202` содержит `import_id`, состояние `PENDING` или `FAILED` и кандидатов.

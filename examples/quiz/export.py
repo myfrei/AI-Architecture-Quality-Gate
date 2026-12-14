@@ -7,8 +7,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
-from examples.request import catalog  # noqa: E402
+sys.path.insert(0, str(HERE.parents[1]))
+from examples.quiz.request import catalog  # noqa: E402
 
 
 def export(output: Path) -> None:

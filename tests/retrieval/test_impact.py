@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-from examples.request import build
+from examples.quiz.request import build
 from tests.projects.fixtures import demo
 
 from archguard.ingest.config import SOURCES
@@ -17,7 +17,7 @@ from archguard.retrieval import graph
 from archguard.retrieval.impact import analyze
 from archguard.retrieval.models import Fact, Projection, Routes, Unavailable
 
-HERE = Path(__file__).resolve().parents[2] / "examples"
+HERE = Path(__file__).resolve().parents[2] / "examples/quiz"
 MANIFEST = demo()
 ADR = Fact(
     "1",

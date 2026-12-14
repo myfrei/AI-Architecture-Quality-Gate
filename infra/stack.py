@@ -255,15 +255,11 @@ def execute(
                 ("agent", INFRA / "agent"),
                 ("gateway", INFRA.parent / "frontend"),
             ):
-                options = []
-                if component == "api":
-                    options = ["--build-context", f"fixtures={INFRA.parent / 'examples'}"]
                 subprocess.run(
                     [
                         "docker",
                         "build",
                         "--pull=false",
-                        *options,
                         "-t",
                         f"archguard-{component}:local",
                         str(context),

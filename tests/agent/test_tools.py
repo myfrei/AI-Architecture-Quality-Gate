@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import Mock, patch
 
-from examples.request import build
+from examples.quiz.request import build
 from tests.projects.fixtures import demo
 
 from archguard.ingest.config import SOURCES
@@ -24,7 +24,7 @@ except ModuleNotFoundError as exc:
     raise unittest.SkipTest("Requires reviewer dependencies") from exc
 
 
-HERE = Path(__file__).resolve().parents[2] / "examples"
+HERE = Path(__file__).resolve().parents[2] / "examples/quiz"
 
 
 def fact(doc: str, subject: str, predicate: str, target: str) -> Fact:

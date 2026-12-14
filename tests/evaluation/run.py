@@ -15,15 +15,15 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from examples.request import build, digest  # noqa: E402
+from examples.quiz.request import build, digest  # noqa: E402
+from examples.quiz.score import CASES, FACTS, fixture_hash, target_hash  # noqa: E402
 from tests.evaluation.protocol import MODES, SCHEMA, SYSTEM, fingerprint  # noqa: E402
 from tests.evaluation.score import score  # noqa: E402
-from tests.quality.score import CASES, FACTS, fixture_hash, target_hash  # noqa: E402
 
 
 def pilot() -> dict[str, str]:
     """Unscored example distinct from the twelve test patches."""
-    base = json.loads((ROOT / "examples/quiz.json").read_text())["base_files"]
+    base = json.loads((ROOT / "examples/quiz/quiz.json").read_text())["base_files"]
     path = "services/quiz/update.sql"
     after = "UPDATE quiz.attempt SET score = 17"
     diff = difflib.unified_diff(
@@ -85,7 +85,11 @@ def trial_digest(name: str = "trial.py") -> str:
         [
             p.read_text(encoding="utf-8")
             for p in (
-                Path(__file__).with_name(name),
+                (
+                    Path(__file__).with_name(name)
+                    if name == "trial.py"
+                    else ROOT / "examples/quiz" / name
+                ),
                 Path(__file__).with_name("protocol.py"),
                 ROOT / "backend/archguard/agent/generation.py",
                 ROOT / "infra/agent/gguf.yaml",

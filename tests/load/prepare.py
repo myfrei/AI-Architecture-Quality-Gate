@@ -39,7 +39,7 @@ def publish(demo: Demo) -> dict[str, Any]:
     body = {
         "project_id": "quiz",
         "previous_id": None,
-        "ruleset": "quiz-v1",
+        "ruleset": demo.workspaces()[0]["draft"]["version"],
         "imports": [d["import_id"] for d in drafts],
         "approved": approved,
     }

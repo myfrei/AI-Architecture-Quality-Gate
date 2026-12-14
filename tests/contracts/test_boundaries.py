@@ -6,7 +6,7 @@ from dataclasses import asdict, replace
 from unittest.mock import MagicMock, Mock, patch
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
-from examples.request import build
+from examples.quiz.request import build
 
 from archguard.agent.contracts import Job
 from archguard.ingest.batch import projection_manifest

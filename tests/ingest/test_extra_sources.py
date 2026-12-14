@@ -17,7 +17,7 @@ except ModuleNotFoundError as exc:
         raise
     raise unittest.SkipTest("Requires document extraction dependencies") from exc
 
-FILES = Path(__file__).resolve().parents[2] / "examples/sources"
+FILES = Path(__file__).resolve().parents[2] / "examples/quiz/sources"
 
 
 class OwnershipTests(unittest.TestCase):

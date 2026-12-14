@@ -51,7 +51,7 @@ class ChangeTests(unittest.TestCase):
         self.assertGreater(issue.line, 0)
 
     def test_quiz_service_examples(self) -> None:
-        root = Path(__file__).resolve().parents[2] / "examples"
+        root = Path(__file__).resolve().parents[2] / "examples/quiz"
         base = json.loads((root / "quiz.json").read_text(encoding="utf-8"))["base_files"]
         cases = json.loads((root / "cases.json").read_text(encoding="utf-8"))
         count = 0

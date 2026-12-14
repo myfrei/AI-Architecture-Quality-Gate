@@ -88,7 +88,12 @@ async function login(alias) {
   const stat = lstatSync(key);
   assert(stat.isFile() && (stat.mode & 0o777) === 0o600);
   await input("Файл доступа").setInputFiles(key);
-  await get(".top").waitFor();
+  await get(".project-choice,.switch-project").first().waitFor();
+  if (await get(".project-choice").count()) {
+    await get(".project-choice").filter({ hasText: "Quiz" }).click();
+  }
+  await get(".switch-project").filter({ hasText: "Quiz" }).waitFor();
+  if (alias === "A" && options["publish-demo"]) return;
   await page.waitForFunction(
     () => document.querySelector("#example option")?.value === "P01",
   );
@@ -110,7 +115,7 @@ async function publish() {
     ]),
   );
   const files = Object.entries(hashes).map(([name, [, expected]]) => {
-    const buffer = readFileSync(join(root, "examples/sources", name));
+    const buffer = readFileSync(join(root, "examples/quiz/sources", name));
     assert.equal(createHash("sha256").update(buffer).digest("hex"), expected);
     return {
       name,
@@ -125,7 +130,7 @@ async function publish() {
   await page.getByRole("link", { name: "Источники", exact: true }).click();
   const activate = button("Опубликовать редакцию");
   assert(await activate.isDisabled());
-  await input("Документы Quiz").setInputFiles(files);
+  await input("Документы проекта").setInputFiles(files);
   await get(".assertion").waitFor({ timeout: 160000 });
   assert.equal(await get(".doc-row.failed").count(), 0);
   assert.equal(await get(".pager span").innerText(), "1 / 10");
@@ -203,7 +208,7 @@ try {
   await file("{}");
   await get("[role=alert]").waitFor();
   assert(await button("Запустить проверку").isDisabled());
-  await file(command("python3", ["-B", "examples/request.py", "P09"]));
+  await file(command("python3", ["-B", "examples/quiz/request.py", "P09"]));
   await get('#example option[value="local"]').waitFor({ state: "attached" });
   await review(null, "REVIEW");
   assert.equal(await get(".graph,.evidence,.rule").count(), 0);

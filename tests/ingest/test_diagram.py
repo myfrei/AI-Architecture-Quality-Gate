@@ -14,7 +14,7 @@ except ModuleNotFoundError as exc:
         raise
     raise unittest.SkipTest("Requires diagram extraction dependencies") from exc
 
-SOURCE = Path(__file__).resolve().parents[2] / "examples/sources/delivery-flow.png"
+SOURCE = Path(__file__).resolve().parents[2] / "examples/quiz/sources/delivery-flow.png"
 
 
 def _drawing(*, left: bool = False, right: bool = True, broken: bool = False) -> Image.Image:

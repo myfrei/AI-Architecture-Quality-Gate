@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from examples.export import export
+from examples.quiz.export import export
 
 from archguard.ingest.batch import projection_manifest
 from archguard.projects.package import load

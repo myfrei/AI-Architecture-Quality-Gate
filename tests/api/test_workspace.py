@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
-from examples.request import build, catalog
+from examples.quiz.request import build, catalog
 from tests.projects.fixtures import demo
 
 from archguard.projects.package import load

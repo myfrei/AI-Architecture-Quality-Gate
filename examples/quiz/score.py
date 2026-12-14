@@ -8,7 +8,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
+EXAMPLES = Path(__file__).resolve().parent
 CASES = tuple(f"P{n:02}" for n in range(1, 13))
 UNKNOWN = ("U01", "U02", "U03")
 TOPIC = "topic-only"

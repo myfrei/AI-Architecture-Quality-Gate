@@ -18,7 +18,7 @@ from uuid import UUID, uuid4
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from examples.request import build  # noqa: E402
+from examples.quiz.request import build  # noqa: E402
 from infra.stack import private_path  # noqa: E402
 
 FILES = {
@@ -42,7 +42,9 @@ def check(ok: object, label: str) -> None:
 
 
 class Demo:
-    def __init__(self, project: str, port: int) -> None:
+    def __init__(self, project: str, port: int, project_id: str = "quiz") -> None:
+        check(re.fullmatch("[a-z][a-z0-9_-]{0,62}", project_id), "Invalid project ID")
+        self.project_id = project_id
         check(re.fullmatch("[a-z0-9][a-z0-9_-]{0,47}", project), "Invalid project")
         self.port = port
         self.root = Path(
@@ -76,7 +78,12 @@ class Demo:
                 body = json.dumps(body).encode()
         conn = HTTPConnection("127.0.0.1", self.port, timeout=timeout)
         try:
-            conn.request("GET" if body is None else "POST", "/v1/" + path, body, headers)
+            conn.request(
+                "GET" if body is None else "POST",
+                f"/v2/projects/{self.project_id}/" + path,
+                body,
+                headers,
+            )
             reply = conn.getresponse()
             raw = reply.read()
             if trace_ids is not None:
@@ -103,8 +110,20 @@ class Demo:
     def workspaces(self) -> tuple[dict[str, Any], dict[str, Any]]:
         full = self.call("A", "workspace")
         team = self.call("B", "workspace")
-        keys = {"project_id", "scope", "capabilities", "access_tag", "revision"}
-        check(set(team) == keys and set(full) == keys | {"active_snapshot_id"}, "Workspace fields")
+        keys = {
+            "display_name",
+            "base_sha",
+            "sources",
+            "project_id",
+            "scope",
+            "capabilities",
+            "access_tag",
+            "revision",
+        }
+        check(
+            set(team) == keys and set(full) == keys | {"active_snapshot_id", "draft"},
+            "Workspace fields",
+        )
         check(full["project_id"] == team["project_id"] == "quiz", "Wrong workspace")
         check(full["scope"] == "FULL" and team["scope"] == "TEAM", "Wrong workspace scope")
         check(set(full["capabilities"]) == {"review", "import", "publish"}, "Curator actions")
@@ -135,7 +154,7 @@ class Demo:
         return dict(result)
 
     def upload(self, filename: str, revision: int = 1) -> dict[str, Any]:
-        raw = (ROOT / "examples/sources" / filename).read_bytes()
+        raw = (ROOT / "examples/quiz/sources" / filename).read_bytes()
         expected = FILES[filename][1]
         check(hashlib.sha256(raw).hexdigest() == expected, "Refusing to approve a changed fixture")
         result = self.submit_file(filename, raw, revision, 202)
@@ -172,7 +191,7 @@ class Demo:
         body: dict[str, Any] = {
             "project_id": "quiz",
             "previous_id": previous,
-            "ruleset": "quiz-v1",
+            "ruleset": before["draft"]["version"],
             "imports": [d["import_id"] for d in drafts],
             "approved": [c["id"] for c in candidates],
         }
@@ -211,10 +230,15 @@ class Demo:
         self.call("", "workspace", 401)
         self.call("", "examples", 401)
         workspace_a, workspace_b = self.workspaces()
-        cases = json.loads((ROOT / "examples/cases.json").read_text())
+        cases = json.loads((ROOT / "examples/quiz/cases.json").read_text())
         catalog = {"examples": [{"id": c["id"], "request": build(c["id"])} for c in cases]}
         for alias in ("A", "B"):
-            check(self.call(alias, "examples") == catalog, "Example differs from a public request")
+            entries = self.call(alias, "examples")["examples"]
+            check(
+                {"examples": [{"id": e["id"], "request": e["request"]} for e in entries]}
+                == catalog,
+                "Example differs from a public request",
+            )
         self.call("", "reviews/" + str(uuid4()), 401)
         self.call("B", "reviews/" + str(uuid4()), 404)
         self.call("B", "evidence/" + str(uuid4()), 404)

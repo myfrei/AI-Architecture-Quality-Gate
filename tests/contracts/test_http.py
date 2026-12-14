@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 from uuid import UUID, uuid4
 
-from examples.request import build
+from examples.quiz.request import build
 
 try:
     import httpx

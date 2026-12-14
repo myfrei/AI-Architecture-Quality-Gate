@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 from unittest.mock import Mock, patch
 
-from tests.quality.score import CASES, FACTS, REQUIRED, labels
+from examples.quiz.score import CASES, FACTS, REQUIRED, labels
 
 from .protocol import MODES, SCHEMA, SYSTEM, valid
 from .run import batch, evidence, recalculate

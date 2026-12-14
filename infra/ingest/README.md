@@ -1,6 +1,6 @@
 # Импорт документов Quiz
 
-Команды выполняет оператор с доступом к Docker и ключам [локального стенда](../README.md). Используйте доверенную копию кода и [политики CDC-01](../../examples/quiz.json). Автор проверяемого изменения не должен управлять ими. В этом профиле PostgreSQL связывает подтверждения с одним техническим субъектом `local_curator`. Проверяется право `publish` в обеих областях. Интерфейс не устанавливает личность отдельного пользователя.
+Команды выполняет оператор с доступом к Docker и ключам [локального стенда](../README.md). Используйте доверенную копию кода и [политики CDC-01](../../examples/quiz/quiz.json). Автор проверяемого изменения не должен управлять ими. В этом профиле PostgreSQL связывает подтверждения с одним техническим субъектом `local_curator`. Проверяется право `publish` в обеих областях. Интерфейс не устанавливает личность отдельного пользователя.
 
 ## Подготовка
 
@@ -34,11 +34,11 @@ python3 infra/ingest.py status
 
 | Источник | Область | Проверяемые факты |
 | --- | --- | --- |
-| [adr-cdc.png](../../examples/sources/adr-cdc.png) | TEAM и FULL | Стр. 1, `CDC-01 APPLIES_TO status`, таблица `notification.outbox` |
-| [connector-table.pdf](../../examples/sources/connector-table.pdf) | FULL | Стр. 2, `notification.status CONSUMED_BY worker`, `audit.events CONSUMED_BY auditor` |
-| [delivery-flow.png](../../examples/sources/delivery-flow.png) | FULL | Стр. 1, `worker WRITES notification.delivery`, `auditor WRITES audit.record` |
-| [ownership.pdf](../../examples/sources/ownership.pdf) | TEAM и FULL | Стр. 1, правило DB-01 и четыре строки владения таблицами |
-| [sockets.png](../../examples/sources/sockets.png) | FULL | Стр. 1, правило WS-01 и имя разрешённого шлюза |
+| [adr-cdc.png](../../examples/quiz/sources/adr-cdc.png) | TEAM и FULL | Стр. 1, `CDC-01 APPLIES_TO status`, таблица `notification.outbox` |
+| [connector-table.pdf](../../examples/quiz/sources/connector-table.pdf) | FULL | Стр. 2, `notification.status CONSUMED_BY worker`, `audit.events CONSUMED_BY auditor` |
+| [delivery-flow.png](../../examples/quiz/sources/delivery-flow.png) | FULL | Стр. 1, `worker WRITES notification.delivery`, `auditor WRITES audit.record` |
+| [ownership.pdf](../../examples/quiz/sources/ownership.pdf) | TEAM и FULL | Стр. 1, правило DB-01 и четыре строки владения таблицами |
+| [sockets.png](../../examples/quiz/sources/sockets.png) | FULL | Стр. 1, правило WS-01 и имя разрешённого шлюза |
 
 В `status` ожидаются пять фрагментов TEAM и десять FULL. Сравнение с патчем выполняет [проверка с GraphRAG](../review.md). Предыдущий набор из трёх файлов CDC также поддерживается. Для него проверки DB-01 и WS-01 потребуют ревью. При отсутствии отметки о полноте нельзя доказать отсутствие цикла.
 

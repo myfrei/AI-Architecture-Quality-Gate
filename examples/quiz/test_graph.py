@@ -7,8 +7,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from tests.demo import graph
-from tests.quality.score import FACTS
+from examples.quiz import graph
+from examples.quiz.score import FACTS
 
 from archguard.ingest.config import SOURCES
 from archguard.retrieval.models import Fact, Projection, Routes
