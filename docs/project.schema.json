@@ -228,6 +228,31 @@
           }
         ]
       }
+    },
+    "catalog": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,40}$"
+      },
+      "maxProperties": 100,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "pattern": "^[^\\x00-\\x1f\\x7f]{1,120}$"
+          },
+          "compare": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+          }
+        }
+      }
     }
   },
   "required": [

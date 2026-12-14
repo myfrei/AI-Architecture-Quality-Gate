@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+import difflib
 import hashlib
 import json
 import os
@@ -15,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "backend"), str(ROOT)]
 from infra.stack import INFRA, StackError, check_secrets  # noqa: E402
 
+from archguard.policy import manifest_sha  # noqa: E402
+from archguard.policy.engine import verify_request  # noqa: E402
 from archguard.projects.package import ID, Project, load  # noqa: E402
 
 
@@ -157,9 +160,37 @@ def grant(stack: str, pid: str, subject: str, role: str) -> None:
     )
 
 
+def request(project: Project, path: str, after: str, task: str) -> dict[str, str]:
+    if path not in project.base_files:
+        raise ValueError("UNKNOWN_PATH")
+
+    def lines(body: str) -> list[str]:
+        return [s + "\n" for s in body.split("\n")]
+
+    diff = "".join(
+        difflib.unified_diff(
+            lines(project.base_files[path]), lines(after), fromfile="a/" + path, tofile="b/" + path
+        )
+    )
+    fields = {
+        "project_id": project.project_id,
+        "task": task,
+        "diff": diff,
+        "base_sha": project.base_sha,
+        "head_sha": manifest_sha({**project.base_files, path: after}),
+    }
+    verify_request(project, fields)
+    return fields
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     commands = parser.add_subparsers(dest="action", required=True)
+    patch = commands.add_parser("request", allow_abbrev=False)
+    patch.add_argument("directory", type=Path)
+    patch.add_argument("--path", required=True)
+    patch.add_argument("--after", type=Path, required=True)
+    patch.add_argument("--task", default="Проверить изменение")
     for action in ("register", "adopt", "grant", "validate"):
         sub = commands.add_parser(action, allow_abbrev=False)
         if action != "validate":
@@ -177,6 +208,16 @@ def main() -> None:
             print("OK")
             return
         project, docs = load(args.directory)
+        if args.action == "request":
+            if not args.after.is_file() or args.after.stat().st_size > 4194304:
+                raise ValueError("INVALID_FILE")
+            print(
+                json.dumps(
+                    request(project, args.path, args.after.read_bytes().decode(), args.task),
+                    ensure_ascii=False,
+                )
+            )
+            return
         if args.action != "validate":
             register(args.stack, project, docs, adopt=args.action == "adopt")
         print(

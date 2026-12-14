@@ -22,14 +22,14 @@ import {
   type Report,
   type Source,
 } from "./api";
-import { Crop, Dialog, sourceName } from "./common";
+import { Crop, Dialog } from "./common";
 import type { DiffFile } from "./diff";
 import { Patch } from "./Patch";
 
 const rules = {
   "CDC-01": {
     name: "Область захвата CDC",
-    fix: "Верните список захвата status к notification.outbox. Для отдельного аудита используйте согласованный маршрут.",
+    fix: "Уберите новую таблицу из захвата или согласуйте её добавление с владельцем правила CDC.",
   },
   "DB-01": {
     name: "Владелец таблицы",
@@ -45,12 +45,6 @@ function nextStep(f: Finding) {
   if (f.rule) return rules[f.rule].fix;
   if (f.path)
     return "Согласуйте обратный путь с архитектором и подтвердите условия повторной обработки событий.";
-  if (f.file.startsWith("cdc/"))
-    return "Предоставьте итоговую конфигурацию захвата без подстановок и подтвердите маршрут доставки с архитектором.";
-  if (f.file.endsWith("/update.sql"))
-    return "Уточните целевую таблицу и попросите архитектора подтвердить её владельца в реестре.";
-  if (f.file.endsWith("/routes.json"))
-    return "Приложите явный список маршрутов и передайте его архитектору для проверки.";
   return "Передайте патч и описание затронутых компонентов архитектору.";
 }
 
@@ -95,7 +89,9 @@ function Route({
   finding,
   file,
   open,
+  api,
 }: {
+  api: Api;
   finding: Finding;
   file?: DiffFile;
   open: (s: Source) => void;
@@ -103,8 +99,16 @@ function Route({
   const { path, sources } = finding;
   if (!path) return null;
   const [capture, publish] = newEdges(file, path);
-  const read = sources.find((s) => s.document === "connector-table");
-  const write = sources.find((s) => s.document === "delivery-flow");
+  const read = sources.find((s) =>
+    api.documents.some(
+      (d) => d.id === s.document && d.role === "connector-table",
+    ),
+  );
+  const write = sources.find((s) =>
+    api.documents.some(
+      (d) => d.id === s.document && d.role === "delivery-flow",
+    ),
+  );
   const nodes = [
     { Icon: Database, title: "Таблица" },
     { Icon: Workflow, title: "Коннектор" },
@@ -166,12 +170,14 @@ function Route({
 function Details({
   finding: f,
   open,
+  api,
 }: {
+  api: Api;
   finding: Finding;
   open: (s: Source) => void;
 }) {
   const rule = f.rule && rules[f.rule];
-  const proof = ruleSource(f);
+  const proof = ruleSource(f, api.documents);
   return (
     <>
       <div className="finding">
@@ -210,7 +216,7 @@ function Details({
             <button key={s.id} onClick={() => open(s)}>
               <FileText size={18} />
               <span>
-                {sourceName(s)}
+                {api.label(s.document)}
                 <small>
                   {s.document} · ред. {s.revision} · стр. {s.page}
                 </small>
@@ -254,6 +260,7 @@ export function Result({
           <Route
             finding={f}
             file={files.find((file) => file.path === f.file)}
+            api={api}
             open={setProof}
           />
         )}
@@ -288,7 +295,7 @@ export function Result({
         </div>
         {f ? (
           <div aria-live="polite">
-            <Details finding={f} open={setProof} />
+            <Details finding={f} api={api} open={setProof} />
           </div>
         ) : (
           <div className="finding">
@@ -296,8 +303,9 @@ export function Result({
               <CheckCircle2 size={18} /> Нарушений не найдено
             </h3>
             <p>
-              Проверены изменения в показанном патче по доступным правилам Quiz.
-              Вывод относится только к этой версии и области {report.scope}.
+              Проверены изменения в показанном патче по доступным правилам
+              проекта. Вывод относится только к этой версии и области{" "}
+              {report.scope}.
             </p>
             <p>
               Существующий код и поведение сервисов в рабочей среде не
@@ -327,7 +335,10 @@ export function Result({
         </div>
       </aside>
       {proof && (
-        <Dialog title={sourceName(proof)} onClose={() => setProof(undefined)}>
+        <Dialog
+          title={api.label(proof.document)}
+          onClose={() => setProof(undefined)}
+        >
           <Crop key={proof.id} source={proof} api={api} large />
         </Dialog>
       )}

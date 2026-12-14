@@ -1,14 +1,15 @@
 """One independent package exercises the real parser and decision contract."""
 
-import difflib
 import unittest
 from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 from uuid import uuid4
 
+from infra.projects import request
+
 from archguard.api.reports import report
-from archguard.policy import InvalidInput, manifest_sha
+from archguard.policy import InvalidInput
 from archguard.policy.engine import verify_request
 from archguard.projects.package import Project, load
 from archguard.retrieval.impact import analyze
@@ -16,17 +17,7 @@ from archguard.retrieval.models import Fact, Projection, Routes
 
 
 def change(project: Project, value: str) -> dict[str, str]:
-    path = next(iter(project.files))
-    diff = difflib.unified_diff(
-        [project.base_files[path] + "\n"], [value + "\n"], fromfile="a/" + path, tofile="b/" + path
-    )
-    return dict(
-        project_id=project.project_id,
-        task="Проверить изменение",
-        base_sha=project.base_sha,
-        head_sha=manifest_sha({**project.base_files, path: value}),
-        diff="".join(diff),
-    )
+    return request(project, next(iter(project.files)), value, "Проверить изменение")
 
 
 class Orders(unittest.TestCase):

@@ -56,6 +56,23 @@ def export(output: Path) -> None:
             ),
         ],
     )
+    config["catalog"] = {
+        "P01": {"title": "Расширение захвата CDC", "compare": "P03"},
+        "P02": {"title": "Маршрут status в аудит"},
+        "P03": {"title": "Отдельный коннектор аудита"},
+        "P04": {"title": "Смена топика status"},
+        "P05": {"title": "Изменение доставки из Quiz"},
+        "P06": {"title": "Изменение балла из Notification"},
+        "P07": {"title": "Запись результата Quiz"},
+        "P08": {"title": "Обновление доставки"},
+        "P09": {"title": "Маршрут /status в worker"},
+        "P10": {"title": "Маршрут /updates в worker"},
+        "P11": {"title": "Второй маршрут шлюза"},
+        "P12": {"title": "Смена маршрута шлюза"},
+        "U01": {"title": "Подстановка в захвате"},
+        "U02": {"title": "Обновление external.result"},
+        "U03": {"title": "Наследование маршрутов"},
+    }
     for name, value in (("project", config), ("requests", catalog())):
         (output / f"{name}.json").write_text(
             json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

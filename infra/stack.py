@@ -183,7 +183,7 @@ def probe_gateway(port: int, *, api: bool = False) -> None:
                 or b'src="/assets/' not in page.read(8192)
             ):
                 raise StackError("Expected the local ArchGuard UI at the gateway")
-            conn.request("GET", "/v1/reviews/00000000-0000-0000-0000-000000000000")
+            conn.request("GET", "/v2/projects")
             denial = conn.getresponse()
             if (
                 denial.status != 401

@@ -32,10 +32,10 @@ class Denials(unittest.IsolatedAsyncioTestCase):
             transport=httpx.ASGITransport(app=http.app), base_url="http://test"
         ) as client:
             responses = [
-                await client.get("/v1/reviews/" + str(uuid4())),
-                await client.get("/v1/evidence/" + str(uuid4())),
+                await client.get("/v2/projects/quiz/reviews/" + str(uuid4())),
+                await client.get("/v2/projects/quiz/evidence/" + str(uuid4())),
                 await client.post(
-                    "/v1/reviews",
+                    "/v2/projects/quiz/reviews",
                     json=dict(build("P01"), project_id="other"),
                     headers={"Idempotency-Key": uuid4().hex},
                 ),

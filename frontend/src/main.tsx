@@ -11,7 +11,7 @@ import {
   PanelTop,
   ShieldCheck,
 } from "lucide-react";
-import { Api, ApiError, parseToken, type Workspace } from "./api";
+import { Api, ApiError, parseToken, type Project, type Workspace } from "./api";
 import { curator, errorText, type Session, Dialog } from "./common";
 import { Login, Logo } from "./Identity";
 import { ReviewDesk } from "./ReviewDesk";
@@ -23,6 +23,8 @@ import "./style.css";
 type Active = { api: Api; ws: Workspace };
 function App() {
   const [active, setActive] = useState<Active>();
+  const [projects, setProjects] = useState<Project[]>();
+  const [switching, setSwitching] = useState(false);
   const [message, setMessage] = useState("");
   const [generation, setGeneration] = useState(0);
   const current = useRef<Api | null>(null);
@@ -31,6 +33,8 @@ function App() {
     current.current = null;
     history.replaceState(null, "", location.pathname);
     setMessage(reason);
+    setProjects(undefined);
+    setSwitching(false);
     setActive(undefined);
     setGeneration((v) => v + 1);
   }, []);
@@ -40,16 +44,21 @@ function App() {
     window.addEventListener("pagehide", clear);
     return () => window.removeEventListener("pagehide", clear);
   }, [logout]);
-  async function login(value: string) {
-    const token = parseToken(value);
-    if (current.current) return;
-    const api = new Api(token, () => {
-      if (current.current === api)
-        logout(
-          "Токен недействителен или срок его действия истёк. Войдите снова.",
-        );
-    });
+  function expired(api: Api) {
+    if (current.current === api)
+      logout(
+        "Токен недействителен или срок его действия истёк. Войдите снова.",
+      );
+  }
+  async function open(id: string) {
+    const previous = current.current;
+    if (!previous) return;
+    const api = previous.select(id, () => expired(api));
     current.current = api;
+    previous.close();
+    history.replaceState(null, "", location.pathname);
+    setActive(undefined);
+    setSwitching(true);
     try {
       const ws = await api.workspace();
       if (current.current !== api) return;
@@ -59,24 +68,122 @@ function App() {
         curator(ws) && !ws.revision ? "#sources" : "#review",
       );
       setActive({ api, ws });
+      setSwitching(false);
+    } catch (error) {
+      if (current.current === api) logout(errorText(error));
+    }
+  }
+  async function list(api: Api, auto: boolean) {
+    const rows = await api.projects();
+    if (current.current !== api) return;
+    setProjects(rows);
+    if (auto && rows.length === 1) await open(rows[0].project_id);
+  }
+  async function login(value: string) {
+    const token = parseToken(value);
+    if (current.current) return;
+    const api = new Api(token, () => expired(api));
+    current.current = api;
+    try {
+      await list(api, true);
     } catch (error) {
       if (current.current === api) current.current = null;
       api.close();
       throw new Error(errorText(error));
     }
   }
-  return active ? (
-    <Workbench key={active.ws.access_tag} active={active} logout={logout} />
-  ) : (
-    <Login key={generation} initialError={message} onLogin={login} />
+  async function reselect() {
+    const old = current.current;
+    if (!old) return;
+    const api = old.selectRoot(() => expired(api));
+    current.current = api;
+    old.close();
+    history.replaceState(null, "", location.pathname);
+    setActive(undefined);
+    setProjects([]);
+    setSwitching(true);
+    try {
+      await list(api, false);
+      if (current.current === api) setSwitching(false);
+    } catch (error) {
+      if (current.current === api) logout(errorText(error));
+    }
+  }
+  if (active)
+    return (
+      <Workbench
+        key={active.ws.access_tag}
+        active={active}
+        logout={logout}
+        reselect={reselect}
+      />
+    );
+  if (!projects)
+    return <Login key={generation} initialError={message} onLogin={login} />;
+  return (
+    <>
+      <header className="top">
+        <div className="top-inner">
+          <Logo />
+          <button
+            className="signout"
+            aria-label="Выйти"
+            onClick={() => logout()}
+          >
+            <LogOut size={18} />
+          </button>
+        </div>
+      </header>
+      <main className="projects">
+        {switching ? (
+          <p role="status">Открываем рабочую область…</p>
+        ) : (
+          <>
+            <div className="title-row">
+              <h1>
+                {projects.length ? "Выберите проект" : "Нет доступных проектов"}
+              </h1>
+              <button className="button" onClick={reselect}>
+                Обновить
+              </button>
+            </div>
+            {projects.length ? (
+              <section className="card">
+                {projects.map((p) => (
+                  <button
+                    className="project-choice"
+                    key={p.project_id}
+                    onClick={() => open(p.project_id)}
+                  >
+                    <PanelTop size={20} />
+                    <span>
+                      <strong>{p.display_name}</strong>
+                      <code>{p.project_id}</code>
+                    </span>
+                    <ChevronDown size={18} />
+                  </button>
+                ))}
+              </section>
+            ) : (
+              <p>
+                Попросите оператора зарегистрировать проект и назначить вам роль
+                разработчика или куратора. Затем обновите список.
+              </p>
+            )}
+          </>
+        )}
+      </main>
+    </>
   );
 }
 
 function Workbench({
   active,
+  reselect,
   logout,
 }: {
   active: Active;
+  reselect: () => void;
   logout: (reason?: string) => void;
 }) {
   const { api } = active;
@@ -194,7 +301,15 @@ function Workbench({
       </header>
       <main className="workspace">
         <div className="project-line">
-          <PanelTop size={16} /> <strong>Quiz</strong>
+          <button
+            className="bare switch-project"
+            aria-label="Сменить проект"
+            onClick={reselect}
+          >
+            <PanelTop size={16} />
+            <strong>{ws.display_name}</strong>
+            <ChevronDown size={15} />
+          </button>
           <span>/</span>
           {panel === "review" ? "Контроль изменений" : "База знаний"}
           <button className="bare version" onClick={() => setInfo(true)}>
@@ -204,11 +319,19 @@ function Workbench({
           </button>
         </div>
         <div hidden={panel !== "review"}>
-          <ReviewDesk session={session} visible={panel === "review"} />
+          <ReviewDesk
+            key={ws.base_sha}
+            session={session}
+            visible={panel === "review"}
+          />
         </div>
         {canEdit && (
           <div hidden={panel !== "sources"}>
-            <SourceDesk session={session} visible={panel === "sources"} />
+            <SourceDesk
+              key={ws.draft?.version}
+              session={session}
+              visible={panel === "sources"}
+            />
           </div>
         )}
       </main>
@@ -219,7 +342,7 @@ function Workbench({
               <ShieldCheck size={19} /> {role} · {ws.scope}
             </h3>
             <p>
-              Проект Quiz ·{" "}
+              Проект {ws.display_name} ·{" "}
               {ws.revision ? "активная редакция" : "ожидается публикация"}
             </p>
             {ws.revision && <code>{ws.revision}</code>}

@@ -43,6 +43,8 @@ services:
 
   api:
     <<: *service
+    environment:
+      ARCHGUARD_V1_PROJECT: "${ARCHGUARD_V1_PROJECT:-}"
     secrets: [pg_api]
     mem_limit: 768m
     depends_on:

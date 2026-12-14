@@ -139,11 +139,28 @@ class Project:
         _check(isinstance(self.examples, dict) and len(self.examples) <= 100, "INVALID_EXAMPLES")
         for code, request in self.examples.items():
             _text(code, r"[A-Za-z0-9_-]{1,40}")
+            _check(code != "local", "RESERVED_ID")
             verify_request(self, request)
+        catalog = self.config.get("catalog", {})
+        _check(
+            isinstance(catalog, dict) and catalog.keys() <= self.examples.keys(), "INVALID_CATALOG"
+        )
+        for code, meta in catalog.items():
+            _check(
+                isinstance(meta, dict) and meta.keys() in ({"title"}, {"title", "compare"}),
+                "INVALID_CATALOG",
+            )
+            _text(meta["title"])
+            if "compare" in meta:
+                _check(
+                    _text(meta["compare"]) in self.examples and code != meta["compare"],
+                    "INVALID_COMPARISON",
+                )
 
 
 def validate_config(config: Row) -> tuple[dict[str, Row], dict[str, Row]]:
-    _fields(config, "schema_version project_id display_name files sources rules")
+    optional = " catalog" if isinstance(config, dict) and "catalog" in config else ""
+    _fields(config, "schema_version project_id display_name files sources rules" + optional)
     _check(
         type(config["schema_version"]) is int and config["schema_version"] == 1, "INVALID_VERSION"
     )

@@ -1,7 +1,22 @@
 export type Scope = "TEAM" | "FULL";
 
-export interface Workspace {
-  project_id: "quiz";
+export interface Project {
+  project_id: string;
+  display_name: string;
+}
+export interface DocumentSpec {
+  id: string;
+  name: string;
+  format: "PNG" | "PDF";
+  scope: Scope;
+  role: string;
+  file: string;
+}
+export interface Workspace extends Project {
+  base_sha: string | null;
+  sources: DocumentSpec[];
+  draft?: { version: string; sources: (DocumentSpec & { revision: number })[] };
+  project_id: string;
   scope: Scope;
   capabilities: string[];
   access_tag: string;
@@ -10,7 +25,7 @@ export interface Workspace {
 }
 
 export interface ReviewRequest {
-  project_id: "quiz";
+  project_id: string;
   base_sha: string;
   head_sha: string;
   task: string;
@@ -18,6 +33,8 @@ export interface ReviewRequest {
 }
 
 export interface Example {
+  title?: string;
+  compare?: string;
   id: string;
   request: ReviewRequest;
 }
@@ -151,13 +168,19 @@ const ruleDocuments = {
   "DB-01": "ownership",
   "WS-01": "sockets",
 } as const;
-export function ruleSource(finding: Finding) {
+export function ruleSource(finding: Finding, docs: DocumentSpec[]) {
   if (!finding.rule || !Object.hasOwn(ruleDocuments, finding.rule)) return;
   const document = ruleDocuments[finding.rule];
-  return finding.sources.find((s) => s.document === document);
+  return finding.sources.find((s) =>
+    docs.some((d) => d.id === s.document && d.role === document),
+  );
 }
 
-function review(value: Review, expectedId?: string): Review {
+function review(
+  value: Review,
+  docs: DocumentSpec[],
+  expectedId?: string,
+): Review {
   check(
     uuid(value.review_id) && (!expectedId || value.review_id === expectedId),
   );
@@ -189,11 +212,13 @@ function review(value: Review, expectedId?: string): Review {
     check(
       f.sources.every(
         (s) =>
-          source(s) && (!team || ["adr-cdc", "ownership"].includes(s.document)),
+          source(s) &&
+          docs.some(
+            (d) => d.id === s.document && (!team || d.scope === "TEAM"),
+          ),
       ),
     );
-    if (f.outcome === "VIOLATION")
-      check(ruleSource(f) && (!team || f.rule !== "WS-01"));
+    if (f.outcome === "VIOLATION") check(ruleSource(f, docs));
     else check(f.outcome === "UNCERTAIN" && f.rule === undefined);
     if (f.path !== undefined)
       check(
@@ -203,8 +228,14 @@ function review(value: Review, expectedId?: string): Review {
           f.path.length === 5 &&
           f.path.every(text) &&
           f.path[0] === f.path[4] &&
-          f.sources.some((s) => s.document === "connector-table") &&
-          f.sources.some((s) => s.document === "delivery-flow"),
+          f.sources.some((s) =>
+            docs.some(
+              (d) => d.id === s.document && d.role === "connector-table",
+            ),
+          ) &&
+          f.sources.some((s) =>
+            docs.some((d) => d.id === s.document && d.role === "delivery-flow"),
+          ),
       );
   }
   const verdict = value.findings.some((f) => f.outcome === "VIOLATION")
@@ -255,12 +286,75 @@ const errors: Record<number, string> = {
   503: "UNAVAILABLE",
 };
 
+const validKey = (key: string) =>
+  typeof key === "string" && /^[a-z][a-z0-9_-]{0,62}$/.test(key);
+function documents(value: DocumentSpec[], scope: Scope) {
+  check(
+    Array.isArray(value) &&
+      value.length <= 5 &&
+      value.every(
+        (d) =>
+          validKey(d?.id) &&
+          text(d.name) &&
+          text(d.file) &&
+          ["PNG", "PDF"].includes(d.format) &&
+          ["TEAM", "FULL"].includes(d.scope) &&
+          (scope === "FULL" || d.scope === "TEAM") &&
+          [
+            "ownership",
+            "sockets",
+            "adr-cdc",
+            "connector-table",
+            "delivery-flow",
+          ].includes(d.role),
+      ),
+  );
+  check(
+    new Set(value.map((d) => d.id)).size === value.length &&
+      new Set(value.map((d) => d.role)).size === value.length,
+  );
+}
 export class Api {
+  #project: string;
+  #documents: DocumentSpec[] = [];
+  #draft: DocumentSpec[] = [];
+  get documents() {
+    return this.#documents;
+  }
+  label(key: string, draft = false) {
+    return (
+      (draft ? this.#draft : this.#documents).find((s) => s.id === key)?.name ??
+      key
+    );
+  }
+  selectRoot(reset: () => void) {
+    this.#session.signal.throwIfAborted();
+    return new Api(this.#token, reset);
+  }
+  select(project: string, reset: () => void) {
+    check(validKey(project));
+    this.#session.signal.throwIfAborted();
+    return new Api(this.#token, reset, project);
+  }
+  async projects(): Promise<Project[]> {
+    const { projects } = await this.#request<{ projects: Project[] }>("");
+    check(
+      Array.isArray(projects) &&
+        projects.every(
+          (p) => validKey(p?.project_id) && text(p.display_name),
+        ) &&
+        new Set(projects.map((p) => p.project_id)).size === projects.length,
+    );
+    return projects;
+  }
+
   #token: string;
   #session = new AbortController();
   #onUnauthorized: () => void;
 
-  constructor(token: string, onUnauthorized: () => void) {
+  constructor(token: string, onUnauthorized: () => void, project = "") {
+    if (project) check(validKey(project));
+    this.#project = project;
     this.#token = parseToken(token);
     this.#onUnauthorized = onUnauthorized;
   }
@@ -278,7 +372,7 @@ export class Api {
     this.#session.signal.throwIfAborted();
     const signal = AbortSignal.any([
       this.#session.signal,
-      AbortSignal.timeout(body instanceof FormData ? 125_000 : 30_000),
+      AbortSignal.timeout(path === "imports" ? 125_000 : 30_000),
     ]);
     const headers = new Headers({
       Authorization: "Bearer " + this.#token,
@@ -288,18 +382,26 @@ export class Api {
     if (body && !(body instanceof FormData))
       headers.set("Content-Type", "application/json");
     try {
-      const response = await fetch("/v1/" + path, {
-        method: body ? "POST" : "GET",
-        body:
-          body instanceof FormData ? body : body ? JSON.stringify(body) : null,
-        headers,
-        signal,
-        mode: "same-origin",
-        credentials: "omit",
-        redirect: "error",
-        cache: "no-store",
-        referrerPolicy: "no-referrer",
-      });
+      if (path && !this.#project) throw new ApiError(0, "INVALID_INPUT");
+      const response = await fetch(
+        "/v2/projects" + (path ? "/" + this.#project + "/" + path : ""),
+        {
+          method: body ? "POST" : "GET",
+          body:
+            body instanceof FormData
+              ? body
+              : body
+                ? JSON.stringify(body)
+                : null,
+          headers,
+          signal,
+          mode: "same-origin",
+          credentials: "omit",
+          redirect: "error",
+          cache: "no-store",
+          referrerPolicy: "no-referrer",
+        },
+      );
       signal.throwIfAborted();
       if (!response.ok) {
         const error = await response.json().catch(() => null);
@@ -350,7 +452,9 @@ export class Api {
   async workspace(): Promise<Workspace> {
     const ws = await this.#request<Workspace>("workspace");
     check(
-      ws.project_id === "quiz" &&
+      ws.project_id === this.#project &&
+        text(ws.display_name) &&
+        (ws.revision === null ? ws.base_sha === null : sha(ws.base_sha)) &&
         ["TEAM", "FULL"].includes(ws.scope) &&
         sha(ws.access_tag),
     );
@@ -365,9 +469,21 @@ export class Api {
         ) &&
         (ws.revision === null || text(ws.revision)),
     );
-    if (ws.capabilities.includes("publish"))
-      check(ws.active_snapshot_id === null || uuid(ws.active_snapshot_id));
-    else check(ws.active_snapshot_id === undefined);
+    documents(ws.sources, ws.scope);
+    if (ws.capabilities.includes("publish")) {
+      check(
+        (ws.active_snapshot_id === null || uuid(ws.active_snapshot_id)) &&
+          ws.draft &&
+          sha(ws.draft.version),
+      );
+      documents(ws.draft.sources, "FULL");
+      check(
+        ws.draft.sources.length > 0 &&
+          ws.draft.sources.every((d) => positive(d.revision)),
+      );
+    } else check(ws.active_snapshot_id === undefined && ws.draft === undefined);
+    this.#documents = ws.sources;
+    this.#draft = ws.draft?.sources ?? [];
     return ws;
   }
 
@@ -377,12 +493,15 @@ export class Api {
     );
     check(
       Array.isArray(examples) &&
-        examples.length > 0 &&
+        examples.length <= 100 &&
         examples.every(
           (e) =>
             text(e?.id) &&
-            /^(P0[1-9]|P1[0-2]|U0[1-3])$/.test(e.id) &&
-            e.request?.project_id === "quiz" &&
+            /^[A-Za-z0-9_-]{1,40}$/.test(e.id) &&
+            e.id !== "local" &&
+            (!e.title || text(e.title)) &&
+            (!e.compare || examples.some((x) => x.id === e.compare)) &&
+            e.request?.project_id === this.#project &&
             sha(e.request.base_sha) &&
             sha(e.request.head_sha) &&
             text(e.request.task) &&
@@ -395,12 +514,18 @@ export class Api {
 
   async submit(body: ReviewRequest, key: string): Promise<Review> {
     if (!/^[!-~]{8,128}$/.test(key)) throw new ApiError(0, "INVALID_INPUT");
-    return review(await this.#request<Review>("reviews", { body, key }));
+    if (body.project_id !== this.#project)
+      throw new ApiError(422, "INVALID_INPUT");
+    return review(
+      await this.#request<Review>("reviews", { body, key }),
+      this.#documents,
+    );
   }
 
   async review(reviewId: string): Promise<Review> {
     return review(
       await this.#request<Review>("reviews/" + id(reviewId)),
+      this.#documents,
       reviewId,
     );
   }
@@ -417,12 +542,30 @@ export class Api {
   ): Promise<Draft> {
     if (file.size > 10 * 1024 * 1024) throw new ApiError(413, "REJECTED");
     const body = new FormData();
-    body.set("project_id", "quiz");
+    body.set("project_id", this.#project);
     body.set("file", file);
     body.set("doc_key", key);
     body.set("scope_id", scope);
     body.set("revision", String(revision));
     const value = draft(await this.#request<Draft>("imports", { body }));
+    check(
+      value.candidates.every(
+        (c) => c.source.document === key && c.source.revision === revision,
+      ),
+    );
+    return value;
+  }
+
+  async registered(
+    key: string,
+    revision: number,
+    version: string,
+  ): Promise<Draft> {
+    const value = draft(
+      await this.#request<Draft>("imports", {
+        body: { project_id: this.#project, doc_key: key, version, revision },
+      }),
+    );
     check(
       value.candidates.every(
         (c) => c.source.document === key && c.source.revision === revision,
@@ -442,10 +585,11 @@ export class Api {
     previous: string | null,
     imports: string[],
     approved: string[],
+    ruleset: string,
   ): Promise<Snapshot> {
     const body = {
-      project_id: "quiz",
-      ruleset: "quiz-v1",
+      project_id: this.#project,
+      ruleset,
       previous_id: previous,
       imports,
       approved,

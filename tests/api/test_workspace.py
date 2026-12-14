@@ -4,16 +4,18 @@ import json
 import unittest
 from dataclasses import replace
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from examples.request import build, catalog
+from tests.projects.fixtures import demo
 
-from archguard.policy import TrustedManifest
+from archguard.projects.package import load
 
 try:
     from archguard.api import workspace
     from archguard.api.access import Fault, Principal
+    from archguard.projects import registry
 except ModuleNotFoundError as exc:
     if exc.name != "psycopg":
         raise
@@ -23,6 +25,8 @@ except ModuleNotFoundError as exc:
 class WorkspaceTests(unittest.TestCase):
     def setUp(self) -> None:
         self.db = Mock()
+        self.db.execute.return_value.fetchall.return_value = []
+        self.enterContext(patch.object(registry, "read", return_value=demo()))
         self.row = self.db.execute.return_value.fetchone
         self.team = Principal("quiz", uuid4(), uuid4(), "TEAM", 5, frozenset({"review"}))
         self.full = Principal(
@@ -38,16 +42,23 @@ class WorkspaceTests(unittest.TestCase):
         self.row.return_value = ("full-v1", snapshot)
         published = workspace.read(self.db, self.full)
         self.assertEqual(
-            published, {**first, "revision": "full-v1", "active_snapshot_id": str(snapshot)}
+            published,
+            {
+                **first,
+                "sources": workspace.sources(demo(), "FULL"),
+                "base_sha": demo().base_sha,
+                "revision": "full-v1",
+                "active_snapshot_id": str(snapshot),
+            },
         )
-        self.assertEqual(self.db.execute.call_args.args[1], (self.full.scope_id,))
+        self.assertEqual(self.db.execute.call_args.args[1], ("quiz",))
 
     def test_hidden_snapshot_change_cannot_affect_team(self) -> None:
         self.row.side_effect = [("team-v1", uuid4()), ("team-v1", uuid4())]
         first = workspace.read(self.db, self.team)
         self.assertEqual(first, workspace.read(self.db, self.team))
         self.assertNotIn("active_snapshot_id", first)
-        self.assertEqual(self.db.execute.call_args.args[1], (self.team.scope_id,))
+        self.assertEqual(self.db.execute.call_args.args[1], (self.team.scope_id, "quiz"))
 
     def test_regrant_or_subject_switch_invalidates_access_tag(self) -> None:
         self.row.return_value = (None, None)
@@ -77,21 +88,27 @@ class WorkspaceTests(unittest.TestCase):
 
 
 class ExampleTests(unittest.TestCase):
-    def setUp(self) -> None:
-        path = Path(__file__).resolve().parents[2] / "examples/quiz.json"
-        self.manifest = TrustedManifest.from_dict(json.loads(path.read_text()))
+    def test_examples_are_optional(self) -> None:
+        orders = load(Path(__file__).resolve().parents[2] / "examples/orders")[0]
+        self.assertEqual(workspace.examples(orders), {"examples": []})
 
     def test_catalog_contains_only_valid_review_requests(self) -> None:
-        entries = workspace.examples(self.manifest, catalog())["examples"]
-        self.assertEqual(len({entry["id"] for entry in entries}), 15)
+        project = demo()
+        entries = workspace.examples(project)["examples"]
+        self.assertEqual(len(entries), 15)
+        self.assertEqual(entries[0]["compare"], "P03")
         for entry in entries:
-            self.assertEqual(entry, {"id": entry["id"], "request": build(entry["id"])})
-            self.assertEqual(
-                set(entry["request"]), {"project_id", "task", "diff", "base_sha", "head_sha"}
-            )
+            self.assertEqual(entry["request"], build(entry["id"]))
+            self.assertLessEqual(entry.keys(), {"id", "request", "title", "compare"})
 
     def test_unexpected_fields_cannot_escape_in_a_fixture(self) -> None:
-        bad = {**catalog(), "P01": {**build("P01"), "verdict": "BLOCK"}}
-        for data in (bad, {"P01": build("P01")}, None):
-            with self.assertRaisesRegex(Fault, "UNAVAILABLE"):
-                workspace.examples(self.manifest, data)
+        project = demo()
+        with self.assertRaises(ValueError):
+            replace(
+                project, examples={**catalog(), "P01": {**build("P01"), "verdict": "BLOCK"}}
+            ).validate()
+        with self.assertRaises(ValueError):
+            replace(
+                project,
+                config={**project.config, "catalog": {"P01": {"title": "test", "verdict": "PASS"}}},
+            ).validate()

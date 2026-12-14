@@ -1485,3 +1485,78 @@ dialog::backdrop {
     transition: none !important;
   }
 }
+
+.projects {
+  width: min(720px, 91vw);
+  margin: clamp(36px, 9vh, 100px) auto;
+}
+.projects .title-row {
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.projects .card {
+  overflow: hidden;
+}
+.project-choice {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 18px;
+  border: 0;
+  text-align: left;
+  background: white;
+  padding: 20px 24px;
+  color: var(--ink);
+}
+.project-choice span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.project-choice strong {
+  font-size: 17px;
+}
+.project-choice code {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.project-choice svg:last-child {
+  transform: rotate(-90deg);
+}
+.project-choice + .project-choice {
+  border-top: 1px solid var(--line);
+}
+.project-choice:hover,
+.project-choice:focus-visible {
+  background: #edf9f6;
+  color: var(--accent);
+}
+.switch-project {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  min-width: 0;
+}
+.switch-project strong {
+  overflow: hidden;
+  white-space: nowrap;
+  max-width: min(36vw, 300px);
+  text-overflow: ellipsis;
+}
+.switch-project:hover strong {
+  color: var(--accent);
+}
+.button.package {
+  width: 100%;
+  margin-bottom: 20px;
+  color: var(--accent);
+  border-color: #b4d7cf;
+  background: #f1faf8;
+}
+.chooser > .muted {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  font-size: 13px;
+}

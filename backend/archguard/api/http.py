@@ -1,10 +1,9 @@
 """HTTP boundary. No request-derived identity, raw decoder errors or internal reports."""
 
 import hashlib
+import os
 import re
 from collections.abc import Callable
-from functools import lru_cache
-from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -21,8 +20,7 @@ from archguard.ingest.batch import OBJECTS, PNG, Rejected
 from archguard.ingest.config import MAX_BYTES
 from archguard.ingest.database import Database, connect
 from archguard.json_input import STRICT_JSON
-from archguard.policy import InvalidInput, TrustedManifest
-from archguard.policy.manifest import MAX_MANIFEST_BYTES
+from archguard.policy import InvalidInput
 from archguard.projects import registry
 from archguard.projects.package import EXTRACTORS, ID
 
@@ -112,7 +110,16 @@ async def _dispatch(request: Request, call_next: Callable[..., Any], correlation
         request.state.digest = digest
         if request.scope["path"] != "/v2/projects":
             route = re.match(r"/v2/projects/(" + ID + r")/", request.scope["path"])
-            project_id = route[1] if route else "quiz"
+            request.state.legacy = request.scope["path"].startswith("/v1/")
+            project_id = (
+                route[1]
+                if route
+                else os.getenv("ARCHGUARD_V1_PROJECT", "")
+                if request.state.legacy
+                else ""
+            )
+            if not re.fullmatch(ID, project_id):
+                raise Fault(404, "NOT_FOUND")
             request.state.actor = await run_in_threadpool(_actor, digest, project_id)
         response: Response = await call_next(request)
         if response.status_code in {404, 405}:
@@ -162,44 +169,33 @@ def _project(request: Request, body: dict[str, Any]) -> None:
         raise Fault(404, "NOT_FOUND")
 
 
-@lru_cache(maxsize=1)
-def _manifest() -> TrustedManifest:
-    with Path("/app/quiz.json").open("rb") as stream:
-        raw = stream.read(MAX_MANIFEST_BYTES + 1)
-    if len(raw) > MAX_MANIFEST_BYTES:
-        raise Fault(503, "UNAVAILABLE")
-    return TrustedManifest.from_dict(STRICT_JSON.decode(raw.decode()))
-
-
 @app.get("/v2/projects")
 def get_projects(request: Request) -> Response:
     with connect("api") as db, db.transaction():
         return JSONResponse({"projects": projects(db, request.state.digest)})
 
 
+@app.get("/v2/projects/{project_id}/workspace")
 @app.get("/v1/workspace")
 async def get_workspace(request: Request) -> Response:
     def read(db: Database, actor: Principal) -> Response:
-        return JSONResponse(workspace.read(db, actor))
+        return JSONResponse(workspace.read(db, actor, legacy=request.state.legacy))
 
     return await run_in_threadpool(_authorized, request, read)
 
 
-@lru_cache(maxsize=1)
-def _examples() -> dict[str, list[dict[str, Any]]]:
-    # Only the bundled fixtures are shared. Access is checked on every response.
-    try:
-        catalog = STRICT_JSON.decode(Path("/app/requests.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        raise Fault(503, "UNAVAILABLE") from None
-    return workspace.examples(_manifest(), catalog)
-
-
+@app.get("/v2/projects/{project_id}/examples")
 @app.get("/v1/examples")
 async def get_examples(request: Request) -> Response:
     def read(db: Database, actor: Principal) -> Response:
         actor.require("review")
-        return JSONResponse(_examples())
+        try:
+            project = registry.read(db, actor.project_id)
+        except registry.Unregistered as exc:
+            if str(exc) != "NO_PACKAGE":
+                raise
+            return JSONResponse({"examples": []})
+        return JSONResponse(workspace.examples(project, legacy=request.state.legacy))
 
     return await run_in_threadpool(_authorized, request, read)
 
@@ -360,6 +356,8 @@ async def publish_snapshot(request: Request) -> Response:
 
     def submit(db: Database, actor: Principal) -> Response:
         _curator(actor, "publish")
+        if request.state.legacy and body.get("ruleset") == actor.project_id + "-v1":
+            body["ruleset"] = registry.read(db, actor.project_id, draft=True).version
         return JSONResponse(imports.snapshot(db, actor, body), status_code=202)
 
     return await run_in_threadpool(_authorized, request, submit)

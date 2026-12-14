@@ -24,21 +24,6 @@ export function curator(ws: Workspace) {
   );
 }
 
-export const documents = [
-  { id: "adr-cdc", name: "Правило захвата CDC", format: "PNG", scope: "TEAM" },
-  {
-    id: "connector-table",
-    name: "Подписки на топики",
-    format: "PDF",
-    scope: "FULL",
-  },
-  { id: "delivery-flow", name: "Схема доставки", format: "PNG", scope: "FULL" },
-  { id: "ownership", name: "Владельцы таблиц", format: "PDF", scope: "TEAM" },
-  { id: "sockets", name: "Маршруты WebSocket", format: "PNG", scope: "FULL" },
-] as const;
-export const sourceName = (s: Source) =>
-  documents.find((d) => d.id === s.document)?.name ?? s.document;
-
 export function errorText(error: unknown) {
   if (error instanceof ApiError) return error.message;
   return "Не удалось выполнить действие. Повторите попытку.";
@@ -214,7 +199,11 @@ export function Crop({
             <img
               className={zoom ? "zoomed" : ""}
               src={image.url}
-              alt={sourceName(source) + ", страница " + source.page}
+              alt={
+                api.label(source.document, !!onLoad) +
+                ", страница " +
+                source.page
+              }
               onLoad={onLoad}
               onError={() => setFailed(true)}
             />
