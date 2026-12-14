@@ -363,7 +363,16 @@ def execute(
     job = ("run", "--rm", "-T", "--no-deps", "--pull", "never")
     compose(*job, "sql", mode)
     compose("exec", "-T", "neo4j", "bash", "/opt/schema/run.sh", mode)
-    compose(*job, "vectors", mode)
+    names = compose(
+        "exec",
+        "-T",
+        "postgres",
+        "sh",
+        "-ec",
+        'export PGPASSWORD="$(cat /run/secrets/pg_admin)"; exec psql -XqAt -h 127.0.0.1 -U postgres -d archguard -c "SELECT collection_name FROM archguard.scope ORDER BY collection_name"',
+        capture=True,
+    ).splitlines()
+    compose(*job, "vectors", mode, *names)
     if action == "up":
         compose(
             "up",

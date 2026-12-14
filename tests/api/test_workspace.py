@@ -24,9 +24,9 @@ class WorkspaceTests(unittest.TestCase):
     def setUp(self) -> None:
         self.db = Mock()
         self.row = self.db.execute.return_value.fetchone
-        self.team = Principal(uuid4(), uuid4(), "TEAM", 5, frozenset({"review"}))
+        self.team = Principal("quiz", uuid4(), uuid4(), "TEAM", 5, frozenset({"review"}))
         self.full = Principal(
-            uuid4(), uuid4(), "FULL", 1, frozenset({"review", "import", "publish"})
+            "quiz", uuid4(), uuid4(), "FULL", 1, frozenset({"review", "import", "publish"})
         )
 
     def test_empty_snapshot_and_published_projection(self) -> None:

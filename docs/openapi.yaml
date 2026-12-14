@@ -12,6 +12,33 @@ servers:
 security:
   - session: []
 paths:
+  /v2/projects:
+    get:
+      operationId: listProjects
+      summary: Получить доступные проекты по текущему членству
+      responses:
+        '200':
+          description: Проекты пользователя, включая пустой список
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [projects]
+                additionalProperties: false
+                properties:
+                  projects:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [project_id, display_name]
+                      properties:
+                        project_id: {type: string, pattern: '^[a-z][a-z0-9_-]{0,62}$'}
+                        display_name: {type: string, minLength: 1, maxLength: 120}
+              example:
+                projects:
+                  - {project_id: orders, display_name: Orders}
+        default: {$ref: '#/components/responses/Failure'}
   /v1/workspace:
     get:
       operationId: getWorkspace

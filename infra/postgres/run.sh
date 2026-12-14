@@ -25,6 +25,7 @@ if [ "$mode" = init ]; then
     printf '%s\n' '\i /opt/sql/roles.sql' >> "$plan"
 fi
 echo 'SET LOCAL search_path = archguard, pg_catalog;' >> "$plan"
+echo 'SELECT NOT EXISTS (SELECT FROM schema_migration) AS clean_install \gset' >> "$plan"
 version=0
 for file in migrations/*.sql; do
     version=$((version + 1))

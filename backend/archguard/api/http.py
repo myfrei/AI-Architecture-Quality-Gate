@@ -26,7 +26,7 @@ from archguard.policy.engine import verify_request
 from archguard.policy.manifest import MAX_MANIFEST_BYTES
 
 from . import decoder, imports, reviews, workspace
-from .access import Fault, Principal, authenticate, token_digest
+from .access import Fault, Principal, authenticate, projects, token_digest
 
 app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, redirect_slashes=False)
 _MAX_JSON = 512 * 1024
@@ -44,23 +44,28 @@ def _uuid(text: str) -> UUID:
         raise Fault(404, "NOT_FOUND") from None
 
 
-def _actor(digest: str) -> Principal:
+def _actor(digest: str, project_id: str) -> Principal:
     with connect("api") as db, db.transaction():
-        return authenticate(db, digest)
+        return authenticate(db, digest, project_id)
 
 
 def _authorized(request: Request, action: Action) -> Response:
     with connect("api") as db, db.transaction():
-        actor = authenticate(db, request.state.digest)
+        actor = authenticate(db, request.state.digest, request.state.actor.project_id)
         if actor != request.state.actor:
             raise Fault(404, "NOT_FOUND")
         response = action(db, actor)
         db.execute(
             """
             INSERT INTO audit_event(project_id,actor_ref,action,trace_id)
-            VALUES ('quiz',%s,%s,%s)
+            VALUES (%s,%s,%s,%s)
         """,
-            (actor.subject_id, request.scope["endpoint"].__name__, request.state.trace_id),
+            (
+                actor.project_id,
+                actor.subject_id,
+                request.scope["endpoint"].__name__,
+                request.state.trace_id,
+            ),
         )
         return response
 
@@ -71,8 +76,8 @@ def _record_denial(actor: Principal, trace_id: str) -> None:
         with connect("api") as db:
             db.execute(
                 """INSERT INTO audit_event(project_id,actor_ref,action,trace_id)
-                   VALUES ('quiz',%s,'access.denied',%s)""",
-                (actor.subject_id, trace_id),
+                   VALUES (%s,%s,'access.denied',%s)""",
+                (actor.project_id, actor.subject_id, trace_id),
             )
     except (OSError, psycopg.Error):
         # Audit availability must not change the public response to a denied read.
@@ -104,7 +109,8 @@ async def _dispatch(request: Request, call_next: Callable[..., Any], correlation
     try:
         digest = token_digest(request.headers.getlist("authorization"))
         request.state.digest = digest
-        request.state.actor = await run_in_threadpool(_actor, digest)
+        if request.scope["path"] != "/v2/projects":
+            request.state.actor = await run_in_threadpool(_actor, digest, "quiz")
         response: Response = await call_next(request)
         if response.status_code in {404, 405}:
             response = _failure(Fault(404, "NOT_FOUND"), request_id)
@@ -160,6 +166,12 @@ def _manifest() -> TrustedManifest:
     if len(raw) > MAX_MANIFEST_BYTES:
         raise Fault(503, "UNAVAILABLE")
     return TrustedManifest.from_dict(STRICT_JSON.decode(raw.decode()))
+
+
+@app.get("/v2/projects")
+def get_projects(request: Request) -> Response:
+    with connect("api") as db, db.transaction():
+        return JSONResponse({"projects": projects(db, request.state.digest)})
 
 
 @app.get("/v1/workspace")

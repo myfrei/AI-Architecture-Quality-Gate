@@ -16,7 +16,7 @@ _LOG = logging.getLogger(__name__)
 
 
 def authorize(db: Database, subject_id: UUID, epoch: int) -> None:
-    actor = current(db, subject_id)
+    actor = current(db, subject_id, "quiz")
     if actor.scope != "FULL" or actor.epoch != epoch:
         raise Fault(404, "NOT_FOUND")
     actor.require("publish")

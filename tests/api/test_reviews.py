@@ -21,7 +21,7 @@ except ModuleNotFoundError as exc:
     raise unittest.SkipTest("Requires review worker dependencies") from exc
 
 
-ACTOR = Principal(uuid4(), uuid4(), "TEAM", 3, frozenset({"review"}))
+ACTOR = Principal("quiz", uuid4(), uuid4(), "TEAM", 3, frozenset({"review"}))
 CHUNK = uuid4()
 FACT = uuid4()
 PROOF = {

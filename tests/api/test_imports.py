@@ -21,8 +21,8 @@ except ModuleNotFoundError as exc:
 
 RULE = policy(Path(__file__).resolve().parents[2] / "examples/quiz.json")
 BOX = (0.0, 0.0, 1.0, 1.0)
-CURATOR = Principal(uuid4(), uuid4(), "FULL", 1, frozenset({"import", "publish", "review"}))
-DEVELOPER = Principal(uuid4(), uuid4(), "TEAM", 1, frozenset({"review"}))
+CURATOR = Principal("quiz", uuid4(), uuid4(), "FULL", 1, frozenset({"import", "publish", "review"}))
+DEVELOPER = Principal("quiz", uuid4(), uuid4(), "TEAM", 1, frozenset({"review"}))
 FACTS = {
     "adr-cdc": Candidate(
         "APPLIES_TO",

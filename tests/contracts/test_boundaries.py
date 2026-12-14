@@ -123,7 +123,9 @@ class ReviewBoundaries(unittest.TestCase):
 
     def test_role_change_during_generation_cancels_the_write(self) -> None:
         job = self.job(_projection("FULL", ADR, SUB, WRITE))
-        actor = Principal(job.subject_id, job.scope_id, "FULL", job.epoch, frozenset({"review"}))
+        actor = Principal(
+            "quiz", job.subject_id, job.scope_id, "FULL", job.epoch, frozenset({"review"})
+        )
         db = MagicMock()
         db.execute.return_value.fetchone.return_value = (1,)
         db.execute.return_value.rowcount = 1
@@ -233,7 +235,9 @@ class ReviewBoundaries(unittest.TestCase):
         db = MagicMock()
         db.execute.return_value.fetchone.return_value = (1,)
         db.execute.return_value.rowcount = 1
-        actor = Principal(job.subject_id, job.scope_id, job.scope, job.epoch, frozenset({"review"}))
+        actor = Principal(
+            "quiz", job.subject_id, job.scope_id, job.scope, job.epoch, frozenset({"review"})
+        )
         exporter = InMemorySpanExporter()
         monitor = Monitor("worker", exporter)
         self.addCleanup(monitor.provider.shutdown)

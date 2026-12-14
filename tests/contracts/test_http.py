@@ -19,7 +19,7 @@ except ModuleNotFoundError as exc:
 
 class Denials(unittest.IsolatedAsyncioTestCase):
     async def test_unavailable_evidence_report_and_project_match_unknown_record(self) -> None:
-        actor = Principal(uuid4(), uuid4(), "TEAM", 1, frozenset({"review"}))
+        actor = Principal("quiz", uuid4(), uuid4(), "TEAM", 1, frozenset({"review"}))
         # The real database's owner filtering is exercised separately by check_api.py.
         # Here a missing row is the input to the HTTP error mapping.
         connect = self.enterContext(patch.object(http, "connect"))

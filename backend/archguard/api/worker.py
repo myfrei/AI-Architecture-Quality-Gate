@@ -32,7 +32,7 @@ READY = Path("/tmp/ready")
 
 def _authorized(db: Database, job: Job) -> Version | None:
     try:
-        actor = current(db, job.subject_id)
+        actor = current(db, job.subject_id, "quiz")
         actor.require("review")
     except Fault as exc:
         if exc.status == 404:
