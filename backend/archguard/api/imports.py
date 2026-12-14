@@ -6,10 +6,12 @@ from uuid import UUID
 
 from psycopg.types.json import Jsonb
 
-from archguard.ingest.batch import Rejected, policy, prepare_document, validate
-from archguard.ingest.config import MAX_FACTS, MODEL_VERSION, ROUTE_SOURCES, SOURCES
+from archguard.ingest.batch import Rejected, manifest, prepare_document, validate
+from archguard.ingest.config import MAX_FACTS, MODEL_VERSION, ROUTE_SOURCES
 from archguard.ingest.database import Database, documents, load_batch, scopes
 from archguard.ingest.models import digest
+from archguard.projects.package import EXTRACTORS, Project
+from archguard.projects.registry import read
 
 from .access import Fault, Principal
 
@@ -42,12 +44,12 @@ def _draft(db: Database, actor: Principal, import_id: UUID) -> Draft:
         """
         SELECT d.doc_key,s.label,d.revision,d.sha256,i.warnings
         FROM api_import i JOIN document d ON d.id=i.document_id JOIN scope s ON s.id=i.scope_id
-        WHERE i.id=%s AND i.subject_id=%s AND i.acl_epoch=%s AND i.project_id='quiz'
+        WHERE i.id=%s AND i.subject_id=%s AND i.acl_epoch=%s AND i.project_id=%s
           AND d.status='PENDING'
     """,
-        (import_id, actor.subject_id, actor.epoch),
+        (import_id, actor.subject_id, actor.epoch, actor.project_id),
     ).fetchone()
-    if not doc or doc[0] not in SOURCES or SOURCES[doc[0]][0] != doc[1]:
+    if not doc:
         raise Fault(404, "NOT_FOUND")
     key, label, revision, sha, warnings = doc
     records = db.execute(
@@ -89,24 +91,35 @@ def submit(
     extracted: dict[str, Any],
 ) -> dict[str, Any]:
     _require(actor, "import")
-    if key not in SOURCES or SOURCES[key][0] != scope:
+    project = read(db, actor.project_id, draft=True)
+    source = project.sources.get(key)
+    if not source or source["scope"] != scope or project.hashes[key] != extracted.get("sha256"):
         raise Fault(422, "INVALID_INPUT")
     try:
-        doc = prepare_document(key, revision, raw, extracted)
+        doc = prepare_document(
+            EXTRACTORS[source["extractor"]], revision, raw, extracted, scope=scope
+        )
         if any(len(row["fact"]["text"]) > 512 for row in doc["rows"]):
             raise Fault(422, "INVALID_INPUT")
     except (ValueError, TypeError, KeyError, AttributeError, OverflowError) as exc:
         raise Fault(422, "INVALID_INPUT") from exc
     try:
-        document_id = documents(db, {"documents": {key: doc}}, create=True)[key]
+        document_id = documents(db, {"documents": {key: doc}}, actor.project_id, create=True)[key]
     except Rejected as exc:
         raise Fault(409, "CONFLICT") from exc
     row = db.execute(
         """
         INSERT INTO api_import(project_id,subject_id,acl_epoch,scope_id,document_id,warnings)
-        VALUES ('quiz',%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id
+        VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id
     """,
-        (actor.subject_id, actor.epoch, scopes(db)[scope], document_id, doc["warnings"]),
+        (
+            actor.project_id,
+            actor.subject_id,
+            actor.epoch,
+            scopes(db, actor.project_id)[scope],
+            document_id,
+            doc["warnings"],
+        ),
     ).fetchone()
     if row:
         for index, item in enumerate(doc["rows"]):
@@ -120,9 +133,9 @@ def submit(
         row = db.execute(
             """
             SELECT id FROM api_import
-            WHERE project_id='quiz' AND subject_id=%s AND acl_epoch=%s AND document_id=%s
+            WHERE project_id=%s AND subject_id=%s AND acl_epoch=%s AND document_id=%s
         """,
-            (actor.subject_id, actor.epoch, document_id),
+            (actor.project_id, actor.subject_id, actor.epoch, document_id),
         ).fetchone()
         if not row:
             raise Fault(409, "CONFLICT")
@@ -139,9 +152,9 @@ def evidence(db: Database, actor: Principal, evidence_id: UUID) -> str | None:
     row = db.execute(
         """
         SELECT c.crop_hash FROM import_candidate c JOIN api_import i ON c.import_id=i.id
-        WHERE c.evidence_id=%s AND i.subject_id=%s AND i.acl_epoch=%s AND i.project_id='quiz'
+        WHERE c.evidence_id=%s AND i.subject_id=%s AND i.acl_epoch=%s AND i.project_id=%s
     """,
-        (evidence_id, actor.subject_id, actor.epoch),
+        (evidence_id, actor.subject_id, actor.epoch, actor.project_id),
     ).fetchone()
     return str(row[0]) if row else None
 
@@ -165,19 +178,18 @@ def _ids(values: object, limit: int) -> set[UUID]:
     return ids
 
 
-def _approved(drafts: list[Draft], approved: set[UUID]) -> dict[str, Any]:
+def _approved(project: Project, drafts: list[Draft], approved: set[UUID]) -> dict[str, Any]:
     docs = {d.key: d.document for d in drafts}
-    if len(docs) != len(drafts) or docs.keys() != SOURCES.keys():
+    if len(docs) != len(drafts) or docs.keys() != project.sources.keys():
         raise Fault(422, "INVALID_INPUT")
     if approved != {UUID(c["id"]) for d in drafts for c in d.candidates}:
         raise Fault(422, "INVALID_INPUT")
-    # quiz-v1 approval explicitly attests both complete route registries.
-    for key in ROUTE_SOURCES:
+    for role in ROUTE_SOURCES & project.roles.keys():
+        key = project.roles[role]
         docs[key] = {**docs[key], "complete": True}
-    rule = policy()
-    batch = {"documents": docs, "policy": rule, "model": MODEL_VERSION}
+    batch = manifest(project, docs)
     try:
-        validate(batch, rule)
+        validate(batch, project)
     except Rejected as exc:
         raise Fault(422, "INVALID_INPUT") from exc
     return batch
@@ -187,10 +199,10 @@ def get_snapshot(db: Database, actor: Principal, snapshot_id: UUID) -> dict[str,
     _require(actor, "publish")
     row = db.execute(
         """
-        SELECT status FROM snapshot WHERE id=%s AND project_id='quiz' AND confirmed_by=%s
+        SELECT status FROM snapshot WHERE id=%s AND project_id=%s AND confirmed_by=%s
           AND (publication_epoch IS NULL OR publication_epoch=%s)
     """,
-        (snapshot_id, actor.subject_id, actor.epoch),
+        (snapshot_id, actor.project_id, actor.subject_id, actor.epoch),
     ).fetchone()
     if not row:
         raise Fault(404, "NOT_FOUND")
@@ -199,62 +211,67 @@ def get_snapshot(db: Database, actor: Principal, snapshot_id: UUID) -> dict[str,
 
 def snapshot(db: Database, actor: Principal, body: dict[str, Any]) -> dict[str, Any]:
     _require(actor, "publish")
-    if (
-        body.keys() != {"project_id", "previous_id", "imports", "approved", "ruleset"}
-        or body["ruleset"] != "quiz-v1"
-    ):
+    if body.keys() != {"project_id", "previous_id", "imports", "approved", "ruleset"}:
         raise Fault(422, "INVALID_INPUT")
-    if body["project_id"] != "quiz":
+    if body["project_id"] != actor.project_id:
         raise Fault(404, "NOT_FOUND")
     previous = _uuid(body["previous_id"]) if body["previous_id"] is not None else None
+    project = read(db, actor.project_id, draft=True)
+    if body["ruleset"] != project.version:
+        raise Fault(409, "STALE")
     approvals = _ids(body["approved"], MAX_FACTS)
-    imports = _ids(body["imports"], len(SOURCES))
-    if len(imports) != len(SOURCES):
+    imports = _ids(body["imports"], len(project.sources))
+    if len(imports) != len(project.sources):
         raise Fault(422, "INVALID_INPUT")
     drafts = [_draft(db, actor, i) for i in sorted(imports)]
-    batch = _approved(drafts, approvals)
+    batch = _approved(project, drafts, approvals)
     batch_id = digest(batch)
     # Share the CLI publisher's lock only for the short compare-and-enqueue step.
     locked = db.execute(
-        "SELECT pg_try_advisory_xact_lock(hashtextextended('quiz.publish',0))"
+        "SELECT pg_try_advisory_xact_lock(hashtextextended(%s,0))", (actor.project_id + ".publish",)
     ).fetchone()
     existing = db.execute(
         """
-        SELECT id,status FROM snapshot WHERE project_id='quiz' AND batch_id=%s AND confirmed_by=%s
+        SELECT id,status FROM snapshot WHERE project_id=%s AND batch_id=%s AND confirmed_by=%s
           AND (publication_epoch IS NULL OR publication_epoch=%s) AND status IN ('ACTIVE','BUILDING')
           AND (previous_id IS NOT DISTINCT FROM %s OR (status='ACTIVE' AND id=%s))
         ORDER BY status LIMIT 1
     """,
-        (batch_id, actor.subject_id, actor.epoch, previous, previous),
+        (actor.project_id, batch_id, actor.subject_id, actor.epoch, previous, previous),
     ).fetchone()
     if existing:
         return {"snapshot_id": str(existing[0]), "status": existing[1]}
     if not locked or not locked[0]:
         raise Fault(409, "CONFLICT")
-    active = db.execute("SELECT active_snapshot_id FROM project WHERE id='quiz'").fetchone()
+    active = db.execute(
+        "SELECT active_snapshot_id FROM project WHERE id=%s AND draft_version=%s",
+        (actor.project_id, project.version),
+    ).fetchone()
     if not active or active[0] != previous:
         raise Fault(409, "STALE")
     db.execute(
         """
-        INSERT INTO ingest_batch(project_id,id,manifest) VALUES ('quiz',%s,%s) ON CONFLICT DO NOTHING
+        INSERT INTO ingest_batch(project_id,id,manifest) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING
     """,
-        (batch_id, Jsonb(batch)),
+        (actor.project_id, batch_id, Jsonb(batch)),
     )
-    load_batch(db, batch_id)
+    load_batch(db, batch_id, actor.project_id)
     row = db.execute(
         """
         INSERT INTO snapshot(project_id,previous_id,manifest_hash,rule_hash,model_version,
-                             batch_id,confirmed_by,publication_epoch)
-        VALUES ('quiz',%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id
+                             batch_id,confirmed_by,publication_epoch,package_version)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id
     """,
         (
+            actor.project_id,
             previous,
             batch_id,
-            digest(batch["policy"]),
+            project.rules_sha,
             MODEL_VERSION,
             batch_id,
             actor.subject_id,
             actor.epoch,
+            project.version,
         ),
     ).fetchone()
     if not row:

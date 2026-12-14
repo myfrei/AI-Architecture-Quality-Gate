@@ -21,7 +21,17 @@ class ReviewerTests(unittest.TestCase):
         self.worker = reviewer.Reviewer(Path(__file__).resolve().parents[2] / "examples")
         self.connect = self.enterContext(patch.object(reviewer, "connect"))
         self.load = self.enterContext(patch.object(store, "load"))
-        self.original = Projection("TEAM", "scope", "id", "revision", 1, ())
+        self.original = Projection(
+            "TEAM",
+            "scope",
+            "id",
+            "revision",
+            1,
+            (),
+            "quiz",
+            "quiz_team_v1",
+            frozenset({"adr-cdc", "ownership"}),
+        )
         self.load.return_value = self.original
         self.enterContext(patch.object(graph, "verified", side_effect=lambda view: view))
         self.search = self.enterContext(patch.object(store, "nearest", return_value={}))

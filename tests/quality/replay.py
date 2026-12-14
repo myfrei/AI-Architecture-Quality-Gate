@@ -15,7 +15,7 @@ def main() -> None:
     reviewer = Reviewer()
     decisions: list[dict[str, Any]] = []
     with connect("agent") as db:
-        original = store.load(db, "FULL")
+        original = store.load(db, "FULL", "quiz")
         view = graph.verified(original)
         if view != original:
             raise ValueError("Incomplete graph")
@@ -34,7 +34,7 @@ def main() -> None:
                     "rules": [f["rule"] for f in raw["findings"] if "rule" in f],
                 }
             )
-        if original != store.load(db, "FULL"):
+        if original != store.load(db, "FULL", "quiz"):
             raise ValueError("Published projection changed")
     facts = [
         {

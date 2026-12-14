@@ -2,11 +2,13 @@ import json
 import shutil
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from examples.export import export
 
+from archguard.ingest.batch import projection_manifest
 from archguard.projects.package import load
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -66,6 +68,25 @@ class Packages(unittest.TestCase):
         path.write_text('{"schema_version":1,' + initial[1:])
         with self.assertRaises(ValueError):
             load(self.root)
+
+    def test_private_configuration_does_not_change_team_projection(self) -> None:
+        target = self.root.parent / "demo"
+        export(target)
+        demo, _ = load(target)
+        config = json.loads(json.dumps(demo.config))
+        closed = next(s for s in config["sources"] if s["scope"] == "FULL")
+        closed["title"] = "Новый реестр"
+        changed = replace(demo, config=config)
+        docs = {k: {"sha256": v} for k, v in demo.hashes.items()}
+        for scope in ("TEAM", "FULL"):
+            a = projection_manifest({"documents": docs, "package": demo.version}, scope, demo)
+            b = projection_manifest({"documents": docs, "package": changed.version}, scope, changed)
+            self.assertEqual(a == b, scope == "TEAM")
+        other = replace(demo, config={**demo.config, "project_id": "other"})
+        self.assertNotEqual(
+            projection_manifest({"documents": docs}, "TEAM", demo),
+            projection_manifest({"documents": docs}, "TEAM", other),
+        )
 
     def test_links(self) -> None:
         file = self.root / "sources/table-owners.pdf"

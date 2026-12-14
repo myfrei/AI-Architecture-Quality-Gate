@@ -11,17 +11,16 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
-from .config import MAX_FACTS, MODEL_VERSION, SOURCES
+from .config import MAX_FACTS, MODEL_VERSION
 from .models import Record
 
-_COLLECTIONS = {"TEAM": "quiz_team_v1", "FULL": "quiz_full_v1"}
 _ENDPOINTS = {
     "APPLIES_TO": ("Rule", "Service"),
     "CONSUMED_BY": ("Resource", "Service"),
     "WRITES": ("Service", "Resource"),
     "OWNS": ("Service", "Resource"),
 }
-_TEAM_PREDICATES = {predicate for scope, predicate in SOURCES.values() if scope == "TEAM"}
+
 _MAX_RESPONSE = 4 * 1024 * 1024
 _DIMENSION = 384
 
@@ -56,9 +55,12 @@ def _request(
         connection.close()
 
 
-def _validate(scope: str, scope_id: str, projection_id: str, records: list[Record]) -> None:
+def _validate(
+    allowed: dict[str, str], scope: str, scope_id: str, projection_id: str, records: list[Record]
+) -> None:
     if (
-        len(records) > MAX_FACTS
+        scope not in {"TEAM", "FULL"}
+        or len(records) > MAX_FACTS
         or len({r.chunk_id for r in records}) != len(records)
         or len({r.assertion_id for r in records}) != len(records)
         or str(UUID(scope_id)) != scope_id
@@ -69,8 +71,7 @@ def _validate(scope: str, scope_id: str, projection_id: str, records: list[Recor
         fact = record.candidate
         if (
             fact.predicate not in _ENDPOINTS
-            or (scope == "TEAM" and fact.predicate not in _TEAM_PREDICATES)
-            or (scope == "TEAM" and fact.predicate == "APPLIES_TO" and fact.subject != "CDC-01")
+            or allowed.get(record.document_id) != fact.predicate
             or any(
                 str(UUID(i)) != i
                 for i in (record.assertion_id, record.chunk_id, record.document_id)
@@ -284,17 +285,21 @@ def _graph(context: dict[str, str], records: list[Record], auth: str, verify_onl
 
 
 def publish_indexes(
+    project_id: str,
+    collection: str,
     scope: str,
     scope_id: str,
     projection_id: str,
     records: list[Record],
     *,
+    allowed: dict[str, str],
     verify_only: bool = False,
 ) -> None:
     """Insert and read back a single approved projection without overwriting existing data."""
     try:
-        collection = _COLLECTIONS[scope]
-        _validate(scope, scope_id, projection_id, records)
+        if not re.fullmatch(r"[a-z0-9_]{1,80}", collection):
+            raise RuntimeError("Invalid collection")
+        _validate(allowed, scope, scope_id, projection_id, records)
         graph_key = Path("/run/secrets/neo4j_auth").read_bytes().removesuffix(b"\n")
         vector_key = Path("/run/secrets/qdrant_admin").read_bytes().removesuffix(b"\n")
         if not re.fullmatch(rb"neo4j/[a-f0-9]{64}", graph_key) or not re.fullmatch(
@@ -302,7 +307,7 @@ def publish_indexes(
         ):
             raise RuntimeError("Invalid index credentials")
         auth = base64.b64encode(graph_key.replace(b"/", b":", 1)).decode("ascii")
-        context = {"project_id": "quiz", "scope_id": scope_id}
+        context = {"project_id": project_id, "scope_id": scope_id}
         _graph({**context, "snapshot_id": projection_id}, records, auth, verify_only)
         _vectors(
             collection,

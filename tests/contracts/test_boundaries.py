@@ -10,11 +10,13 @@ from examples.request import build
 
 from archguard.agent.contracts import Job
 from archguard.ingest.batch import projection_manifest
+from archguard.ingest.config import SOURCES
 from archguard.retrieval.models import Fact, Projection
 
 try:
     from tests.agent.test_tools import ADR, HERE, SUB, WRITE
     from tests.ingest.test_batch import RULE
+    from tests.projects.fixtures import demo
 
     from archguard.agent import tools
     from archguard.agent.flow import Agent
@@ -36,6 +38,7 @@ def _projection(scope: str, *facts: Fact) -> Projection:
     revision, visible = projection_manifest(
         {"documents": {k: [asdict(f) for f in rows] for k, rows in docs.items()}, "policy": RULE},
         scope,
+        demo(),
     )
     pid = uuid5(NAMESPACE_URL, revision)
     rows = tuple(
@@ -47,7 +50,17 @@ def _projection(scope: str, *facts: Fact) -> Projection:
         for doc in visible
         for i, f in enumerate(docs[doc])
     )
-    return Projection(scope, str(uuid5(NAMESPACE_URL, scope)), str(pid), revision, 1, rows)
+    return Projection(
+        scope,
+        str(uuid5(NAMESPACE_URL, scope)),
+        str(pid),
+        revision,
+        1,
+        rows,
+        "quiz",
+        "quiz_" + scope.lower() + "_v1",
+        frozenset(k for k, (label, _) in SOURCES.items() if scope == "FULL" or label == "TEAM"),
+    )
 
 
 class ReviewBoundaries(unittest.TestCase):

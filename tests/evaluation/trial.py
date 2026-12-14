@@ -26,7 +26,7 @@ class TrialError(Exception):
 
 def _projection() -> Projection:
     with connect("agent") as db:
-        return store.load(db, "FULL")
+        return store.load(db, "FULL", "quiz")
 
 
 def _key(f: Fact) -> str:

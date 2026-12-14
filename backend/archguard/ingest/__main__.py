@@ -20,22 +20,22 @@ def run(args: list[str]) -> dict[str, Any]:
             from .extract import extract
 
             return extract(key, sys.stdin.buffer.read(MAX_BYTES + 1))
-        case ["register"]:
+        case ["register", project_id]:
             from .database import register
 
             raw = sys.stdin.buffer.read(MAX_BATCH + 1)
             if len(raw) > MAX_BATCH:
                 raise Rejected("BATCH_TOO_LARGE")
-            return register(STRICT_JSON.decode(raw.decode()))
-        case ["publish", batch, previous] if re.fullmatch("[0-9a-f]{64}", batch):
+            return register(project_id, STRICT_JSON.decode(raw.decode()))
+        case ["publish", project_id, batch, previous] if re.fullmatch("[0-9a-f]{64}", batch):
             from .publish import publish
 
-            return publish(batch, None if previous == "first" else str(UUID(previous)))
-        case ["status"]:
+            return publish(project_id, batch, None if previous == "first" else str(UUID(previous)))
+        case ["status", project_id]:
             from .database import connect, head
 
             with connect("ingest") as db:
-                return head(db)
+                return head(db, project_id)
         case _:
             raise Rejected("INVALID_ARGUMENTS")
 

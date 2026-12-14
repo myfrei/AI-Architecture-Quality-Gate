@@ -22,6 +22,7 @@ from tests.quality.score import (
 from tests.retrieval.test_impact import ACTORS, MANIFEST
 
 from archguard.api.reports import report
+from archguard.ingest.config import SOURCES
 from archguard.policy.engine import verify_request
 from archguard.retrieval.impact import analyze
 from archguard.retrieval.models import Fact, Projection, Routes
@@ -48,7 +49,17 @@ def sample() -> dict[str, Any]:
             True,
         )
         extraction.setdefault(DOCUMENTS[doc], {"facts": [], "warnings": 0})["facts"].append(key)
-    view = Projection("FULL", "test", "synthetic", "revision", 1, tuple(facts.values()))
+    view = Projection(
+        "FULL",
+        "test",
+        "synthetic",
+        "revision",
+        1,
+        tuple(facts.values()),
+        "quiz",
+        "quiz_full_v1",
+        frozenset(SOURCES),
+    )
     routes = Routes(((facts["F02"].id, facts["F04"].id), (facts["F03"].id, facts["F05"].id)), True)
     approved = {
         f.id: {

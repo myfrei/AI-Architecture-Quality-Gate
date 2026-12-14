@@ -231,3 +231,20 @@ def load(root: Path) -> tuple[Project, dict[str, bytes]]:
     )
     project.validate()
     return project, documents
+
+
+def effective(project: Project, scope: str) -> str:
+    """Only dependencies observable by this scope may affect its revision."""
+    if scope not in ("TEAM", "FULL"):
+        raise ValueError("INVALID_SCOPE")
+    visible = project.visible(scope)
+    rules = []
+    for rule in project.config["rules"]:
+        bindings = {k: v for k, v in rule["bindings"].items() if v in visible}
+        if not bindings:
+            continue
+        item = {**rule, "bindings": bindings}
+        if "adr-cdc" not in bindings:
+            item.pop("parameters", None)
+        rules.append(item)
+    return digest([project.project_id, project.base_sha, project.config["files"], rules, visible])

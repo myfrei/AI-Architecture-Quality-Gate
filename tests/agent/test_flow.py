@@ -12,6 +12,7 @@ from examples.request import build
 from tests.api.test_reports import MANIFEST, _raw
 
 from archguard.agent.contracts import Job
+from archguard.ingest.config import SOURCES
 from archguard.policy.engine import verify_request
 from archguard.retrieval.models import Projection, Unavailable
 
@@ -69,7 +70,19 @@ class FlowTests(unittest.TestCase):
             yield spans
 
     def configure(self, job: Job, case: str, tools: tuple[Tool, ...]) -> None:
-        view = Projection(job.scope, str(job.scope_id), str(job.projection_id), "r1", 1, ())
+        view = Projection(
+            job.scope,
+            str(job.scope_id),
+            str(job.projection_id),
+            "r1",
+            1,
+            (),
+            "quiz",
+            "quiz_" + job.scope.lower() + "_v1",
+            frozenset(
+                k for k, (label, _) in SOURCES.items() if job.scope == "FULL" or label == "TEAM"
+            ),
+        )
         fields, changes = verify_request(MANIFEST, job.body)
         self.tools.parse.return_value = Parsed(
             job.scope,

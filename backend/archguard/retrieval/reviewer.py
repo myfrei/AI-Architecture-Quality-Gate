@@ -67,7 +67,7 @@ class Reviewer:
             [*(change.path for change in changes), fields["diff"][:3000], fields["task"]]
         )[:8192]
         with connect("agent") as db:
-            original = store.load(db, scope)
+            original = store.load(db, scope, self.manifest.project_id)
             view = graph.verified(original)
             paths = graph.routes(view, sorted(topics))
             if scope == "TEAM" and all(c.path.endswith("/routes.json") for c in changes):
@@ -77,6 +77,6 @@ class Reviewer:
                 ranked = self.reranker.rank(query, candidates)
             report = analyze(self.manifest, fields, changes, self.actors, view, paths, ranked)
             # Each SELECT sees committed state. Reject a concurrent revocation or publication.
-            if store.load(db, scope) != original:
+            if store.load(db, scope, self.manifest.project_id) != original:
                 raise Unavailable("STALE_PROJECTION")
             return report

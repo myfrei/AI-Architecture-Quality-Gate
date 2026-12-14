@@ -9,6 +9,7 @@ from unittest.mock import Mock, patch
 
 from examples.request import build
 
+from archguard.ingest.config import SOURCES
 from archguard.policy import InvalidInput, manifest_sha
 from archguard.retrieval.models import Fact, Projection, Unavailable
 
@@ -53,8 +54,28 @@ OWNERS = (
     fact("ownership", "quiz", "OWNS", "quiz.attempt"),
 )
 SOCKETS = fact("sockets", "WS-01", "APPLIES_TO", "gateway")
-FULL = Projection("FULL", "fs", "fp", "full-v1", 1, (ADR, SUB, WRITE, *OWNERS, SOCKETS))
-TEAM = Projection("TEAM", "ts", "tp", "team-v1", 1, (ADR, *OWNERS))
+FULL = Projection(
+    "FULL",
+    "fs",
+    "fp",
+    "full-v1",
+    1,
+    (ADR, SUB, WRITE, *OWNERS, SOCKETS),
+    "quiz",
+    "quiz_full_v1",
+    frozenset(SOURCES),
+)
+TEAM = Projection(
+    "TEAM",
+    "ts",
+    "tp",
+    "team-v1",
+    1,
+    (ADR, *OWNERS),
+    "quiz",
+    "quiz_team_v1",
+    frozenset({"adr-cdc", "ownership"}),
+)
 
 
 class ToolTests(unittest.TestCase):

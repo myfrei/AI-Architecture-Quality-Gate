@@ -32,7 +32,17 @@ class ScopedSearchTests(unittest.TestCase):
             1,
             False,
         )
-        self.view = Projection("TEAM", "scope", "projection", "rev", 1, (fact,))
+        self.view = Projection(
+            "TEAM",
+            "scope",
+            "projection",
+            "rev",
+            1,
+            (fact,),
+            "quiz",
+            "quiz_team_v1",
+            frozenset({"adr-cdc", "ownership"}),
+        )
         self.filters = {
             "project_id": "quiz",
             "scope_id": "scope",
@@ -76,13 +86,23 @@ class ScopedSearchTests(unittest.TestCase):
         db = Mock()
         db.execute.return_value.fetchone.return_value = None
         with self.assertRaisesRegex(Unavailable, "NO_COMPATIBLE_PROJECTION"):
-            store.load(db, "TEAM")
+            store.load(db, "TEAM", "quiz")
         db.execute.assert_called_once()
         with self.assertRaisesRegex(Unavailable, "INVALID_SCOPE"):
-            store.load(db, "ROOT")
+            store.load(db, "ROOT", "quiz")
         db.execute.assert_called_once()
 
     def test_no_query_for_empty_scope(self) -> None:
-        view = Projection("TEAM", "scope", "projection", "rev", 1, ())
+        view = Projection(
+            "TEAM",
+            "scope",
+            "projection",
+            "rev",
+            1,
+            (),
+            "quiz",
+            "quiz_team_v1",
+            frozenset({"adr-cdc", "ownership"}),
+        )
         self.assertEqual(store.nearest(view, [0.0] * 384), {})
         self.search.assert_not_called()

@@ -41,7 +41,7 @@ def _read(query: str, view: Projection, topics: list[str]) -> list[list[Any]]:
         raise Unavailable("INVALID_GRAPH_CREDENTIALS")
     auth = base64.b64encode(secret.replace(b"/", b":", 1)).decode("ascii")
     params = {
-        "project_id": "quiz",
+        "project_id": view.project_id,
         "scope_id": view.scope_id,
         "projection_id": view.id,
         "ids": [f.id for f in view.facts],
@@ -80,7 +80,7 @@ def verified(view: Projection) -> Projection:
 
 
 def routes(view: Projection, topics: list[str]) -> Routes:
-    if view.scope != "FULL" or not topics:
+    if not topics or not {"connector-table", "delivery-flow"} <= view.visible_roles:
         return Routes()
     rows = _read(_PATHS, view, topics)
     if len(rows) > MAX_FACTS:

@@ -15,8 +15,8 @@ _READY = Path("/tmp/ready")
 _LOG = logging.getLogger(__name__)
 
 
-def authorize(db: Database, subject_id: UUID, epoch: int) -> None:
-    actor = current(db, subject_id, "quiz")
+def authorize(db: Database, subject_id: UUID, epoch: int, project_id: str) -> None:
+    actor = current(db, subject_id, project_id)
     if actor.scope != "FULL" or actor.epoch != epoch:
         raise Fault(404, "NOT_FOUND")
     actor.require("publish")
@@ -25,20 +25,21 @@ def authorize(db: Database, subject_id: UUID, epoch: int) -> None:
 
 def run_once(db: Database) -> bool:
     row = db.execute("""
-        SELECT id,batch_id,previous_id::text,confirmed_by,publication_epoch FROM snapshot
-        WHERE project_id='quiz' AND publication_epoch IS NOT NULL AND status='BUILDING'
+        SELECT id,batch_id,previous_id::text,confirmed_by,publication_epoch,project_id FROM snapshot
+        WHERE publication_epoch IS NOT NULL AND status='BUILDING'
         ORDER BY created_at LIMIT 1
     """).fetchone()
     if not row:
         return False
-    snapshot, batch, previous, subject, epoch = row
+    snapshot, batch, previous, subject, epoch, project_id = row
     # The second check runs inside the final switch transaction.
     try:
         publish(
+            project_id,
             batch,
             previous,
             pending=snapshot,
-            authorize=lambda conn: authorize(conn, subject, epoch),
+            authorize=lambda conn: authorize(conn, subject, epoch, project_id),
         )
     except Rejected as exc:
         if str(exc) == "PUBLISH_BUSY":

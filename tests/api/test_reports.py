@@ -50,7 +50,17 @@ def _raw(case: str = "P01", scope: str = "FULL") -> dict[str, Any]:
     write = _fact("delivery-flow", "worker", "notification.delivery")
     private = (sub, write, _fact("sockets", "WS-01", "gateway"))
     facts = public + private if scope == "FULL" else public
-    view = Projection(scope, str(uuid4()), str(uuid4()), "r1", 1, facts)
+    view = Projection(
+        scope,
+        str(uuid4()),
+        str(uuid4()),
+        "r1",
+        1,
+        facts,
+        "quiz",
+        "quiz_" + scope.lower() + "_v1",
+        frozenset(k for k, (label, _) in SOURCES.items() if scope == "FULL" or label == "TEAM"),
+    )
     routes = Routes(((sub.id, write.id),), True) if scope == "FULL" else Routes()
     fields, changes = verify_request(MANIFEST, build(case))
     return analyze(MANIFEST, fields, changes, ACTORS, view, routes, [f.chunk_id for f in facts])

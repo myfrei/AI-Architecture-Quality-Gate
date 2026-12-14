@@ -112,6 +112,7 @@ class ProtocolTests(unittest.TestCase):
 
     def test_frozen_queries_and_model_inputs_do_not_expose_targets(self) -> None:
         try:
+            from archguard.ingest.config import SOURCES
             from archguard.retrieval import graph, store
             from archguard.retrieval.models import Fact, Projection, Routes
             from archguard.retrieval.reviewer import Reviewer
@@ -141,7 +142,17 @@ class ProtocolTests(unittest.TestCase):
             )
             for key, (doc, page, subject, pred, obj, qualifier) in FACTS.items()
         )
-        projection = Projection("FULL", "scope", "id", "revision", 1, facts)
+        projection = Projection(
+            "FULL",
+            "scope",
+            "id",
+            "revision",
+            1,
+            facts,
+            "quiz",
+            "quiz_full_v1",
+            frozenset(SOURCES),
+        )
         reviewer = Reviewer(ROOT / "examples")
         reviewer.encoder = Mock()
         reviewer.reranker = Mock()

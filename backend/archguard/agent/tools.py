@@ -48,13 +48,13 @@ class Result:
     routes: Routes = Routes()
 
 
-def _load(scope: str) -> Projection:
+def _load(scope: str, project_id: str) -> Projection:
     with connect("agent") as db:
-        return store.load(db, scope)
+        return store.load(db, scope, project_id)
 
 
 def _check_revision(parsed: Parsed) -> None:
-    if _load(parsed.scope) != parsed.projection:
+    if _load(parsed.scope, parsed.fields["project_id"]) != parsed.projection:
         raise Unavailable("STALE_PROJECTION")
 
 
@@ -142,7 +142,7 @@ class Tools:
                 if delta:
                     deltas.append(delta)
         identity = {key: fields[key] for key in ("project_id", "base_sha", "head_sha")}
-        view = _load(scope)
+        view = _load(scope, fields["project_id"])
         if scope != view.scope:
             raise Unavailable("INVALID_SCOPE")
         return Parsed(scope, identity, changes, tuple(deltas), view)

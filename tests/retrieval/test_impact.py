@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from examples.request import build
 
+from archguard.ingest.config import SOURCES
 from archguard.policy import TrustedManifest, manifest_sha
 from archguard.policy.engine import verify_request
 from archguard.retrieval import graph
@@ -65,8 +66,28 @@ WRITE = Fact(
     1,
     True,
 )
-FULL = Projection("FULL", "fs", "fp", "full-v1", 1, (ADR, SUB, WRITE))
-TEAM = Projection("TEAM", "ts", "tp", "team-v1", 1, (ADR,))
+FULL = Projection(
+    "FULL",
+    "fs",
+    "fp",
+    "full-v1",
+    1,
+    (ADR, SUB, WRITE),
+    "quiz",
+    "quiz_full_v1",
+    frozenset(SOURCES),
+)
+TEAM = Projection(
+    "TEAM",
+    "ts",
+    "tp",
+    "team-v1",
+    1,
+    (ADR,),
+    "quiz",
+    "quiz_team_v1",
+    frozenset({"adr-cdc", "ownership"}),
+)
 NO_ROUTES = Routes()
 
 

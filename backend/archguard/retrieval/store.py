@@ -7,38 +7,44 @@ from typing import Any
 
 from archguard.ingest.config import MAX_FACTS, MODEL_VERSION
 from archguard.ingest.database import Database
-from archguard.ingest.indexes import _COLLECTIONS, _request
+from archguard.ingest.indexes import _request
+from archguard.projects.package import EXTRACTORS
+from archguard.projects.registry import read
 
 from .models import Fact, Projection, Unavailable
 
 
-def load(db: Database, scope: str) -> Projection:
-    if scope not in _COLLECTIONS:
+def load(db: Database, scope: str, project_id: str) -> Projection:
+    if scope not in {"TEAM", "FULL"}:
         raise Unavailable("INVALID_SCOPE")
     row = db.execute(
         """
-        SELECT sc.id::text,pr.id::text,pr.revision,p.acl_epoch,s.model_version
+        SELECT sc.id::text,pr.id::text,pr.revision,p.acl_epoch,s.model_version,sc.collection_name,s.id
         FROM project p JOIN snapshot s ON s.id=p.active_snapshot_id AND s.status='ACTIVE'
         JOIN snapshot_projection sp ON sp.snapshot_id=s.id
         JOIN projection pr ON pr.id=sp.projection_id
         JOIN scope sc ON sc.id=sp.scope_id
-        WHERE p.id='quiz' AND sc.label=%s
+        WHERE p.id=%s AND sc.label=%s
     """,
-        (scope,),
+        (project_id, scope),
     ).fetchone()
     if not row or row[4] != MODEL_VERSION:
         raise Unavailable("NO_COMPATIBLE_PROJECTION")
-    scope_id, pid, revision, epoch, _ = row
+    scope_id, pid, revision, epoch, _, collection, snapshot = row
+    if not collection or not re.fullmatch(r"[a-z0-9_]{1,80}", collection):
+        raise Unavailable("INVALID_COLLECTION")
+    project = read(db, project_id, snapshot=snapshot)
+    roles = {key: EXTRACTORS[src["extractor"]] for key, src in project.visible(scope).items()}
     records = db.execute(
         """
         SELECT assertion_id::text,chunk_id::text,document_id::text,doc_key,document_revision,
                page,bbox,extracted_text,subject,predicate,object,qualifier,expected_count,
                coalesce(exhaustive,false),text_hash
         FROM active_evidence
-        WHERE project_id='quiz' AND scope=%s AND scope_id=%s AND projection_id=%s
+        WHERE project_id=%s AND scope=%s AND scope_id=%s AND projection_id=%s
         ORDER BY assertion_id LIMIT %s
     """,
-        (scope, scope_id, pid, MAX_FACTS + 1),
+        (project_id, scope, scope_id, pid, MAX_FACTS + 1),
     ).fetchall()
     if len(records) > MAX_FACTS:
         raise Unavailable("PROJECTION_LIMIT")
@@ -47,9 +53,22 @@ def load(db: Database, scope: str) -> Projection:
         if hashlib.sha256(record[7].encode()).hexdigest() != record[-1]:
             raise Unavailable("INVALID_TEXT")
         fields = list(record[:-1])
+        if fields[3] not in roles:
+            raise Unavailable("INVALID_PROJECTION")
+        fields[3] = roles[fields[3]]
         fields[6] = tuple(fields[6])
         facts.append(Fact(*fields))
-    return Projection(scope, scope_id, pid, revision, epoch, tuple(facts))
+    return Projection(
+        scope,
+        scope_id,
+        pid,
+        revision,
+        epoch,
+        tuple(facts),
+        project_id,
+        collection,
+        frozenset(roles.values()),
+    )
 
 
 def nearest(view: Projection, vector: list[float]) -> dict[str, str]:
@@ -60,10 +79,10 @@ def nearest(view: Projection, vector: list[float]) -> dict[str, str]:
     secret = Path("/run/secrets/qdrant_reader").read_text().strip()
     if not re.fullmatch("[a-f0-9]{64}", secret):
         raise Unavailable("INVALID_VECTOR_CREDENTIALS")
-    collection = _COLLECTIONS[view.scope]
+    collection = view.collection
     visible = {f.chunk_id: f for f in view.facts}
     filters = {
-        "project_id": "quiz",
+        "project_id": view.project_id,
         "scope_id": view.scope_id,
         "projection_id": view.id,
         "model_version": MODEL_VERSION,
