@@ -9,7 +9,8 @@ from xml.etree import ElementTree
 
 from tests.load.bench import decode_memory, request, spans
 from tests.load.plot import draw
-from tests.load.score import nearest, summarize
+from tests.load.projects import validate_window
+from tests.load.score import nearest, summarize, validate_attempts
 
 
 def run_data() -> dict[str, Any]:
@@ -144,9 +145,31 @@ class LoadTests(unittest.TestCase):
         self.assertEqual(timed_out["status"], "timeout")
         self.assertNotIn("private", repr(timed_out))
 
+    def test_new_windows_require_per_attempt_timing(self) -> None:
+        data = run_data()
+        with self.assertRaisesRegex(ValueError, "Missing attempts"):
+            validate_window(data)
+        for row in data["reviews"]:
+            row["attempts"] = [
+                dict(
+                    attempt=1,
+                    execute_ns=820000000,
+                    generate_start_ns=100000000,
+                    generate_end_ns=810000000,
+                )
+            ]
+        validate_window(data)
+        row = data["reviews"][-1]  # also verify a job drained outside the window
+        row["attempts"][0].update(generate_start_ns=110000001, generate_end_ns=820000001)
+        with self.assertRaisesRegex(ValueError, "outside"):
+            validate_window(data)
+        row["attempts"][0].update(generate_start_ns=110000000, generate_end_ns=819998999)
+        with self.assertRaisesRegex(ValueError, "totals"):
+            validate_window(data)
+
     def test_worker_retries_are_separate_from_search_retries(self) -> None:
         op = Mock()
-        events = [
+        events: list[dict[str, Any]] = [
             {
                 "name": name,
                 "traceId": "t",
@@ -161,11 +184,32 @@ class LoadTests(unittest.TestCase):
             }
             for name in ("review", "queue", "execute", "queue", "execute", "verify", "generate")
         ]
-        op.get.return_value = {"result": {"resourceSpans": [{"scopeSpans": [{"spans": events}]}]}}
+        for i, (event, parent) in enumerate(zip(events, (None, 0, 1, 0, 3, 4, 4), strict=True)):
+            event["spanId"] = str(i)
+            if parent is not None:
+                event["parentSpanId"] = str(parent)
+                event["attributes"].append(
+                    {"key": "attempt", "value": {"intValue": "1" if i < 3 else "2"}}
+                )
+        op.get.return_value = {
+            "result": {"resourceSpans": [{"scopeSpans": [{"spans": events[::-1]}]}]}
+        }
         sample = spans(op, "t")
         self.assertEqual(
             (sample["queue_us"], sample["execute_us"], sample["generate_us"]), (2, 2, 1)
         )
         self.assertEqual((sample["lease_retries"], sample["search_retries"]), (1, 1))
+        validate_attempts(dict(sample, mode="MODEL"))
+        self.assertNotIn("spanId", repr(sample))
         with self.assertRaises(AssertionError):
             spans(op, "other")
+        for change in (
+            {"parentSpanId": "2"},  # the first attempt has identical timestamps
+            {"startTimeUnixNano": "9"},
+            {"endTimeUnixNano": "1011"},  # even 1 ns must be caught before rounding
+            {"endTimeUnixNano": "9"},
+            {"spanId": "3"},
+        ):
+            with self.subTest(change=change), patch.dict(events[-1], change):
+                with self.assertRaises(AssertionError):
+                    spans(op, "t")

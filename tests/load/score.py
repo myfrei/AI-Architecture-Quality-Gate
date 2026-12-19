@@ -18,6 +18,35 @@ def require(condition: object, message: str) -> None:
         raise ValueError(message)
 
 
+def validate_attempts(row: Row) -> None:
+    """Recheck generation boundaries at ns precision, before summing retries."""
+    attempts = row.get("attempts")
+    if not isinstance(attempts, list) or len(attempts) not in (1, 2):
+        raise ValueError("Missing attempts")
+    require(row["lease_retries"] == len(attempts) - 1, "Lease count mismatch")
+    execute = generate = 0
+    for number, timing in enumerate(attempts, 1):
+        require(
+            isinstance(timing, dict)
+            and all(type(value) is int for value in timing.values())
+            and timing.get("attempt") == number
+            and timing.get("execute_ns", -1) >= 0,
+            "Invalid attempt",
+        )
+        duration = timing["execute_ns"]
+        execute += duration // 1000
+        if "generate_start_ns" in timing or "generate_end_ns" in timing:
+            start, end = timing.get("generate_start_ns", -1), timing.get("generate_end_ns", -1)
+            require(0 <= start <= end <= duration, "Generation outside its execution")
+            generate += (end - start) // 1000
+        elif row["mode"] == "MODEL" and number == len(attempts):
+            raise ValueError("Missing generation in final attempt")
+    require(
+        execute == row["execute_us"] and generate == row.get("generate_us", 0),
+        "Span totals mismatch",
+    )
+
+
 def nearest(values: list[int], percentile: int) -> float | None:
     """Nearest rank, returned in milliseconds. There is no quantile of an empty sample."""
     if not 1 <= percentile <= 100:
@@ -87,6 +116,8 @@ def summarize(data: Row) -> Row:
             require(
                 0 <= row.get("generate_us", 0) <= row["execute_us"], "Invalid generation duration"
             )
+            if "attempts" in row:
+                validate_attempts(row)
     require(len(starts) == clients, "Missing client")
     completed = [r for r in rows if r["status"] == "done"]
     require(

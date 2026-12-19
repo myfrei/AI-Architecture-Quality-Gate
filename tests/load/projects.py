@@ -11,11 +11,19 @@ from typing import Any
 from examples.quiz.request import build
 from tests.api.check_api import Demo, check
 from tests.load import bench
-from tests.load.score import distribution, require
+from tests.load.score import distribution, require, validate_attempts
 from tests.observability.check_observability import Operator
 
 Row = dict[str, Any]
 MIXED = tuple(x for case in bench.CASES for x in (case, "O" + case[1:]))
+# Only the exact AG-17 observations from 60b580d predate per-attempt timing.
+# Their contents (including the original harness digests) must remain unchanged.
+AG17 = {
+    "quiz/c1": "b326d83d31a44027464858f871a8936d5d54120e3b3ae60241627760d2c94f32",
+    "quiz/c2": "9c8e0b71e285ff400828b1db187bbfe6f6224daf2318a23248986863dbc4c085",
+    "mixed/c1": "490d0cd259bc24c62e9acf5ecea49f3b83b13f2b0a046fc450991852a94f3eaa",
+    "mixed/c2": "aa051db8b399a4ba87be0e4728dce54082e41d4fca4d76cb644286338864efd9",
+}
 
 
 def mixed(stack: str, port: int, monitor: int, folder: Path, seconds: int) -> None:
@@ -69,7 +77,7 @@ def project_summary(rows: list[Row], window: int) -> Row:
     )
 
 
-def validate_window(run: Row) -> None:
+def validate_window(run: Row, *, historical: bool = False) -> None:
     """Check queue and client measurements. Never derive latency from nested span times."""
     done = 0
     clients: dict[int, int] = {}
@@ -93,6 +101,8 @@ def validate_window(run: Row) -> None:
                 require(type(r[key]) is int and r[key] >= 0, "Missing duration")
             if r["mode"] == "MODEL":
                 require(r.get("generate_us", 0) > 0, "Missing generation span")
+            if not historical:
+                validate_attempts(r)
     counters = run["counters"]
     require(
         len(clients) == run["clients"]
@@ -109,20 +119,26 @@ def calculate(folder: Path) -> Row:
     baseline = None
     for name, sequence in (("quiz", bench.CASES), ("mixed", MIXED)):
         for n in (1, 2):
-            run = json.loads((folder / name / f"c{n}.json").read_text())
+            raw = (folder / name / f"c{n}.json").read_bytes()
+            historical = hashlib.sha256(raw).hexdigest() == AG17[f"{name}/c{n}"]
+            run = json.loads(raw)
             context = dict(run["environment"])
             if name == "mixed":
+                mixed_digest = context.pop("mixed_sha256")
                 require(
-                    context.pop("mixed_sha256")
-                    == hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                    historical
+                    or mixed_digest == hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                     "Changed mixed workload",
                 )
             if baseline is None:
                 baseline = context
             require(
                 context == baseline
-                and context["harness_sha256"]
-                == hashlib.sha256(Path(bench.__file__).read_bytes()).hexdigest(),
+                and (
+                    historical
+                    or context["harness_sha256"]
+                    == hashlib.sha256(Path(bench.__file__).read_bytes()).hexdigest()
+                ),
                 "Different runtime or measurement code",
             )
             require(
@@ -137,7 +153,7 @@ def calculate(folder: Path) -> Row:
                 and [r["case"] for r in run["warmup"]] == list(sequence[:3]),
                 "Unexpected workload",
             )
-            validate_window(run)
+            validate_window(run, historical=historical)
             by_project = {}
             for project, prefix in (("quiz", "P"), ("orders", "O")):
                 if project == "orders" and name != "mixed":

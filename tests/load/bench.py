@@ -21,7 +21,8 @@ from examples.quiz.request import build
 from infra.generation import PROFILES
 from tests.api.check_api import Demo, check
 from tests.load.prepare import index_counts
-from tests.observability.check_observability import Operator, docker
+from tests.load.score import validate_attempts
+from tests.observability.check_observability import Operator, attempt_timings, docker
 
 CASES = ("P01", "P05", "P09", "P02", "P06", "P10")
 POLL = 0.25
@@ -138,6 +139,7 @@ def spans(op: Operator, trace: str) -> Row:
         for s in group["spans"]
         if s["traceId"] == trace
     ]
+    attempts = attempt_timings(events)
     durations: dict[str, int] = {}
     for span in events:
         name = span["name"]
@@ -147,6 +149,7 @@ def spans(op: Operator, trace: str) -> Row:
     check({"review", "queue", "execute"} <= durations.keys(), "Incomplete Jaeger trace")
     check(all(value >= 0 for value in durations.values()), "Invalid duration")
     return {
+        "attempts": attempts,
         **{f"{name}_us": value for name, value in durations.items()},
         "search_retries": sum(
             1
@@ -264,6 +267,7 @@ def measure(
             seen.add(job)
         if row["status"] == "done":
             row.update(spans(op, trace))
+            validate_attempts(row)
     check(all(value >= 0 for value in delta.values()), "Counter reset")
     check(
         delta["done"] == sum(r["status"] == "done" for r in rows),

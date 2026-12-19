@@ -22,6 +22,53 @@ from tests.api.check_api import Demo, check  # noqa: E402
 SEARCH = ["retrieve", "rerank", "plan", "graph", "verify"]
 
 
+def attempt_timings(spans: list[dict[str, Any]]) -> list[dict[str, int]]:
+    """Validate raw Jaeger spans before aggregation. Keep only relative times."""
+    ids = {s["spanId"]: s for s in spans}
+    check(len(ids) == len(spans), "Duplicate span")
+    check(sum(s["name"] == "review" for s in spans) == 1, "Expected one review")
+    queues: set[int] = set()
+    attempts: dict[int, dict[str, int]] = {}
+
+    def attempt(span: dict[str, Any]) -> int:
+        values = [a["value"].get("intValue") for a in span["attributes"] if a["key"] == "attempt"]
+        check(values in (["1"], ["2"]), "Missing or invalid attempt")
+        return int(values[0])
+
+    for span in spans:
+        name = span["name"]
+        start, end = int(span["startTimeUnixNano"]), int(span["endTimeUnixNano"])
+        check(start <= end, "Negative span duration")
+        if name == "review":
+            continue
+        parent = ids.get(span.get("parentSpanId"))
+        if parent is None:
+            raise AssertionError("Missing parent span")
+        number = attempt(span)
+        # HTTP admission and queue are asynchronous links, not enclosing intervals.
+        if name == "queue":
+            check(parent["name"] == "review" and number not in queues, "Invalid queue")
+            queues.add(number)
+            continue
+        check(attempt(parent) == number, "Cross-attempt span")
+        timing = attempts.setdefault(number, {"attempt": number})
+        if name == "execute":
+            check(parent["name"] == "queue" and "execute_ns" not in timing, "Invalid execution")
+            timing["execute_ns"] = end - start
+            continue
+        origin = int(parent["startTimeUnixNano"])
+        check(
+            parent["name"] == "execute"
+            and origin <= start <= end <= int(parent["endTimeUnixNano"]),
+            "Step outside its execution",
+        )
+        if name == "generate":
+            check("generate_start_ns" not in timing, "Duplicate generation")
+            timing.update(generate_start_ns=start - origin, generate_end_ns=end - origin)
+    check(queues in ({1}, {1, 2}) and queues == attempts.keys(), "Incomplete attempts")
+    return [attempts[n] for n in sorted(attempts)]
+
+
 def docker(*args: str) -> bytes:
     return subprocess.check_output(["docker", *args], timeout=30)
 
@@ -135,6 +182,7 @@ class Operator:
             key=lambda s: int(s["startTimeUnixNano"]),
         )
         check(len(steps) + 3 == len(spans), "Disconnected steps")
+        attempt_timings(spans)
         path = ["authorize", "parse"] + SEARCH * rounds + ["decide"]
         if "llm" in self.ids:
             path.append("generate")
