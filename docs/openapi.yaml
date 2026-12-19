@@ -104,6 +104,9 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Import'}
+        '429':
+          $ref: '#/components/responses/Failure'
+          description: При CAPACITY декодер занят. Черновик не создан. Допускается повтор того же запроса после паузы.
         default: {$ref: '#/components/responses/Failure'}
   /v2/projects/{project_id}/imports/{import_id}:
     parameters:

@@ -11,12 +11,13 @@ const {
 assert(dir && /^\d+$/.test(port) && patch);
 const origin = "http://127.0.0.1:" + port;
 const browser = await chromium.launch();
-const page = await browser.newPage({
+const context = await browser.newContext({
   viewport: { width: 1366, height: 858 },
   reducedMotion: "reduce",
   serviceWorkers: "block",
 });
-page.setDefaultTimeout(18000);
+context.setDefaultTimeout(18000);
+const page = await context.newPage();
 const locator = (q) => page.locator(q);
 const button = (name) => page.getByRole("button", { name, exact: true });
 const shot = async (name) => {
@@ -28,22 +29,50 @@ const shot = async (name) => {
   );
 };
 const errors = [];
-page.on("pageerror", (e) => errors.push(e.name));
-await page.route("**/*", (route) =>
+context.on("weberror", (e) => errors.push(e.error().name));
+await context.route("**/*", (route) =>
   new URL(route.request().url()).origin === origin
     ? route.continue()
     : route.abort(),
 );
-const pick = async (name) => {
-  await locator(".project-choice").filter({ hasText: name }).click();
-  await locator(".switch-project").filter({ hasText: name }).waitFor();
+const pick = async (name, tab = page) => {
+  await tab.locator(".project-choice").filter({ hasText: name }).click();
+  await tab.locator(".switch-project").filter({ hasText: name }).waitFor();
 };
-try {
-  await page.goto(origin);
-  await locator('input[aria-label="Файл доступа"]').setInputFiles(
-    join(dir, "api_A.header"),
+async function login(tab) {
+  await tab.goto(origin);
+  await tab
+    .locator('input[aria-label="Файл доступа"]')
+    .setInputFiles(join(dir, "api_A.header"));
+  await tab.locator(".project-choice").first().waitFor();
+}
+async function recognize(tab) {
+  const responses = [];
+  tab.on("response", (r) => {
+    if (r.url().endsWith("/quiz/imports")) responses.push(r.status());
+  });
+  await tab.getByRole("button", { name: "Распознать пакет проекта" }).click();
+  // A rejected batch can never render a crop. Surface the actual failure immediately.
+  const img = tab.locator(".source-layout .proof img");
+  const alerts = tab.getByRole("alert");
+  await img.or(alerts).first().waitFor({ timeout: 135000 });
+  assert.deepEqual(
+    await alerts.allTextContents(),
+    [],
+    "Quiz imports HTTP " + responses,
   );
-  await locator(".project-choice").first().waitFor();
+  assert.equal(await tab.locator(".doc-row code").count(), 5);
+  assert.equal(
+    await img.evaluate(async (el) => {
+      await el.decode();
+      return el.naturalWidth > 0;
+    }),
+    true,
+  );
+  return responses;
+}
+try {
+  await login(page);
   await shot("projects");
   await pick("Orders");
   await locator("text=Загрузите запрос из файла JSON").first().waitFor();
@@ -81,9 +110,18 @@ try {
   await button("Проверить другую версию").click();
   assert.equal(await locator("#example").inputValue(), "P03");
   await page.locator('a[href="#sources"]').click();
-  await button("Распознать пакет проекта").click();
-  await locator(".proof img").waitFor({ timeout: 135000 });
-  assert.equal(await locator(".doc-row").count(), 5);
+  if (process.argv.includes("--contention")) {
+    const peer = await context.newPage();
+    await login(peer);
+    await pick("Quiz", peer);
+    await peer.locator('a[href="#sources"]').click();
+    const results = await Promise.all([recognize(page), recognize(peer)]);
+    assert.ok(results.flat().includes(429), "No decoder contention observed");
+    console.log("Quiz imports HTTP", results);
+    await peer.close();
+  } else {
+    await recognize(page);
+  }
   await shot("quiz-draft");
   await button("Выйти").click();
   await locator("#token").waitFor();
