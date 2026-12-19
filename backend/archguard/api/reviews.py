@@ -9,6 +9,8 @@ from psycopg.types.json import Jsonb
 from archguard import telemetry
 from archguard.ingest.database import Database
 from archguard.ingest.models import digest
+from archguard.policy.engine import verify_request
+from archguard.projects.registry import read
 
 from .access import Fault, Principal
 
@@ -32,7 +34,7 @@ class Version:
         return self.projection == projection and self.approval_hash == approval_hash
 
 
-def version(db: Database, scope_id: UUID) -> Version | None:
+def version(db: Database, scope_id: UUID, project_id: str) -> Version | None:
     rows = db.execute(
         """
         SELECT sp.snapshot_id, sp.projection_id, pr.revision, e.chunk_id, e.assertion_id,
@@ -42,9 +44,9 @@ def version(db: Database, scope_id: UUID) -> Version | None:
         JOIN projection pr ON pr.id=sp.projection_id
         LEFT JOIN active_evidence e ON e.projection_id=sp.projection_id
             AND e.scope_id=sp.scope_id AND e.project_id=p.id
-        WHERE p.id='quiz' AND sp.scope_id=%s
+        WHERE p.id=%s AND sp.scope_id=%s
         """,
-        (scope_id,),
+        (project_id, scope_id),
     ).fetchall()
     if not rows:
         return None
@@ -75,15 +77,15 @@ def get(db: Database, actor: Principal, review_id: UUID) -> dict[str, Any]:
         SELECT r.status,r.projection_id,r.approval_hash,o.body
         FROM review r JOIN review_session s ON s.id=r.session_id
         LEFT JOIN review_output o ON o.review_id=r.id
-        WHERE r.id=%s AND r.project_id='quiz' AND r.subject_id=%s AND r.scope_id=%s
+        WHERE r.id=%s AND r.project_id=%s AND r.subject_id=%s AND r.scope_id=%s
           AND r.acl_epoch=%s AND s.expires_at>clock_timestamp()
         """,
-        (review_id, actor.subject_id, actor.scope_id, actor.epoch),
+        (review_id, actor.project_id, actor.subject_id, actor.scope_id, actor.epoch),
     ).fetchone()
     if row is None:
         raise Fault(404, "NOT_FOUND")
     status, projection, approval_hash, body = row
-    visible = version(db, actor.scope_id)
+    visible = version(db, actor.scope_id, actor.project_id)
     if status == "STALE" or visible is None or not visible.matches(projection, approval_hash):
         raise Fault(409, "STALE")
     if status != "DONE":
@@ -102,15 +104,15 @@ def evidence(db: Database, actor: Principal, evidence_id: UUID) -> str | None:
         FROM review_reference ref
         JOIN review r ON r.id=ref.review_id
         JOIN review_session s ON s.id=r.session_id
-        WHERE ref.id=%s AND r.project_id='quiz' AND r.status='DONE'
+        WHERE ref.id=%s AND r.project_id=%s AND r.status='DONE'
           AND r.subject_id=%s AND r.scope_id=%s AND r.acl_epoch=%s
           AND s.expires_at>clock_timestamp()
         """,
-        (evidence_id, actor.subject_id, actor.scope_id, actor.epoch),
+        (evidence_id, actor.project_id, actor.subject_id, actor.scope_id, actor.epoch),
     ).fetchone()
     if row is None:
         return None
-    visible = version(db, actor.scope_id)
+    visible = version(db, actor.scope_id, actor.project_id)
     if visible is None or not visible.matches(row[0], row[1]):
         return None
     proof = visible.proofs.get(str(row[2]))
@@ -127,21 +129,24 @@ def submit(
     traceparent: str | None = None,
 ) -> tuple[int, dict[str, Any]]:
     actor.require("review")
-    if request["project_id"] != "quiz":
+    if request.get("project_id") != actor.project_id:
         raise Fault(404, "NOT_FOUND")
     if not 8 <= len(key) <= 128 or not key.strip() or not key.isprintable():
         raise Fault(422, "INVALID_INPUT")
     fingerprint = digest(request)
 
     # Serialize only admission, not execution. A retry bypasses both capacity limits.
-    db.execute("SELECT pg_advisory_xact_lock(hashtextextended('quiz.review.admission',0))")
+    db.execute(
+        "SELECT pg_advisory_xact_lock(hashtextextended(%s,0))",
+        (actor.project_id + ".review.admission",),
+    )
     prior = db.execute(
         """
         SELECT id,request_hash FROM review
-        WHERE project_id='quiz' AND subject_id=%s AND scope_id=%s
+        WHERE project_id=%s AND subject_id=%s AND scope_id=%s
           AND acl_epoch=%s AND idempotency_key=%s
         """,
-        (actor.subject_id, actor.scope_id, actor.epoch, key),
+        (actor.project_id, actor.subject_id, actor.scope_id, actor.epoch, key),
     ).fetchone()
     if prior:
         if prior[1] != fingerprint:
@@ -153,21 +158,24 @@ def submit(
     counts = db.execute(
         """
         SELECT count(*), count(*) FILTER (WHERE subject_id=%s) FROM review
-        WHERE project_id='quiz' AND status IN ('QUEUED','RUNNING')
+        WHERE project_id=%s AND status IN ('QUEUED','RUNNING')
         """,
-        (actor.subject_id,),
+        (actor.subject_id, actor.project_id),
     ).fetchone()
     if not counts or counts[0] >= MAX_PENDING or counts[1] >= MAX_PER_SUBJECT:
         raise Fault(429, "CAPACITY")
-    visible = version(db, actor.scope_id)
+    visible = version(db, actor.scope_id, actor.project_id)
     if visible is None:
         raise Fault(503, "UNAVAILABLE")
 
+    # Verify against the same immutable snapshot that goes into the lease.
+    project = read(db, actor.project_id, snapshot=visible.snapshot)
+    verify_request(project, request)
     row = db.execute(
         """
         WITH s AS (
             INSERT INTO review_session(project_id,subject_id,scope_id,expires_at)
-            VALUES ('quiz',%s,%s,clock_timestamp()+interval '24 hours')
+            VALUES (%s,%s,%s,clock_timestamp()+interval '24 hours')
             RETURNING id,project_id,subject_id,scope_id
         )
         INSERT INTO review(project_id,subject_id,scope_id,session_id,snapshot_id,projection_id,
@@ -176,6 +184,7 @@ def submit(
         RETURNING id
         """,
         (
+            actor.project_id,
             actor.subject_id,
             actor.scope_id,
             visible.snapshot,
@@ -195,7 +204,7 @@ def submit(
         (row[0], Jsonb(request), traceparent),
     )
     db.execute(
-        "INSERT INTO audit_event(project_id,review_id,actor_ref,action) VALUES ('quiz',%s,%s,'review.queued')",
-        (row[0], actor.subject_id),
+        "INSERT INTO audit_event(project_id,review_id,actor_ref,action) VALUES (%s,%s,%s,'review.queued')",
+        (actor.project_id, row[0], actor.subject_id),
     )
     return 202, {"review_id": str(row[0]), "status": "QUEUED"}

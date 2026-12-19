@@ -3,10 +3,13 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from examples.request import build
+from examples.quiz.request import build
+from infra.projects import request
+from tests.projects.fixtures import demo
 
 from archguard.policy import InvalidInput
-from archguard.retrieval.models import Projection, Unavailable
+from archguard.projects.package import load
+from archguard.retrieval.models import Fact, Projection, Unavailable
 
 try:
     from archguard.retrieval import graph, reviewer, store
@@ -18,10 +21,20 @@ except ModuleNotFoundError as exc:
 
 class ReviewerTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.worker = reviewer.Reviewer(Path(__file__).resolve().parents[2] / "examples")
+        self.worker = reviewer.Reviewer(demo())
         self.connect = self.enterContext(patch.object(reviewer, "connect"))
         self.load = self.enterContext(patch.object(store, "load"))
-        self.original = Projection("TEAM", "scope", "id", "revision", 1, ())
+        self.original = Projection(
+            "TEAM",
+            "scope",
+            "id",
+            "revision",
+            1,
+            (),
+            "quiz",
+            "quiz_team_v1",
+            frozenset({"adr-cdc", "ownership"}),
+        )
         self.load.return_value = self.original
         self.enterContext(patch.object(graph, "verified", side_effect=lambda view: view))
         self.search = self.enterContext(patch.object(store, "nearest", return_value={}))
@@ -32,6 +45,45 @@ class ReviewerTests(unittest.TestCase):
             with self.subTest(extra=extra), self.assertRaises(InvalidInput):
                 self.worker.review({**build("P01"), **extra}, scope="TEAM")
         self.connect.assert_not_called()
+
+    def test_operator_references_use_registered_document_keys(self) -> None:
+        project, _ = load(Path(__file__).resolve().parents[2] / "examples/orders")
+        worker = reviewer.Reviewer(project)
+        worker.__dict__.update(encoder=Mock(), reranker=Mock(rank=Mock(return_value=["extra"])))
+        path = next(iter(project.files))
+        patch_body = request(project, path, "UPDATE billing.invoice SET quantity = 2", "Счёт")
+        facts = tuple(
+            Fact(
+                key,
+                key,
+                "file",
+                "ownership",
+                1,
+                1,
+                (0.0, 0.0, 1.0, 1.0),
+                table,
+                owner,
+                "OWNS",
+                table,
+                None,
+                2,
+                False,
+            )
+            for key, table, owner in (
+                ("main", "billing.invoice", "billing"),
+                ("extra", "checkout.orders", "checkout"),
+            )
+        )
+        self.load.return_value = replace(
+            self.original,
+            project_id=project.project_id,
+            facts=facts,
+            visible_roles=frozenset({"ownership"}),
+        )
+        result = worker.review(patch_body, scope="TEAM")
+        self.assertEqual(result["verdict"], "BLOCK")
+        for refs in (result["findings"][0]["sources"], result["evidence"], result["context"]):
+            self.assertEqual([ref["document"] for ref in refs], ["owners"])
 
     def test_changed_projection_or_epoch_discards_result(self) -> None:
         for change in (replace(self.original, epoch=2), replace(self.original, id="new")):

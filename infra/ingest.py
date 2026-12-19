@@ -23,13 +23,10 @@ sys.path.insert(0, str(REPO))
 from infra.stack import StackError, check_secrets  # noqa: E402
 
 from archguard.ingest.config import (  # noqa: E402
-    CORE_SOURCES,
     MAX_BATCH,
-    MAX_BYTES,
     MODEL_HASHES,
     MODEL_REVISION,
     ROUTE_SOURCES,
-    SOURCES,
 )
 from archguard.retrieval.config import RERANK_HASHES, RERANK_REVISION, RERANK_URLS  # noqa: E402
 
@@ -193,12 +190,10 @@ def decode(key: str, raw: bytes) -> dict[str, Any]:
 def ingest(
     project: str, source: Path, versions: list[str], *, complete_routes: bool = False
 ) -> dict[str, Any]:
-    extra = SOURCES.keys() - CORE_SOURCES.keys()
-    keys = (
-        SOURCES
-        if any((source / (key + ext)).exists() for key in extra for ext in (".pdf", ".png"))
-        else CORE_SOURCES
-    )
+    from archguard.projects.package import EXTRACTORS, load
+
+    package, documents = load(source)
+    keys = package.sources
     revisions: dict[str, int] = {}
     for item in versions:
         key, _, number = item.partition("=")
@@ -207,27 +202,20 @@ def ingest(
         revisions[key] = int(number)
     entries = []
     for key in keys:
-        paths = [
-            source / (key + ext) for ext in (".pdf", ".png") if (source / (key + ext)).exists()
-        ]
-        if len(paths) != 1 or paths[0].is_symlink() or not paths[0].is_file():
-            raise ValueError("Invalid source")
-        with paths[0].open("rb") as stream:
-            raw = stream.read(MAX_BYTES + 1)
-        if not 0 < len(raw) <= MAX_BYTES:
-            raise ValueError("Invalid size")
-        result = decode(key, raw)
+        raw = documents[key]
+        role = EXTRACTORS[keys[key]["extractor"]]
+        result = decode(role, raw)
         entries.append(
             {
                 **result,
                 "key": key,
                 "source": base64.b64encode(raw).decode(),
                 "revision": revisions.get(key, 1),
-                "complete": complete_routes and key in ROUTE_SOURCES,
+                "complete": complete_routes and role in ROUTE_SOURCES,
             }
         )
-    draft = job(project, "register", data=json.dumps(entries).encode())
-    root = Path.home() / ".local" / "share" / "archguard" / project
+    draft = job(project, "register", package.project_id, data=json.dumps(entries).encode())
+    root = Path.home() / ".local" / "share" / "archguard" / project / package.project_id
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     previews = Path(tempfile.mkdtemp(prefix="review-", dir=root))
     for entry in entries:
@@ -252,9 +240,9 @@ def main() -> int:
     parser.add_argument("--project", default="archguard")
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("prepare")
-    commands.add_parser("status")
+    commands.add_parser("status").add_argument("--project-id", required=True)
     upload = commands.add_parser("import")
-    upload.add_argument("--sources", type=Path, default=REPO / "examples" / "sources")
+    upload.add_argument("--package", type=Path, required=True)
     upload.add_argument("--revision", action="append", default=[], metavar="KEY=N")
     upload.add_argument(
         "--complete-routes",
@@ -262,6 +250,7 @@ def main() -> int:
         help="Attest exhaustive subscription and write registries in this draft",
     )
     publish = commands.add_parser("publish")
+    publish.add_argument("--project-id", required=True)
     publish.add_argument("--confirm", required=True, metavar="SHA256")
     publish.add_argument("--previous", required=True, metavar="UUID|first")
     args = parser.parse_args()
@@ -272,15 +261,15 @@ def main() -> int:
             return 0
         if args.action == "import":
             result = ingest(
-                args.project, args.sources, args.revision, complete_routes=args.complete_routes
+                args.project, args.package, args.revision, complete_routes=args.complete_routes
             )
         elif args.action == "publish":
             if not re.fullmatch("[0-9a-f]{64}", args.confirm):
                 parser.error("Expected the complete batch SHA-256")
             previous = "first" if args.previous == "first" else str(UUID(args.previous))
-            result = job(args.project, "publish", args.confirm, previous)
+            result = job(args.project, "publish", args.project_id, args.confirm, previous)
         else:
-            result = job(args.project, "status")
+            result = job(args.project, "status", args.project_id)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     except (

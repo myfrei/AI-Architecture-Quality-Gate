@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ArchGuard · project.json v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+    },
+    "display_name": {
+      "type": "string",
+      "pattern": "^[^\\x00-\\x1f\\x7f]{1,120}$"
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_./-]{1,256}$"
+          },
+          "service": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+          },
+          "parser": {
+            "enum": [
+              "sql.update.v1",
+              "websocket.json.v1",
+              "cdc.json.v1"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "service",
+          "parser"
+        ]
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+          },
+          "file": {
+            "type": "string",
+            "pattern": "^sources/[A-Za-z0-9_./-]{1,248}$"
+          },
+          "extractor": {
+            "enum": [
+              "ownership.pdf.v1",
+              "websocket.png.v1",
+              "capture.png.v1",
+              "consumers.pdf.v1",
+              "writes.png.v1"
+            ]
+          },
+          "scope": {
+            "enum": [
+              "TEAM",
+              "FULL"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "pattern": "^[^\\x00-\\x1f\\x7f]{1,120}$"
+          }
+        },
+        "required": [
+          "key",
+          "file",
+          "extractor",
+          "scope",
+          "title"
+        ]
+      }
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "const": "DB-01"
+              },
+              "type": {
+                "const": "ownership.write.v1"
+              },
+              "bindings": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "ownership": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+                  }
+                },
+                "required": [
+                  "ownership"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "type",
+              "bindings"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "const": "WS-01"
+              },
+              "type": {
+                "const": "websocket.gateway.v1"
+              },
+              "bindings": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "sockets": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+                  }
+                },
+                "required": [
+                  "sockets"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "type",
+              "bindings"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "const": "CDC-01"
+              },
+              "type": {
+                "const": "cdc.capture.v1"
+              },
+              "bindings": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "adr-cdc": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+                  },
+                  "connector-table": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+                  },
+                  "delivery-flow": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+                  }
+                },
+                "required": [
+                  "adr-cdc",
+                  "connector-table",
+                  "delivery-flow"
+                ]
+              },
+              "parameters": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "connector": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+                  },
+                  "allowed_tables": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 1,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$"
+                    }
+                  },
+                  "source": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{0,62}@[1-9]\\d{0,8}#p[1-9]\\d{0,5}\\.[1-9]\\d{0,5}$"
+                  }
+                },
+                "required": [
+                  "connector",
+                  "allowed_tables",
+                  "source"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "type",
+              "bindings",
+              "parameters"
+            ]
+          }
+        ]
+      }
+    },
+    "catalog": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,40}$"
+      },
+      "maxProperties": 100,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "pattern": "^[^\\x00-\\x1f\\x7f]{1,120}$"
+          },
+          "compare": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "project_id",
+    "display_name",
+    "files",
+    "sources",
+    "rules"
+  ]
+}

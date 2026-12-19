@@ -46,12 +46,15 @@ class Projection:
     revision: str
     epoch: int
     facts: tuple[Fact, ...]
+    project_id: str
+    collection: str
+    visible_roles: frozenset[str]
 
     def __post_init__(self) -> None:
         if self.scope not in ("TEAM", "FULL") or any(
             f.document not in SOURCES
             or SOURCES[f.document][1] != f.predicate
-            or (self.scope == "TEAM" and SOURCES[f.document][0] != "TEAM")
+            or f.document not in self.visible_roles
             or (f.document == "adr-cdc" and f.subject != "CDC-01")
             or (f.document == "sockets" and f.subject != "WS-01")
             for f in self.facts

@@ -42,7 +42,7 @@ class OperatorTests(unittest.TestCase):
                 self.assertEqual(set(p.name for p in root.iterdir()), {*stack.KEYS, target.name})
 
     def test_rejects_untrusted_aliases_and_expiration(self) -> None:
-        for project, alias, hours in (("quiz", "a", 1), ("../quiz", "A", 1), ("quiz", "A", 25)):
+        for project, alias, hours in (("quiz", "a!", 1), ("../quiz", "A", 1), ("quiz", "A", 25)):
             with self.assertRaises(ValueError):
                 access.execute(project, "issue", alias, hours)
 
@@ -75,12 +75,12 @@ else:
 @unittest.skipUnless(http_available, "Requires the API image")
 class BoundaryTests(unittest.TestCase):
     def test_denial_audit_only_receives_actor_and_correlation_id(self) -> None:
-        actor = Principal(uuid4(), uuid4(), "FULL", 3, frozenset({"review"}))
+        actor = Principal("quiz", uuid4(), uuid4(), "FULL", 3, frozenset({"review"}))
         trace = uuid4().hex
         with patch.object(http, "connect") as connect:
             http._record_denial(actor, trace)
             execute = connect.return_value.__enter__.return_value.execute
-            self.assertEqual(execute.call_args.args[1], (actor.subject_id, trace))
+            self.assertEqual(execute.call_args.args[1], (actor.project_id, actor.subject_id, trace))
             connect.side_effect = OSError
             http._record_denial(actor, trace)
 
@@ -97,11 +97,11 @@ class BoundaryTests(unittest.TestCase):
         db = Mock()
         db.execute.return_value.fetchone.return_value = None
         with self.assertRaises(Fault) as ctx:
-            authenticate(db, "a" * 64)
+            authenticate(db, "a" * 64, "a")
         self.assertEqual(ctx.exception.status, 401)
         db.execute.return_value.fetchall.return_value = []
         with self.assertRaises(Fault) as ctx:
-            current(db, uuid4())
+            current(db, uuid4(), "other")
         self.assertEqual(ctx.exception.status, 404)
 
     def test_no_capabilities_inherited_from_another_scope(self) -> None:
@@ -111,7 +111,7 @@ class BoundaryTests(unittest.TestCase):
             (full, "FULL", 7, ["review"]),
             (uuid4(), "TEAM", 7, ["review", "publish"]),
         ]
-        actor = current(db, uuid4())
+        actor = current(db, uuid4(), "other")
         self.assertEqual(actor.scope_id, full)
         with self.assertRaises(Fault):
             actor.require("publish")
@@ -119,8 +119,8 @@ class BoundaryTests(unittest.TestCase):
     def test_rights_changed_between_parse_and_commit(self) -> None:
         request, action = MagicMock(), Mock()
         subject, scope = uuid4(), uuid4()
-        request.state.actor = Principal(subject, scope, "FULL", 3, frozenset({"review"}))
-        newer = Principal(subject, scope, "FULL", 5, frozenset({"review"}))
+        request.state.actor = Principal("quiz", subject, scope, "FULL", 3, frozenset({"review"}))
+        newer = Principal("quiz", subject, scope, "FULL", 5, frozenset({"review"}))
         with (
             patch.object(http, "connect"),
             patch.object(http, "authenticate", return_value=newer),

@@ -13,7 +13,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from examples.request import build  # noqa: E402
+from examples.quiz.request import build  # noqa: E402
 
 
 class ImpactChecks(unittest.TestCase):
@@ -21,7 +21,17 @@ class ImpactChecks(unittest.TestCase):
 
     def review(self, case: str, scope: str = "FULL") -> dict[str, Any]:
         result = subprocess.run(
-            [sys.executable, "-B", "infra/review.py", "--project", self.project, "--scope", scope],
+            [
+                sys.executable,
+                "-B",
+                "infra/review.py",
+                "--project",
+                self.project,
+                "--project-id",
+                "quiz",
+                "--scope",
+                scope,
+            ],
             cwd=ROOT,
             input=json.dumps(build(case)),
             capture_output=True,
@@ -38,7 +48,7 @@ class ImpactChecks(unittest.TestCase):
         return dict(report)
 
     def test_examples(self) -> None:
-        for case in json.loads((ROOT / "examples/cases.json").read_text(encoding="utf-8")):
+        for case in json.loads((ROOT / "examples/quiz/cases.json").read_text(encoding="utf-8")):
             with self.subTest(case=case["id"]):
                 report = self.review(case["id"])
                 self.assertEqual(report["verdict"], case["verdict"])

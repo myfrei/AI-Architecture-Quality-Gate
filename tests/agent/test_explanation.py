@@ -3,12 +3,13 @@
 import json
 import unittest
 from copy import deepcopy
+from dataclasses import replace
 from typing import Any
 from uuid import uuid4
 
-from tests.api.test_reports import _raw
+from tests.api.test_reports import MANIFEST, _raw
 
-from archguard.agent.explanation import prepare, render
+from archguard.agent import explanation
 from archguard.api.reports import report
 
 _CDC = {"code": "CAPTURE_OUTSIDE_ALLOWLIST", "facts": ["f1", "f2"]}
@@ -20,10 +21,42 @@ def _draft(*claims: object) -> str:
 
 
 def _public(case: str = "P01", scope: str = "FULL") -> dict[str, Any]:
-    return report(uuid4(), _raw(case, scope))
+    return report(uuid4(), _raw(case, scope), MANIFEST)
+
+
+def _roles(public: dict[str, Any]) -> frozenset[str]:
+    visible = MANIFEST.visible(public["scope"])
+    return frozenset(role for role, key in MANIFEST.roles.items() if key in visible)
+
+
+def prepare(public: dict[str, Any]) -> explanation.Prompt | None:
+    return explanation.prepare(public, visible_roles=_roles(public))
+
+
+def render(public: dict[str, Any], draft: str | None) -> dict[str, Any]:
+    return explanation.render(public, draft, visible_roles=_roles(public))
 
 
 class ExplanationTests(unittest.TestCase):
+    def test_team_socket_rule_depends_on_project_visibility(self) -> None:
+        project = replace(MANIFEST, config=deepcopy(MANIFEST.config))
+        project.sources["sockets"]["scope"] = "TEAM"
+        project.validate()
+        raw = {**_raw("P09", "FULL"), "scope": "TEAM", "context": []}
+        with self.assertRaisesRegex(ValueError, "INVALID_REPORT"):
+            report(uuid4(), raw, MANIFEST)
+        public = report(uuid4(), raw, project)
+        self.assertEqual(public["verdict"], "BLOCK")
+        self.assertIn("WebSocket", public["findings"][0]["reason"])
+        draft = _draft({"code": "BYPASS_GATEWAY", "facts": ["f1", "f2"]})
+        self.assertIsNone(prepare(public))
+        self.assertIs(render(public, draft), public)
+        visible = frozenset({"sockets"})
+        self.assertIsNotNone(explanation.prepare(public, visible_roles=visible))
+        result = explanation.render(public, draft, visible_roles=visible)
+        self.assertEqual(result["explanation_mode"], "MODEL")
+        self.assertIn("WS-01", result["findings"][0]["reason"])
+
     def test_scoped_prompts_omit_free_text_and_reset_aliases_per_invocation(self) -> None:
         full = _public()
         first = prepare(full)

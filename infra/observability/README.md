@@ -29,8 +29,7 @@ python3 infra/stack.py up "${profile[@]}"
 python3 infra/stack.py stop "${profile[@]}"
 python3 infra/stack.py up "${profile[@]}"
 python3 infra/stack.py check "${profile[@]}"
-python3 infra/access.py issue A --project "$project"
-python3 infra/access.py issue B --project "$project"
+python3 examples/quiz/demo.py --stack "$project" --issue
 python3 tests/api/check_api.py --project "$project" --port "$port" --publish-demo
 python3 tests/observability/check_observability.py --project "$project" --port "$port" --monitor-port "$monitor"
 ```
@@ -42,7 +41,7 @@ python3 tests/observability/check_observability.py --project "$project" --port "
 ## Разбор в браузере
 
 1. Откройте [ArchGuard](http://127.0.0.1:18094/) для пользователя A или B. Для оператора откройте [Grafana](http://127.0.0.1:16686/) в отдельном окне. Логин оператора — `operator`, пароль хранится в `monitor.password` рядом с ключами проекта. По умолчанию это `~/.config/archguard/quizmonitor/`. В контейнер Nginx передаётся только `monitor.htpasswd`. Пароль оператора и файлы доступа пользователей не взаимозаменяемы.
-2. Выберите период на панели и нажмите «Трассы Jaeger». Ссылка переносит начало и конец периода. Для конкретного запроса возьмите заголовок `X-Request-ID` **первого** `POST /v1/reviews`, уберите дефисы и откройте `/jaeger/trace/<id>` на порту оператора. Повторный POST и опрос результата получают собственные ID.
+2. Выберите период на панели и нажмите «Трассы Jaeger». Ссылка переносит начало и конец периода. Для конкретного запроса возьмите заголовок `X-Request-ID` **первого** `POST /v2/projects/{project_id}/reviews`, уберите дефисы и откройте `/jaeger/trace/<id>` на порту оператора. Повторный POST и опрос результата получают собственные ID.
 3. В трассе A найдите `verify` с исходом `retry` и следующий `retrieve`. Это уточнение обратного пути. В трассе B есть один цикл. Сравните `queue` и `execute`, затем время `generate`. При корректном ответе модели отчёт использует `MODEL`. Отклонённый черновик приводит к `guard=fallback` и шаблонному пояснению. При отключённой модели интервала `generate` нет.
 4. В [Prometheus](http://127.0.0.1:16686/prometheus/) проверьте `up{job="archguard"}`. Должны отвечать API и воркер. Для vLLM ожидается также `gpu`. Панель обновляется каждые пять секунд. Для скорости требуются как минимум две выборки и новые вызовы.
 

@@ -12,10 +12,10 @@ def main() -> None:
     from archguard.retrieval.impact import analyze
     from archguard.retrieval.reviewer import Reviewer
 
-    reviewer = Reviewer()
+    reviewer = Reviewer.active("quiz")
     decisions: list[dict[str, Any]] = []
     with connect("agent") as db:
-        original = store.load(db, "FULL")
+        original = store.load(db, "FULL", "quiz")
         view = graph.verified(original)
         if view != original:
             raise ValueError("Incomplete graph")
@@ -24,7 +24,7 @@ def main() -> None:
         paths = graph.routes(view, topics)
         for request in json.load(sys.stdin):
             fields, changes = verify_request(reviewer.manifest, request)
-            raw = analyze(reviewer.manifest, fields, changes, reviewer.actors, view, paths, [])
+            raw = analyze(reviewer.manifest, fields, changes, view, paths, [])
             decisions.append(
                 {
                     "verdict": raw["verdict"],
@@ -34,7 +34,7 @@ def main() -> None:
                     "rules": [f["rule"] for f in raw["findings"] if "rule" in f],
                 }
             )
-        if original != store.load(db, "FULL"):
+        if original != store.load(db, "FULL", "quiz"):
             raise ValueError("Published projection changed")
     facts = [
         {

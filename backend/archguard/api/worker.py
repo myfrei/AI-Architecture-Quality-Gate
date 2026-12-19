@@ -18,6 +18,7 @@ from archguard.agent.contracts import JOB_SECONDS, Outcome
 from archguard.agent.contracts import Job as Job
 from archguard.ingest.database import Database
 from archguard.ingest.models import digest
+from archguard.projects.registry import read
 from archguard.retrieval.models import Unavailable
 from archguard.retrieval.reviewer import Reviewer
 
@@ -32,7 +33,7 @@ READY = Path("/tmp/ready")
 
 def _authorized(db: Database, job: Job) -> Version | None:
     try:
-        actor = current(db, job.subject_id)
+        actor = current(db, job.subject_id, job.project_id)
         actor.require("review")
     except Fault as exc:
         if exc.status == 404:
@@ -40,7 +41,7 @@ def _authorized(db: Database, job: Job) -> Version | None:
         raise
     if (actor.epoch, actor.scope_id, actor.scope) != (job.epoch, job.scope_id, job.scope):
         return None
-    visible = version(db, actor.scope_id)
+    visible = version(db, actor.scope_id, job.project_id)
     if visible is None or not visible.matches(job.projection_id, job.approval_hash):
         return None
     return visible
@@ -50,8 +51,8 @@ def _release(db: Database, job: Job, status: str) -> None:
     db.execute("DELETE FROM review_input WHERE review_id=%s", (job.id,))
     db.execute(
         """INSERT INTO audit_event(project_id,review_id,actor_ref,action)
-           VALUES ('quiz',%s,%s,%s)""",
-        (job.id, job.subject_id, "review." + status.lower()),
+           VALUES (%s,%s,%s,%s)""",
+        (job.project_id, job.id, job.subject_id, "review." + status.lower()),
     )
 
 
@@ -75,15 +76,16 @@ def claim(db: Database) -> Job | None:
             """
             SELECT r.id,r.attempt,r.subject_id,r.scope_id,sc.label,r.acl_epoch,
                    r.projection_id,r.approval_hash,i.body,r.request_hash,
-                   s.expires_at<=clock_timestamp(),r.snapshot_id,snap.rule_hash,i.traceparent,
+                   s.expires_at<=clock_timestamp(),r.snapshot_id,k.rules_sha,i.traceparent,
                    greatest(0,extract(epoch FROM clock_timestamp()
-                       - coalesce(r.lease_until, r.created_at)))::double precision
+                       - coalesce(r.lease_until, r.created_at)))::double precision,r.project_id,snap.package_version
             FROM review r
             JOIN review_input i ON i.review_id=r.id
             JOIN review_session s ON s.id=r.session_id
             JOIN snapshot snap ON snap.id=r.snapshot_id AND snap.project_id=r.project_id
             JOIN scope sc ON sc.id=r.scope_id
-            WHERE r.project_id='quiz' AND
+            JOIN package k ON k.project_id=r.project_id AND k.version=snap.package_version
+            WHERE
               (r.status='QUEUED' OR (r.status='RUNNING' AND r.lease_until<=clock_timestamp()))
             ORDER BY r.created_at,r.id LIMIT 1 FOR UPDATE OF r SKIP LOCKED
             """
@@ -102,10 +104,16 @@ def claim(db: Database) -> Job | None:
             row[8],
             row[11],
             row[12],
+            project_id=row[15],
+            package_version=row[16],
             traceparent=row[13],
             queue_seconds=row[14],
         )
-        if job.attempt > 2 or digest(job.body) != row[9]:
+        if (
+            job.attempt > 2
+            or digest(job.body) != row[9]
+            or job.body.get("project_id") != job.project_id
+        ):
             status = "FAILED"
         elif row[10] or _authorized(db, job) is None:
             status = "STALE"
@@ -154,7 +162,8 @@ def _heartbeat(job: Job, stop: Event) -> None:
 
 def _attested(job: Job, visible: Version, raw: dict[str, Any]) -> bool:
     if (
-        raw["scope"] != job.scope
+        raw["project_id"] != job.project_id
+        or raw["scope"] != job.scope
         or raw["revision"] != visible.revision
         or raw["base_sha"] != job.body["base_sha"]
         or raw["head_sha"] != job.body["head_sha"]
@@ -266,13 +275,23 @@ def _check(db: Database, job: Job) -> None:
             raise Unavailable("STALE_PROJECTION")
 
 
-def _execute(db: Database, reviewer: "Agent", job: Job) -> str:
+def _execute(db: Database, reviewer: "Agent | None", job: Job) -> str:
     try:
         # The worker process runs the graph on its main thread. Keep persistence outside the alarm.
         timed = signal.getsignal(signal.SIGALRM) is _timeout
         if timed:
             signal.alarm(JOB_SECONDS)
         try:
+            if reviewer is None:
+                from archguard.agent.flow import Agent
+                from archguard.agent.generation import generate
+                from archguard.agent.tools import Tools
+
+                project = read(db, job.project_id, snapshot=job.snapshot_id)
+                reviewer = Agent(
+                    Tools(Reviewer(project)),
+                    generate if os.getenv("ARCHGUARD_GENERATION") == "local" else None,
+                )
             outcome = reviewer.review(job, lambda: _check(db, job))
         finally:
             if timed:
@@ -293,7 +312,7 @@ def _execute(db: Database, reviewer: "Agent", job: Job) -> str:
     return "stale" if row == ("STALE",) else "lost"
 
 
-def run_one(db: Database, reviewer: "Agent") -> bool:
+def run_one(db: Database, reviewer: "Agent | None" = None) -> bool:
     job = claim(db)
     if job is None:
         return False
@@ -314,20 +333,13 @@ def _timeout(signum: int, frame: FrameType | None) -> None:
 
 
 def main() -> None:
-    from archguard.agent.flow import Agent
-    from archguard.agent.generation import generate
-    from archguard.agent.tools import Tools
-
     telemetry.start("worker")
     signal.signal(signal.SIGALRM, _timeout)
-    reviewer = Agent(
-        Tools(Reviewer()), generate if os.getenv("ARCHGUARD_GENERATION") == "local" else None
-    )
     while True:
         try:
             with agent_db() as db:
                 while True:
-                    worked = run_one(db, reviewer)
+                    worked = run_one(db)
                     READY.touch()
                     if not worked:
                         time.sleep(0.5)

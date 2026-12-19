@@ -5,9 +5,8 @@ from typing import Any
 from unittest.mock import Mock
 from uuid import uuid4
 
-from examples.request import build
-from tests.quality.check_quality import change_topic, compare_path, controls, observation
-from tests.quality.score import (
+from examples.quiz.request import build
+from examples.quiz.score import (
     DOCUMENTS,
     FACTS,
     PATH,
@@ -19,9 +18,11 @@ from tests.quality.score import (
     score,
     target_hash,
 )
-from tests.retrieval.test_impact import ACTORS, MANIFEST
+from tests.quality.check_quality import change_topic, compare_path, controls, observation
+from tests.retrieval.test_impact import MANIFEST
 
 from archguard.api.reports import report
+from archguard.ingest.config import SOURCES
 from archguard.policy.engine import verify_request
 from archguard.retrieval.impact import analyze
 from archguard.retrieval.models import Fact, Projection, Routes
@@ -48,7 +49,17 @@ def sample() -> dict[str, Any]:
             True,
         )
         extraction.setdefault(DOCUMENTS[doc], {"facts": [], "warnings": 0})["facts"].append(key)
-    view = Projection("FULL", "test", "synthetic", "revision", 1, tuple(facts.values()))
+    view = Projection(
+        "FULL",
+        "test",
+        "synthetic",
+        "revision",
+        1,
+        tuple(facts.values()),
+        "quiz",
+        "quiz_full_v1",
+        frozenset(SOURCES),
+    )
     routes = Routes(((facts["F02"].id, facts["F04"].id), (facts["F03"].id, facts["F05"].id)), True)
     approved = {
         f.id: {
@@ -66,8 +77,8 @@ def sample() -> dict[str, Any]:
     rows = {}
     for case, label in labels().items():
         fields, changes = verify_request(MANIFEST, change_topic() if case == TOPIC else build(case))
-        result = analyze(MANIFEST, fields, changes, ACTORS, view, routes, [])
-        body = report(uuid4(), result)
+        result = analyze(MANIFEST, fields, changes, view, routes, [])
+        body = report(uuid4(), result, MANIFEST)
         links = {(body["review_id"], f.chunk_id): (f.id, f.chunk_id) for f in view.facts}
         decision = {
             "verdict": result["verdict"],

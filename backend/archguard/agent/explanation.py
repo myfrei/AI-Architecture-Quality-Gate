@@ -70,7 +70,9 @@ class _Claim:
     proof: str
 
 
-def _plan(public: dict[str, Any]) -> tuple[dict[str, str], list[_Claim]]:
+def _plan(
+    public: dict[str, Any], visible_roles: frozenset[str]
+) -> tuple[dict[str, str], list[_Claim]]:
     """Rebuild the admissible proof sets from the authorized report, never from a draft."""
     findings = public["findings"]
     full = public["scope"] == "FULL"
@@ -104,7 +106,7 @@ def _plan(public: dict[str, Any]) -> tuple[dict[str, str], list[_Claim]]:
         if (
             len(docs) != len(sources)
             or len({source["id"] for source in sources}) != len(sources)
-            or (not full and not docs.keys() <= {"adr-cdc", "ownership"})
+            or not docs.keys() <= visible_roles
         ):
             raise ValueError
         rule = None
@@ -158,9 +160,9 @@ def _plan(public: dict[str, Any]) -> tuple[dict[str, str], list[_Claim]]:
     return facts, claims
 
 
-def prepare(public: dict[str, Any]) -> Prompt | None:
+def prepare(public: dict[str, Any], *, visible_roles: frozenset[str]) -> Prompt | None:
     try:
-        facts, claims = _plan(public)
+        facts, claims = _plan(public, visible_roles)
     except (AttributeError, IndexError, KeyError, TypeError, ValueError):
         return None
     codes = {c.code: c.meaning for c in claims}
@@ -196,12 +198,14 @@ def prepare(public: dict[str, Any]) -> Prompt | None:
     return Prompt(_SYSTEM, json.dumps(content, ensure_ascii=False, separators=(",", ":")), schema)
 
 
-def render(public: dict[str, Any], draft: str | None) -> dict[str, Any]:
+def render(
+    public: dict[str, Any], draft: str | None, *, visible_roles: frozenset[str]
+) -> dict[str, Any]:
     """Accept an exact permutation of all claims or return the entire original template."""
     if not isinstance(draft, str) or not 0 < len(draft) <= _MAX_DRAFT:
         return public
     try:
-        _, claims = _plan(public)
+        _, claims = _plan(public, visible_roles)
         expected = {(c.code, frozenset(c.refs)): c for c in claims}
         data = STRICT_JSON.decode(draft)
         if not isinstance(data, dict) or data.keys() != {"explanation"}:

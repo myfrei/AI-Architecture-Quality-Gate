@@ -8,12 +8,15 @@ from uuid import UUID, uuid4, uuid5
 
 from psycopg.types.json import Jsonb
 
-from .batch import Rejected, candidate, policy, projection_manifest, validate
-from .config import MODEL_VERSION
+from archguard.projects.package import EXTRACTORS, Project
+from archguard.projects.registry import collections, read
+
+from .batch import Rejected, candidate, projection_manifest, validate
+from .config import MODEL_VERSION, SOURCES
 from .database import Database, connect, curator, documents, head, load_batch, scopes
 from .embeddings import Encoder
 from .indexes import publish_indexes
-from .models import Record, digest
+from .models import Record
 
 
 @dataclass
@@ -25,20 +28,47 @@ class Projection:
     rows: list[tuple[Record, str]]
 
 
-def build(db: Database, batch: dict[str, Any], ids: dict[str, UUID]) -> list[Projection]:
+def build(
+    db: Database, batch: dict[str, Any], ids: dict[str, UUID], project: Project
+) -> list[Projection]:
     encoder = Encoder()
     vectors: dict[str, list[float]] = {}
-    labels = scopes(db)
+    project_id = project.project_id
+    labels = scopes(db, project_id)
+    names = collections(db, project_id)
+    # An upgraded deployment may use the previous projection hash algorithm.
+    # Preserve the actual pointer if the newly computed visible inputs are identical.
+    prior_rows = db.execute(
+        """
+        SELECT sc.label,pr.revision,s.id,b.manifest
+        FROM project p JOIN snapshot s ON s.id=p.active_snapshot_id
+        JOIN ingest_batch b ON b.project_id=p.id AND b.id=s.batch_id
+        JOIN snapshot_projection sp ON sp.snapshot_id=s.id AND sp.project_id=p.id
+        JOIN projection pr ON pr.id=sp.projection_id
+        JOIN scope sc ON sc.id=sp.scope_id
+        WHERE p.id=%s
+    """,
+        (project_id,),
+    ).fetchall()
+    reusable = {}
+    if prior_rows:
+        old = read(db, project_id, snapshot=prior_rows[0][2])
+        reusable = {
+            label: (projection_manifest(data, label, old)[0], rev)
+            for label, rev, _, data in prior_rows
+        }
     views = []
     for label in ("TEAM", "FULL"):
-        revision, docs = projection_manifest(batch, label)
+        revision, docs = projection_manifest(batch, label, project)
+        if label in reusable and reusable[label][0] == revision:
+            revision = reusable[label][1]
         scope = labels[label]
         prior = db.execute(
             """
             SELECT id,manifest_hash FROM projection
-            WHERE project_id='quiz' AND scope_id=%s AND revision=%s
+            WHERE project_id=%s AND scope_id=%s AND revision=%s
         """,
-            (scope, revision),
+            (project_id, scope, revision),
         ).fetchone()
         if prior and prior[1] != revision:
             raise Rejected("PROJECTION_HASH_MISMATCH")
@@ -46,7 +76,7 @@ def build(db: Database, batch: dict[str, Any], ids: dict[str, UUID]) -> list[Pro
         view = Projection(pid, scope, revision, prior is not None, [])
         for key, doc in docs.items():
             for n, row in enumerate(doc["rows"]):
-                fact = candidate(row["fact"], key)
+                fact = candidate(row["fact"], EXTRACTORS[project.sources[key]["extractor"]])
                 if fact.text not in vectors:
                     vectors[fact.text] = encoder.passage(fact.text)
                 record = Record(
@@ -58,20 +88,30 @@ def build(db: Database, batch: dict[str, Any], ids: dict[str, UUID]) -> list[Pro
                 )
                 view.rows.append((record, row["crop_hash"]))
         publish_indexes(
-            label, str(scope), str(pid), [r for r, _ in view.rows], verify_only=view.exists
+            project_id,
+            names[label],
+            label,
+            str(scope),
+            str(pid),
+            [r for r, _ in view.rows],
+            allowed={
+                str(ids[key]): SOURCES[EXTRACTORS[s["extractor"]]][1]
+                for key, s in project.visible(label).items()
+            },
+            verify_only=view.exists,
         )
         views.append(view)
     return views
 
 
-def persist(db: Database, view: Projection, actor: UUID) -> None:
+def persist(db: Database, view: Projection, actor: UUID, project_id: str) -> None:
     if not view.exists:
         db.execute(
             """
             INSERT INTO projection(id,project_id,scope_id,revision,manifest_hash)
-            VALUES (%s,'quiz',%s,%s,%s)
+            VALUES (%s,%s,%s,%s,%s)
         """,
-            (view.id, view.scope_id, view.revision, view.revision),
+            (view.id, project_id, view.scope_id, view.revision, view.revision),
         )
     expected = {}
     for record, crop in view.rows:
@@ -98,10 +138,11 @@ def persist(db: Database, view: Projection, actor: UUID) -> None:
             """
             INSERT INTO chunk(id,project_id,scope_id,projection_id,document_id,page,bbox,text_hash,
                               crop_hash,extracted_text,cell_boxes)
-            VALUES (%s,'quiz',%s,%s,%s,%s,%s,%s,%s,%s,%s)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
         """,
             (
                 record.chunk_id,
+                project_id,
                 view.scope_id,
                 view.id,
                 record.document_id,
@@ -164,19 +205,21 @@ def activate(
     previous: str | None,
     actor: UUID,
     views: list[Projection],
+    project: Project,
     authorize: Callable[[Database], None] | None = None,
 ) -> None:
     with db.transaction():
-        if curator(db) != actor or len(views) != 2:
+        project_id = project.project_id
+        if curator(db, project_id, actor) != actor or len(views) != 2:
             raise Rejected("PUBLISH_NOT_AUTHORIZED")
         for view in views:
-            persist(db, view, actor)
+            persist(db, view, actor, project_id)
             db.execute(
                 """
                 INSERT INTO snapshot_projection(project_id,snapshot_id,scope_id,projection_id)
-                VALUES ('quiz',%s,%s,%s)
+                VALUES (%s,%s,%s,%s)
             """,
-                (snapshot, view.scope_id, view.id),
+                (project_id, snapshot, view.scope_id, view.id),
             )
         if authorize is not None:
             authorize(db)
@@ -190,73 +233,96 @@ def activate(
         switched = db.execute(
             """
             UPDATE project SET active_snapshot_id=%s
-            WHERE id='quiz' AND active_snapshot_id IS NOT DISTINCT FROM %s
+            WHERE id=%s AND draft_version=%s AND active_snapshot_id IS NOT DISTINCT FROM %s
         """,
-            (snapshot, previous),
+            (snapshot, project_id, project.version, previous),
         )
         if changed.rowcount != 1 or switched.rowcount != 1:
             raise Rejected("STALE_SNAPSHOT")
         db.execute(
             """
-            INSERT INTO audit_event(project_id,actor_ref,action) VALUES ('quiz',%s,'snapshot.publish')
+            INSERT INTO audit_event(project_id,actor_ref,action) VALUES (%s,%s,'snapshot.publish')
         """,
-            (actor,),
+            (project_id, actor),
         )
 
 
-def _claim(db: Database, pending: UUID, batch_id: str, previous: str | None) -> tuple[Any, ...]:
+def _claim(
+    db: Database, project_id: str, pending: UUID, batch_id: str, previous: str | None
+) -> tuple[Any, ...]:
     # The session lock dies with the worker. A replacement builds fresh index
     # identities for the reserved snapshot without adopting partial writes.
     row = db.execute(
         """
         UPDATE snapshot SET publish_attempt=publish_attempt+1
-        WHERE project_id='quiz' AND id=%s AND publication_epoch IS NOT NULL
+        WHERE project_id=%s AND id=%s AND publication_epoch IS NOT NULL
           AND status='BUILDING' AND publish_attempt<2 AND batch_id=%s
           AND previous_id IS NOT DISTINCT FROM %s
         RETURNING confirmed_by,rule_hash,model_version,manifest_hash
     """,
-        (pending, batch_id, previous),
+        (project_id, pending, batch_id, previous),
     ).fetchone()
     if row is None:
         db.execute(
             """
             UPDATE snapshot SET status='FAILED'
-            WHERE id=%s AND status='BUILDING' AND publish_attempt=2
+            WHERE project_id=%s AND id=%s AND status='BUILDING' AND publish_attempt=2
         """,
-            (pending,),
+            (
+                project_id,
+                pending,
+            ),
         )
         raise Rejected("STALE_SNAPSHOT")
     return row
 
 
 def _reserve_cli(
-    db: Database, batch_id: str, previous: str | None, rule_hash: str, actor: UUID
+    db: Database, batch_id: str, previous: str | None, rule_hash: str, actor: UUID, project: Project
 ) -> UUID:
-    if db.execute("""
-        SELECT 1 FROM snapshot WHERE project_id='quiz' AND status='BUILDING'
+    project_id = project.project_id
+    if db.execute(
+        """
+        SELECT 1 FROM snapshot WHERE project_id=%s AND status='BUILDING'
             AND publication_epoch IS NOT NULL
-    """).fetchone():
+    """,
+        (project_id,),
+    ).fetchone():
         raise Rejected("PUBLISH_BUSY")
     snapshot = uuid4()
     with db.transaction():
         # Only abandoned CLI attempts can be retired under this lock.
-        db.execute("""
+        db.execute(
+            """
             UPDATE snapshot SET status='FAILED'
-            WHERE project_id='quiz' AND status='BUILDING'
+            WHERE project_id=%s AND status='BUILDING'
               AND batch_id IS NOT NULL AND publication_epoch IS NULL
-        """)
+        """,
+            (project_id,),
+        )
         db.execute(
             """
             INSERT INTO snapshot(id,project_id,previous_id,manifest_hash,rule_hash,model_version,
-                                 batch_id,confirmed_by)
-            VALUES (%s,'quiz',%s,%s,%s,%s,%s,%s)
+                                 batch_id,confirmed_by,package_version)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
         """,
-            (snapshot, previous, batch_id, rule_hash, MODEL_VERSION, batch_id, actor),
+            (
+                snapshot,
+                project_id,
+                previous,
+                batch_id,
+                rule_hash,
+                MODEL_VERSION,
+                batch_id,
+                actor,
+                project.version,
+            ),
         )
     return snapshot
 
 
 def publish(
+    project_id: str,
     batch_id: str,
     previous: str | None,
     *,
@@ -266,38 +332,42 @@ def publish(
     # The session lock covers both remote indexes. Closing the connection always releases it.
     with connect("ingest") as db:
         lock = db.execute(
-            "SELECT pg_try_advisory_lock(hashtextextended('quiz.publish',0))"
+            "SELECT pg_try_advisory_lock(hashtextextended(%s,0))", (project_id + ".publish",)
         ).fetchone()
         if not lock or not lock[0]:
             raise Rejected("PUBLISH_BUSY")
         if pending is not None and authorize is None:
             raise Rejected("PUBLISH_NOT_AUTHORIZED")
-        reserved = _claim(db, pending, batch_id, previous) if pending else None
+        reserved = _claim(db, project_id, pending, batch_id, previous) if pending else None
         snapshot = pending
         try:
             if authorize is not None:
                 authorize(db)
-            actor = curator(db)
-            batch = load_batch(db, batch_id)
-            rule_hash = digest(batch["policy"])
+            project = read(db, project_id, draft=True)
+            actor = curator(db, project_id, reserved[0] if reserved else None)
+            batch = load_batch(db, batch_id, project_id)
+            rule_hash = project.rules_sha
             if reserved and reserved != (actor, rule_hash, MODEL_VERSION, batch_id):
                 raise Rejected("STALE_BATCH")
-            validate(batch, policy())
-            ids = documents(db, batch)
-            current = head(db)
+            validate(batch, project)
+            ids = documents(db, batch, project_id)
+            current = head(db, project_id)
             if snapshot is None and current["batch"] == batch_id:
                 return current
             if current["snapshot"] != previous:
                 raise Rejected("STALE_SNAPSHOT")
             if snapshot is None:
-                snapshot = _reserve_cli(db, batch_id, previous, rule_hash, actor)
-            views = build(db, batch, ids)
-            activate(db, snapshot, previous, actor, views, authorize)
+                snapshot = _reserve_cli(db, batch_id, previous, rule_hash, actor, project)
+            views = build(db, batch, ids, project)
+            activate(db, snapshot, previous, actor, views, project, authorize)
         except Exception:
             if snapshot is not None:
                 db.execute(
-                    "UPDATE snapshot SET status='FAILED' WHERE id=%s AND status='BUILDING'",
-                    (snapshot,),
+                    "UPDATE snapshot SET status='FAILED' WHERE project_id=%s AND id=%s AND status='BUILDING'",
+                    (
+                        project_id,
+                        snapshot,
+                    ),
                 )
             raise
-        return head(db)
+        return head(db, project_id)

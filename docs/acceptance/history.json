@@ -1,0 +1,68 @@
+{
+  "legacy": {
+    "review": {
+      "count": 18,
+      "md5": "632abc94bbf284b685bf0d7f0a53e84b"
+    },
+    "review_output": {
+      "count": 18,
+      "md5": "cc0d2a0e27855ae9dc029e1f16258220"
+    },
+    "projection": {
+      "count": 2,
+      "md5": "30842ade904d7a3456c7a5a0990bd57b"
+    },
+    "active_evidence": {
+      "count": 15,
+      "md5": "f131c1e074aba50a8e4104d0f2f01761"
+    },
+    "membership": {
+      "count": 2,
+      "md5": "7bb5d24f4a01d6b3a665ee7026e63493"
+    }
+  },
+  "schema_008": {
+    "review": {
+      "count": 18,
+      "md5": "632abc94bbf284b685bf0d7f0a53e84b"
+    },
+    "review_output": {
+      "count": 18,
+      "md5": "cc0d2a0e27855ae9dc029e1f16258220"
+    },
+    "projection": {
+      "count": 2,
+      "md5": "30842ade904d7a3456c7a5a0990bd57b"
+    },
+    "active_evidence": {
+      "count": 15,
+      "md5": "f131c1e074aba50a8e4104d0f2f01761"
+    },
+    "membership": {
+      "count": 2,
+      "md5": "7bb5d24f4a01d6b3a665ee7026e63493"
+    }
+  },
+  "adopted": {
+    "review": {
+      "count": 18,
+      "md5": "632abc94bbf284b685bf0d7f0a53e84b"
+    },
+    "review_output": {
+      "count": 18,
+      "md5": "cc0d2a0e27855ae9dc029e1f16258220"
+    },
+    "projection": {
+      "count": 2,
+      "md5": "30842ade904d7a3456c7a5a0990bd57b"
+    },
+    "active_evidence": {
+      "count": 15,
+      "md5": "f131c1e074aba50a8e4104d0f2f01761"
+    },
+    "membership": {
+      "count": 2,
+      "md5": "7bb5d24f4a01d6b3a665ee7026e63493"
+    }
+  }
+}

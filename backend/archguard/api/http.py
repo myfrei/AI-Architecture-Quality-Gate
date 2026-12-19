@@ -1,10 +1,9 @@
 """HTTP boundary. No request-derived identity, raw decoder errors or internal reports."""
 
 import hashlib
+import os
 import re
 from collections.abc import Callable
-from functools import lru_cache
-from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -18,15 +17,15 @@ from starlette.types import Message
 
 from archguard import telemetry
 from archguard.ingest.batch import OBJECTS, PNG, Rejected
-from archguard.ingest.config import MAX_BYTES, SOURCES
+from archguard.ingest.config import MAX_BYTES
 from archguard.ingest.database import Database, connect
 from archguard.json_input import STRICT_JSON
-from archguard.policy import InvalidInput, TrustedManifest
-from archguard.policy.engine import verify_request
-from archguard.policy.manifest import MAX_MANIFEST_BYTES
+from archguard.policy import InvalidInput
+from archguard.projects import registry
+from archguard.projects.package import EXTRACTORS, ID
 
 from . import decoder, imports, reviews, workspace
-from .access import Fault, Principal, authenticate, token_digest
+from .access import Fault, Principal, authenticate, projects, token_digest
 
 app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, redirect_slashes=False)
 _MAX_JSON = 512 * 1024
@@ -44,23 +43,28 @@ def _uuid(text: str) -> UUID:
         raise Fault(404, "NOT_FOUND") from None
 
 
-def _actor(digest: str) -> Principal:
+def _actor(digest: str, project_id: str) -> Principal:
     with connect("api") as db, db.transaction():
-        return authenticate(db, digest)
+        return authenticate(db, digest, project_id)
 
 
 def _authorized(request: Request, action: Action) -> Response:
     with connect("api") as db, db.transaction():
-        actor = authenticate(db, request.state.digest)
+        actor = authenticate(db, request.state.digest, request.state.actor.project_id)
         if actor != request.state.actor:
             raise Fault(404, "NOT_FOUND")
         response = action(db, actor)
         db.execute(
             """
             INSERT INTO audit_event(project_id,actor_ref,action,trace_id)
-            VALUES ('quiz',%s,%s,%s)
+            VALUES (%s,%s,%s,%s)
         """,
-            (actor.subject_id, request.scope["endpoint"].__name__, request.state.trace_id),
+            (
+                actor.project_id,
+                actor.subject_id,
+                request.scope["endpoint"].__name__,
+                request.state.trace_id,
+            ),
         )
         return response
 
@@ -71,8 +75,8 @@ def _record_denial(actor: Principal, trace_id: str) -> None:
         with connect("api") as db:
             db.execute(
                 """INSERT INTO audit_event(project_id,actor_ref,action,trace_id)
-                   VALUES ('quiz',%s,'access.denied',%s)""",
-                (actor.subject_id, trace_id),
+                   VALUES (%s,%s,'access.denied',%s)""",
+                (actor.project_id, actor.subject_id, trace_id),
             )
     except (OSError, psycopg.Error):
         # Audit availability must not change the public response to a denied read.
@@ -90,7 +94,7 @@ def _failure(exc: Fault, request_id: str) -> Response:
 async def boundary(request: Request, call_next: Callable[..., Any]) -> Response:
     correlation = uuid4()
     request.state.trace_id = correlation.hex
-    if request.method == "POST" and request.scope["path"] == "/v1/reviews":
+    if request.method == "POST" and request.scope["path"].endswith("/reviews"):
         with telemetry.admission(correlation.int) as span:
             request.state.traceparent = span.parent
             response = await _dispatch(request, call_next, correlation)
@@ -104,7 +108,19 @@ async def _dispatch(request: Request, call_next: Callable[..., Any], correlation
     try:
         digest = token_digest(request.headers.getlist("authorization"))
         request.state.digest = digest
-        request.state.actor = await run_in_threadpool(_actor, digest)
+        if request.scope["path"] != "/v2/projects":
+            route = re.match(r"/v2/projects/(" + ID + r")/", request.scope["path"])
+            request.state.legacy = request.scope["path"].startswith("/v1/")
+            project_id = (
+                route[1]
+                if route
+                else os.getenv("ARCHGUARD_V1_PROJECT", "")
+                if request.state.legacy
+                else ""
+            )
+            if not re.fullmatch(ID, project_id):
+                raise Fault(404, "NOT_FOUND")
+            request.state.actor = await run_in_threadpool(_actor, digest, project_id)
         response: Response = await call_next(request)
         if response.status_code in {404, 405}:
             response = _failure(Fault(404, "NOT_FOUND"), request_id)
@@ -146,66 +162,62 @@ async def _json(request: Request) -> dict[str, Any]:
         raise Fault(422, "INVALID_INPUT") from None
 
 
-def _quiz(body: dict[str, Any]) -> None:
+def _project(request: Request, body: dict[str, Any]) -> None:
     if not isinstance(body.get("project_id"), str):
         raise Fault(422, "INVALID_INPUT")
-    if body["project_id"] != "quiz":
+    if body["project_id"] != request.state.actor.project_id:
         raise Fault(404, "NOT_FOUND")
 
 
-@lru_cache(maxsize=1)
-def _manifest() -> TrustedManifest:
-    with Path("/app/quiz.json").open("rb") as stream:
-        raw = stream.read(MAX_MANIFEST_BYTES + 1)
-    if len(raw) > MAX_MANIFEST_BYTES:
-        raise Fault(503, "UNAVAILABLE")
-    return TrustedManifest.from_dict(STRICT_JSON.decode(raw.decode()))
+@app.get("/v2/projects")
+def get_projects(request: Request) -> Response:
+    with connect("api") as db, db.transaction():
+        return JSONResponse({"projects": projects(db, request.state.digest)})
 
 
+@app.get("/v2/projects/{project_id}/workspace")
 @app.get("/v1/workspace")
 async def get_workspace(request: Request) -> Response:
     def read(db: Database, actor: Principal) -> Response:
-        return JSONResponse(workspace.read(db, actor))
+        return JSONResponse(workspace.read(db, actor, legacy=request.state.legacy))
 
     return await run_in_threadpool(_authorized, request, read)
 
 
-@lru_cache(maxsize=1)
-def _examples() -> dict[str, list[dict[str, Any]]]:
-    # Only the bundled fixtures are shared. Access is checked on every response.
-    try:
-        catalog = STRICT_JSON.decode(Path("/app/requests.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        raise Fault(503, "UNAVAILABLE") from None
-    return workspace.examples(_manifest(), catalog)
-
-
+@app.get("/v2/projects/{project_id}/examples")
 @app.get("/v1/examples")
 async def get_examples(request: Request) -> Response:
     def read(db: Database, actor: Principal) -> Response:
         actor.require("review")
-        return JSONResponse(_examples())
+        try:
+            project = registry.read(db, actor.project_id)
+        except registry.Unregistered as exc:
+            if str(exc) != "NO_PACKAGE":
+                raise
+            return JSONResponse({"examples": []})
+        return JSONResponse(workspace.examples(project, legacy=request.state.legacy))
 
     return await run_in_threadpool(_authorized, request, read)
 
 
+@app.post("/v2/projects/{project_id}/reviews")
 @app.post("/v1/reviews")
 async def submit_review(request: Request) -> Response:
     keys = request.headers.getlist("idempotency-key")
     if len(keys) != 1 or not re.fullmatch(r"[!-~]{8,128}", keys[0]):
         raise Fault(422, "INVALID_INPUT")
     body = await _json(request)
-    _quiz(body)
-    fields, _ = verify_request(_manifest(), body)
+    _project(request, body)
 
     def submit(db: Database, actor: Principal) -> Response:
         actor.require("review")
-        status, data = reviews.submit(db, actor, keys[0], fields, request.state.traceparent)
+        status, data = reviews.submit(db, actor, keys[0], body, request.state.traceparent)
         return JSONResponse(data, status_code=status)
 
     return await run_in_threadpool(_authorized, request, submit)
 
 
+@app.get("/v2/projects/{project_id}/reviews/{review_id}")
 @app.get("/v1/reviews/{review_id}")
 async def get_review(request: Request, review_id: str) -> Response:
     uid = _uuid(review_id)
@@ -235,22 +247,20 @@ async def _upload(request: Request) -> tuple[str, str, int, bytes]:
                 "revision",
             }:
                 raise ValueError
-            _quiz(dict(fields))
+            _project(request, dict(fields))
             file, key, scope, revision = (
                 fields[k] for k in ("file", "doc_key", "scope_id", "revision")
             )
             if (
                 not isinstance(file, UploadFile)
                 or not isinstance(key, str)
-                or key not in SOURCES
+                or not re.fullmatch(ID, key)
                 or not isinstance(scope, str)
                 or not isinstance(revision, str)
                 or not re.fullmatch("[1-9][0-9]{0,9}", revision)
                 or int(revision) > 2147483647
             ):
                 raise ValueError
-            if SOURCES[key][0] != scope:
-                raise Fault(404, "NOT_FOUND")
             raw = await file.read(MAX_BYTES + 1)
             if len(raw) > MAX_BYTES:
                 raise Fault(413, "REJECTED")
@@ -269,20 +279,63 @@ def _curator(actor: Principal, capability: str) -> None:
         raise Fault(404, "NOT_FOUND")
 
 
+def _source(
+    request: Request, key: str, scope: str | None, raw: bytes | None, version: object
+) -> tuple[str, str, bytes]:
+    with connect("api") as db, db.transaction():
+        actor = authenticate(db, request.state.digest, request.state.actor.project_id)
+        if actor != request.state.actor:
+            raise Fault(404, "NOT_FOUND")
+        _curator(actor, "import")
+        p = registry.read(db, actor.project_id, draft=True)
+        s = p.sources.get(key)
+        if not s or (scope is not None and scope != s["scope"]):
+            raise Fault(404, "NOT_FOUND")
+        if raw is None:
+            if p.version != version:
+                raise Fault(409, "STALE")
+            row = db.execute(
+                "SELECT content FROM package_file WHERE project_id=%s AND version=%s AND source_key=%s",
+                (actor.project_id, p.version, key),
+            ).fetchone()
+            if not row:
+                raise Fault(503, "UNAVAILABLE")
+            raw = bytes(row[0])
+        if hashlib.sha256(raw).hexdigest() != p.hashes[key]:
+            raise Fault(422, "INVALID_INPUT")
+        return EXTRACTORS[s["extractor"]], s["scope"], raw
+
+
+@app.post("/v2/projects/{project_id}/imports")
 @app.post("/v1/imports")
 async def submit_import(request: Request) -> Response:
     _curator(request.state.actor, "import")
-    key, scope, revision, raw = await _upload(request)
-    extracted = await run_in_threadpool(decoder.decode, key, raw)
+    if request.headers.get("content-type", "").split(";")[0] == "application/json":
+        body = await _json(request)
+        _project(request, body)
+        if (
+            body.keys() != {"project_id", "doc_key", "revision", "version"}
+            or not isinstance(body["doc_key"], str)
+            or type(body["revision"]) is not int
+        ):
+            raise Fault(422, "INVALID_INPUT")
+        key, revision = body["doc_key"], body["revision"]
+        scope, raw, version = None, None, body["version"]
+    else:
+        key, scope, revision, raw = await _upload(request)
+        version = None
+    role, label, content = await run_in_threadpool(_source, request, key, scope, raw, version)
+    extracted = await run_in_threadpool(decoder.decode, role, content)
 
     def submit(db: Database, actor: Principal) -> Response:
         _curator(actor, "import")
-        result = imports.submit(db, actor, key, scope, revision, raw, extracted)
+        result = imports.submit(db, actor, key, label, revision, content, extracted)
         return JSONResponse(result, status_code=202)
 
     return await run_in_threadpool(_authorized, request, submit)
 
 
+@app.get("/v2/projects/{project_id}/imports/{import_id}")
 @app.get("/v1/imports/{import_id}")
 async def get_import(request: Request, import_id: str) -> Response:
     uid = _uuid(import_id)
@@ -294,19 +347,23 @@ async def get_import(request: Request, import_id: str) -> Response:
     return await run_in_threadpool(_authorized, request, read)
 
 
+@app.post("/v2/projects/{project_id}/snapshots")
 @app.post("/v1/snapshots")
 async def publish_snapshot(request: Request) -> Response:
     _curator(request.state.actor, "publish")
     body = await _json(request)
-    _quiz(body)
+    _project(request, body)
 
     def submit(db: Database, actor: Principal) -> Response:
         _curator(actor, "publish")
+        if request.state.legacy and body.get("ruleset") == actor.project_id + "-v1":
+            body["ruleset"] = registry.read(db, actor.project_id, draft=True).version
         return JSONResponse(imports.snapshot(db, actor, body), status_code=202)
 
     return await run_in_threadpool(_authorized, request, submit)
 
 
+@app.get("/v2/projects/{project_id}/snapshots/{snapshot_id}")
 @app.get("/v1/snapshots/{snapshot_id}")
 async def get_snapshot(request: Request, snapshot_id: str) -> Response:
     uid = _uuid(snapshot_id)
@@ -331,6 +388,7 @@ def crop(key: str) -> bytes:
     return raw
 
 
+@app.get("/v2/projects/{project_id}/evidence/{evidence_id}")
 @app.get("/v1/evidence/{evidence_id}")
 async def get_evidence(request: Request, evidence_id: str) -> Response:
     uid = _uuid(evidence_id)

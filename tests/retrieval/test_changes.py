@@ -27,7 +27,18 @@ def check(
     owners: dict[str, tuple[str, ...]] = OWNERS,
 ) -> ServiceCheck:
     change = FileChange(path, before, after, tuple(range(1, after.count("\n") + 2)), (1,))
-    return analyze_service(change, scope=scope, actors=actors, owners=owners, gateway=gateway)
+    bindings = {
+        f"services/{key}/{suffix}": (code, value)
+        for key, value in actors.items()
+        for suffix, code in (("update.sql", "DB-01"), ("routes.json", "WS-01"))
+    }
+    return analyze_service(
+        change,
+        binding=bindings.get(path),
+        owners=owners,
+        gateway=gateway,
+        visible=scope == "FULL" or (scope == "TEAM" and path.endswith("/update.sql")),
+    )
 
 
 class ChangeTests(unittest.TestCase):
@@ -40,7 +51,7 @@ class ChangeTests(unittest.TestCase):
         self.assertGreater(issue.line, 0)
 
     def test_quiz_service_examples(self) -> None:
-        root = Path(__file__).resolve().parents[2] / "examples"
+        root = Path(__file__).resolve().parents[2] / "examples/quiz"
         base = json.loads((root / "quiz.json").read_text(encoding="utf-8"))["base_files"]
         cases = json.loads((root / "cases.json").read_text(encoding="utf-8"))
         count = 0

@@ -21,8 +21,7 @@ python3 infra/stack.py prepare --llm gguf
 ```bash
 python3 infra/stack.py up --llm gguf --project "$project" --port "$port"
 python3 infra/stack.py check --llm gguf --project "$project" --port "$port"
-python3 infra/access.py issue A --project "$project"
-python3 infra/access.py issue B --project "$project"
+python3 examples/quiz/demo.py --stack "$project" --issue
 ```
 
 Только на пустом тестовом стенде выполните автоматическое подтверждение пяти эталонных документов. При уже опубликованном учебном наборе опустите `--publish-demo`. Для собственных редакций требуется [ручная сверка куратором](../api/README.md#публикация-куратором).

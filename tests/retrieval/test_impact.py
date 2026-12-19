@@ -6,17 +6,19 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-from examples.request import build
+from examples.quiz.request import build
+from tests.projects.fixtures import demo
 
-from archguard.policy import TrustedManifest, manifest_sha
+from archguard.ingest.config import SOURCES
+from archguard.policy import manifest_sha
 from archguard.policy.engine import verify_request
+from archguard.projects.package import Project
 from archguard.retrieval import graph
 from archguard.retrieval.impact import analyze
 from archguard.retrieval.models import Fact, Projection, Routes, Unavailable
 
-HERE = Path(__file__).resolve().parents[2] / "examples"
-MANIFEST = TrustedManifest.from_dict(json.loads((HERE / "quiz.json").read_text()))
-ACTORS = json.loads((HERE / "services.json").read_text())
+HERE = Path(__file__).resolve().parents[2] / "examples/quiz"
+MANIFEST = demo()
 ADR = Fact(
     "1",
     "c1",
@@ -65,8 +67,28 @@ WRITE = Fact(
     1,
     True,
 )
-FULL = Projection("FULL", "fs", "fp", "full-v1", 1, (ADR, SUB, WRITE))
-TEAM = Projection("TEAM", "ts", "tp", "team-v1", 1, (ADR,))
+FULL = Projection(
+    "FULL",
+    "fs",
+    "fp",
+    "full-v1",
+    1,
+    (ADR, SUB, WRITE),
+    "quiz",
+    "quiz_full_v1",
+    frozenset(SOURCES),
+)
+TEAM = Projection(
+    "TEAM",
+    "ts",
+    "tp",
+    "team-v1",
+    1,
+    (ADR,),
+    "quiz",
+    "quiz_team_v1",
+    frozenset({"adr-cdc", "ownership"}),
+)
 NO_ROUTES = Routes()
 
 
@@ -74,11 +96,11 @@ def check(
     case: str, view: Projection = FULL, paths: Routes = NO_ROUTES, ranked: tuple[str, ...] = ()
 ) -> dict[str, Any]:
     fields, changes = verify_request(MANIFEST, build(case))
-    return analyze(MANIFEST, fields, changes, ACTORS, view, paths, list(ranked))
+    return analyze(MANIFEST, fields, changes, view, paths, list(ranked))
 
 
 def update(
-    manifest: TrustedManifest, updates: dict[str, str], view: Projection, paths: Routes
+    manifest: Project, updates: dict[str, str], view: Projection, paths: Routes
 ) -> dict[str, Any]:
     diff = "".join(
         line
@@ -99,7 +121,7 @@ def update(
         ),
     }
     fields, changes = verify_request(manifest, data)
-    return analyze(manifest, fields, changes, ACTORS, view, paths, [])
+    return analyze(manifest, fields, changes, view, paths, [])
 
 
 class ImpactTests(unittest.TestCase):

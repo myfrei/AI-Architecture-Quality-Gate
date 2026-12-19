@@ -4,7 +4,7 @@ from pathlib import Path
 
 from archguard.policy import InvalidInput, TrustedManifest, evaluate, manifest_sha
 
-EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples/quiz"
 
 
 class ManifestTests(unittest.TestCase):

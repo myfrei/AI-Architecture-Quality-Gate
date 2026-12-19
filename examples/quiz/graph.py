@@ -9,8 +9,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from examples.quiz.score import FACTS
 from tests.quality.check_quality import probe
-from tests.quality.score import FACTS
 
 ROOT = Path(__file__).resolve().parents[2]
 ROUTES = [["F02", "F04"], ["F03", "F05"]]
@@ -23,7 +23,7 @@ def read_routes(labels: dict[str, Any]) -> list[list[str]]:
 
     expected = {tuple(fields): alias for alias, fields in labels.items()}
     with connect("agent") as db:
-        active = store.load(db, "FULL")
+        active = store.load(db, "FULL", "quiz")
         view = graph.verified(active)
         if view.scope != "FULL" or view != active:
             raise ValueError("Incomplete graph")
@@ -35,7 +35,7 @@ def read_routes(labels: dict[str, Any]) -> list[list[str]]:
             raise ValueError("Unexpected Quiz registry")
         topics = sorted(f.subject for f in view.document("connector-table"))
         paths = graph.routes(view, topics)
-        if not paths.complete or active != store.load(db, "FULL"):
+        if not paths.complete or active != store.load(db, "FULL", "quiz"):
             raise ValueError("Incomplete or changed snapshot")
         return sorted([aliases[a], aliases[b]] for a, b in paths.paths)
 

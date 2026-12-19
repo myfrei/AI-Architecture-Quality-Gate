@@ -6,15 +6,17 @@ from dataclasses import asdict, replace
 from unittest.mock import MagicMock, Mock, patch
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
-from examples.request import build
+from examples.quiz.request import build
 
 from archguard.agent.contracts import Job
 from archguard.ingest.batch import projection_manifest
+from archguard.ingest.config import SOURCES
 from archguard.retrieval.models import Fact, Projection
 
 try:
-    from tests.agent.test_tools import ADR, HERE, SUB, WRITE
+    from tests.agent.test_tools import ADR, SUB, WRITE
     from tests.ingest.test_batch import RULE
+    from tests.projects.fixtures import demo
 
     from archguard.agent import tools
     from archguard.agent.flow import Agent
@@ -36,6 +38,7 @@ def _projection(scope: str, *facts: Fact) -> Projection:
     revision, visible = projection_manifest(
         {"documents": {k: [asdict(f) for f in rows] for k, rows in docs.items()}, "policy": RULE},
         scope,
+        demo(),
     )
     pid = uuid5(NAMESPACE_URL, revision)
     rows = tuple(
@@ -47,12 +50,22 @@ def _projection(scope: str, *facts: Fact) -> Projection:
         for doc in visible
         for i, f in enumerate(docs[doc])
     )
-    return Projection(scope, str(uuid5(NAMESPACE_URL, scope)), str(pid), revision, 1, rows)
+    return Projection(
+        scope,
+        str(uuid5(NAMESPACE_URL, scope)),
+        str(pid),
+        revision,
+        1,
+        rows,
+        "quiz",
+        "quiz_" + scope.lower() + "_v1",
+        frozenset(k for k, (label, _) in SOURCES.items() if scope == "FULL" or label == "TEAM"),
+    )
 
 
 class ReviewBoundaries(unittest.TestCase):
     def setUp(self) -> None:
-        self.reviewer = Reviewer(HERE)
+        self.reviewer = Reviewer(demo())
         rank = Mock(side_effect=lambda _, rows: list(rows))
         self.reviewer.__dict__.update(encoder=Mock(), reranker=Mock(rank=rank))
         self.model = Mock(return_value=None)
@@ -94,6 +107,8 @@ class ReviewBoundaries(unittest.TestCase):
             build(case),
             self.visible.snapshot,
             self.reviewer.rule_hash,
+            "quiz",
+            self.reviewer.manifest.version,
         )
 
     def test_private_write_changes_full_diagnosis_only(self) -> None:
@@ -123,7 +138,9 @@ class ReviewBoundaries(unittest.TestCase):
 
     def test_role_change_during_generation_cancels_the_write(self) -> None:
         job = self.job(_projection("FULL", ADR, SUB, WRITE))
-        actor = Principal(job.subject_id, job.scope_id, "FULL", job.epoch, frozenset({"review"}))
+        actor = Principal(
+            "quiz", job.subject_id, job.scope_id, "FULL", job.epoch, frozenset({"review"})
+        )
         db = MagicMock()
         db.execute.return_value.fetchone.return_value = (1,)
         db.execute.return_value.rowcount = 1
@@ -233,7 +250,9 @@ class ReviewBoundaries(unittest.TestCase):
         db = MagicMock()
         db.execute.return_value.fetchone.return_value = (1,)
         db.execute.return_value.rowcount = 1
-        actor = Principal(job.subject_id, job.scope_id, job.scope, job.epoch, frozenset({"review"}))
+        actor = Principal(
+            "quiz", job.subject_id, job.scope_id, job.scope, job.epoch, frozenset({"review"})
+        )
         exporter = InMemorySpanExporter()
         monitor = Monitor("worker", exporter)
         self.addCleanup(monitor.provider.shutdown)
@@ -253,7 +272,7 @@ class ReviewBoundaries(unittest.TestCase):
         self.assertNotIn(marker, json.dumps(render.call_args.args))
         writes = [c.args for c in db.execute.call_args_list]
         audit = [params for sql, params in writes if "INSERT INTO audit_event" in sql]
-        self.assertEqual(audit, [(job.id, job.subject_id, "review.done")])
+        self.assertEqual(audit, [(job.project_id, job.id, job.subject_id, "review.done")])
         (report,) = [params[1].obj for sql, params in writes if "INSERT INTO review_output" in sql]
         self.assertEqual(
             (report["scope"], report["verdict"], report["explanation_mode"]),

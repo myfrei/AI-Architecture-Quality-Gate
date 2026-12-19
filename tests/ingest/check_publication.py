@@ -16,16 +16,22 @@ class PublicationTest(unittest.TestCase):
     def test_isolation_and_recovery(self) -> None:
         first, second = sys.argv[1:]
         with connect("ingest") as db:
-            before = head(db)
+            names: dict[str, str] = dict(
+                db.execute(
+                    "SELECT label,collection_name FROM scope WHERE project_id='quiz'"
+                ).fetchall()
+            )
+            self.assertEqual(set(names), {"TEAM", "FULL"})
+            before = head(db, "quiz")
             self.assertIn(before["batch"], (None, first))
-            docs = load_batch(db, first)["documents"]
-            changed = load_batch(db, second)["documents"]
+            docs = load_batch(db, first, "quiz")["documents"]
+            changed = load_batch(db, second, "quiz")["documents"]
             self.assertNotEqual(first, second)
             for key, doc in docs.items():
                 self.assertEqual(doc["sha256"], changed[key]["sha256"])
             self.assertEqual(docs["adr-cdc"], changed["adr-cdc"])
-            active = publish(first, None)
-            self.assertEqual(active, publish(first, None))
+            active = publish("quiz", first, None)
+            self.assertEqual(active, publish("quiz", first, None))
             views = active["projections"]
             team_count = 5 if "ownership" in docs else 1
             full_count = 10 if "sockets" in docs else 5
@@ -51,12 +57,12 @@ class PublicationTest(unittest.TestCase):
             with db.transaction():
                 db.execute("SELECT pg_advisory_xact_lock(hashtextextended('quiz.publish',0))")
                 with self.assertRaisesRegex(Rejected, "PUBLISH_BUSY"):
-                    publish(second, active["snapshot"])
+                    publish("quiz", second, active["snapshot"])
             with self.assertRaisesRegex(Rejected, "UNKNOWN_BATCH"):
-                publish("0" * 64, active["snapshot"])
+                publish("quiz", "0" * 64, active["snapshot"])
             with self.assertRaisesRegex(Rejected, "STALE_SNAPSHOT"):
-                publish(second, str(uuid4()))
-            self.assertEqual(head(db), active)
+                publish("quiz", second, str(uuid4()))
+            self.assertEqual(head(db, "quiz"), active)
             calls = []
             request = indexes._request
 
@@ -70,7 +76,7 @@ class PublicationTest(unittest.TestCase):
             ) -> dict[str, Any]:
                 if host == "qdrant":
                     calls.append(path)
-                    if method == "PUT" and "/quiz_full_v1/" in path:
+                    if method == "PUT" and f"/{names['FULL']}/" in path:
                         raise RuntimeError("Simulated unavailable FULL index")
                 return request(host, port, auth, path, body, method)
 
@@ -78,9 +84,9 @@ class PublicationTest(unittest.TestCase):
                 patch.object(indexes, "_request", side_effect=interrupt),
                 self.assertRaisesRegex(RuntimeError, "Simulated unavailable FULL index"),
             ):
-                publish(second, active["snapshot"])
-            self.assertIn("/collections/quiz_team_v1/points/scroll", calls)
-            self.assertEqual(head(db), active)
+                publish("quiz", second, active["snapshot"])
+            self.assertIn(f"/collections/{names['TEAM']}/points/scroll", calls)
+            self.assertEqual(head(db, "quiz"), active)
             self.assertIsNotNone(
                 db.execute(
                     """
@@ -89,12 +95,12 @@ class PublicationTest(unittest.TestCase):
                     (second,),
                 ).fetchone()
             )
-            recovered = publish(second, active["snapshot"])
-            self.assertEqual(recovered, publish(second, active["snapshot"]))
+            recovered = publish("quiz", second, active["snapshot"])
+            self.assertEqual(recovered, publish("quiz", second, active["snapshot"]))
             self.assertNotEqual(active["snapshot"], recovered["snapshot"])
             self.assertEqual(views["TEAM"], recovered["projections"]["TEAM"])
             self.assertNotEqual(views["FULL"]["id"], recovered["projections"]["FULL"]["id"])
-            self.assertEqual(head(db), recovered)
+            self.assertEqual(head(db, "quiz"), recovered)
             self.assertEqual(
                 db.execute(
                     """

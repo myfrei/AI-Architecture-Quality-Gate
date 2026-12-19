@@ -42,6 +42,9 @@ _BUCKETS = (
     math.inf,
 )
 _request_id: ContextVar[int] = ContextVar("archguard_trace_id", default=0)
+# LangGraph propagates this context to its step runners. One wall-clock anchor
+# per attempt keeps every local span on the same timeline across clock steps.
+_unix_offset: ContextVar[int | None] = ContextVar("archguard_unix_offset", default=None)
 _propagator = TraceContextTextMapPropagator()
 
 
@@ -188,27 +191,34 @@ class Monitor:
         attempt: int = 0,
         trace_id: int = 0,
     ) -> Iterator[None]:
-        started = time.monotonic()
-        context = _parent(parent) if name in ("review", "execute") else None
+        started = time.monotonic_ns()
+        root = name in ("review", "execute")
+        offset = None if root else _unix_offset.get()
+        if offset is None:
+            offset = time.time_ns() - started
+        context = _parent(parent) if root else None
         token = _request_id.set(trace_id)
         try:
-            span = self.tracer.start_span(name, context=context)
+            span = self.tracer.start_span(name, context=context, start_time=offset + started)
         finally:
             _request_id.reset(token)
         if name == "review":
             state.parent = _link(span)
         if attempt in (1, 2):
             span.set_attribute("attempt", attempt)
+        anchor = _unix_offset.set(offset)
         try:
             with trace.use_span(span, record_exception=False, set_status_on_exception=False):
                 yield
         finally:
-            elapsed = time.monotonic() - started
+            _unix_offset.reset(anchor)
+            ended = time.monotonic_ns()
+            elapsed = (ended - started) / 1e9
             result = state.result
             span.set_attribute("outcome", result)
             if result in {"error", "failed", "lost", "fallback"}:
                 span.set_status(trace.StatusCode.ERROR)
-            span.end()
+            span.end(end_time=offset + ended)
             if name == "review":
                 self.requests.labels(result).inc()
             elif name == "execute":

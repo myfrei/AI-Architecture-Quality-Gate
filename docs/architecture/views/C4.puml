@@ -11,8 +11,14 @@ title C4. Код агента ревью · MVP\n<size:12>Основные по�
 
 class Job {
   id, attempt, subject_id, scope_id
+  project_id, package_version
   projection_id, snapshot_id, epoch
   body, approval_hash, rule_hash
+}
+class Project {
+  config, base_files, hashes
+  +binding(path)
+  +visible(scope)
 }
 class _Run {
   job, authorize, deadline
@@ -51,6 +57,7 @@ class Outcome {
 class Step {
   name, tool
 }
+Tools --> Project : версия из Job
 _Run --> Job : хранит задание
 Agent ..> _Run : задаёт контекст
 Agent ..> _Memory : ведёт состояние

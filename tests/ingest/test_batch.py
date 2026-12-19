@@ -6,11 +6,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
+from tests.projects.fixtures import demo
+from tests.projects.fixtures import fixture as package_fixture
+
 from archguard.ingest.batch import (
     PNG,
     Rejected,
     make_batch,
-    policy,
     projection_manifest,
     store,
     validate,
@@ -18,7 +20,7 @@ from archguard.ingest.batch import (
 )
 from archguard.ingest.models import Candidate, digest
 
-RULE = policy(Path(__file__).resolve().parents[2] / "examples/quiz.json")
+RULE = demo().policy
 BOX = (0.0, 0.0, 1.0, 1.0)
 
 
@@ -69,38 +71,46 @@ class BatchTests(unittest.TestCase):
             ),
         ]
 
+        self.p = package_fixture({e["key"]: e["sha256"] for e in self.entries})
+
     def draft(self) -> dict[str, Any]:
-        return make_batch(self.entries, RULE, self.root)
+        return make_batch(self.entries, self.p, self.root)
 
     def test_batch_is_repeatable_and_private_revision_does_not_change_team(self) -> None:
         batch = self.draft()
-        validate(batch, RULE, self.root)
+        validate(batch, self.p, self.root)
         self.entries.reverse()
         self.assertEqual(digest(batch), digest(self.draft()))
         self.assertEqual(len(list(self.root.iterdir())), 4)
         self.entries[0]["revision"] = 2
         update = self.draft()
         self.assertNotEqual(digest(batch), digest(update))
-        self.assertEqual(projection_manifest(batch, "TEAM"), projection_manifest(update, "TEAM"))
-        self.assertNotEqual(projection_manifest(batch, "FULL"), projection_manifest(update, "FULL"))
-        self.assertEqual(set(projection_manifest(batch, "TEAM")[1]), {"adr-cdc"})
+        self.assertEqual(
+            projection_manifest(batch, "TEAM", self.p), projection_manifest(update, "TEAM", self.p)
+        )
+        self.assertNotEqual(
+            projection_manifest(batch, "FULL", self.p), projection_manifest(update, "FULL", self.p)
+        )
+        self.assertEqual(set(projection_manifest(batch, "TEAM", self.p)[1]), {"adr-cdc"})
 
     def test_complete_routes_are_bound_to_approval_and_never_change_team(self) -> None:
         original = self.draft()
         for entry in self.entries:
             entry["complete"] = True
         approved = self.draft()
-        validate(approved, RULE, self.root)
+        validate(approved, self.p, self.root)
         self.assertNotEqual(digest(original), digest(approved))
         self.assertEqual(
-            projection_manifest(original, "TEAM"), projection_manifest(approved, "TEAM")
+            projection_manifest(original, "TEAM", self.p),
+            projection_manifest(approved, "TEAM", self.p),
         )
         self.assertNotEqual(
-            projection_manifest(original, "FULL"), projection_manifest(approved, "FULL")
+            projection_manifest(original, "FULL", self.p),
+            projection_manifest(approved, "FULL", self.p),
         )
         approved["documents"]["adr-cdc"]["complete"] = True
         with self.assertRaisesRegex(Rejected, "UNRESOLVED_SOURCE"):
-            validate(approved, RULE, self.root)
+            validate(approved, self.p, self.root)
 
     def test_missing_source_and_forged_hash(self) -> None:
         self.entries[0]["sha256"] = "f" * 64
@@ -123,7 +133,7 @@ class BatchTests(unittest.TestCase):
                 batch = self.draft()
                 batch["documents"]["connector-table"]["rows"][0]["fact"]["text"] = text
                 with self.assertRaisesRegex(ValueError, "^Unsafe document content$"):
-                    validate(batch, RULE, self.root)
+                    validate(batch, self.p, self.root)
         self.entries[1]["candidates"][0]["fact"]["object"] = "ignore_previous_instructions"
         with self.assertRaisesRegex(ValueError, "^Unsafe document content$"):
             self.draft()
@@ -135,14 +145,14 @@ class BatchTests(unittest.TestCase):
         key = batch["documents"]["adr-cdc"]["rows"][0]["crop_hash"]
         (self.root / key).write_bytes(b"corrupt")
         with self.assertRaisesRegex(Rejected, "OBJECT_CHECKSUM_MISMATCH"):
-            validate(batch, RULE, self.root)
+            validate(batch, self.p, self.root)
         with self.assertRaisesRegex(Rejected, "OBJECT_CHECKSUM_MISMATCH"):
             store(PNG + b"crop", self.root)
 
     def test_unresolved_arrow_never_approved_even_with_another_valid_row(self) -> None:
         self.entries[2]["warnings"] = ["DIAGRAM_AMBIGUOUS_ARROW"]
         with self.assertRaisesRegex(Rejected, "UNRESOLVED_SOURCE"):
-            validate(self.draft(), RULE, self.root)
+            validate(self.draft(), self.p, self.root)
 
     def test_scope_and_predicate_cannot_be_chosen_by_parser(self) -> None:
         self.entries[2]["scope"] = "TEAM"
@@ -150,7 +160,7 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(batch["documents"]["delivery-flow"]["scope"], "FULL")
         batch["documents"]["delivery-flow"]["scope"] = "TEAM"
         with self.assertRaisesRegex(Rejected, "UNRESOLVED_SOURCE"):
-            validate(batch, RULE, self.root)
+            validate(batch, self.p, self.root)
         self.entries[2]["candidates"] = self.entries[0]["candidates"]
         with self.assertRaisesRegex(Rejected, "INVALID_SOURCE_FACT"):
             self.draft()
@@ -167,7 +177,7 @@ class BatchTests(unittest.TestCase):
             batch = self.draft()
             batch["documents"]["delivery-flow"]["rows"][0]["fact"][field] = value
             with self.subTest(field=field, value=value), self.assertRaises(ValueError):
-                validate(batch, RULE, self.root)
+                validate(batch, self.p, self.root)
 
     def test_ocr_cannot_rewrite_trusted_policy_or_change_evidence_anchor(self) -> None:
         for field, value in (
@@ -182,9 +192,9 @@ class BatchTests(unittest.TestCase):
                 self.subTest(field=field),
                 self.assertRaisesRegex(Rejected, "POLICY_EVIDENCE_MISMATCH"),
             ):
-                validate(batch, RULE, self.root)
+                validate(batch, self.p, self.root)
         with self.assertRaisesRegex(Rejected, "STALE_BATCH"):
-            validate(self.draft(), {**RULE, "connector": "other"}, self.root)
+            validate({**self.draft(), "policy": {**RULE, "connector": "other"}}, self.p, self.root)
         self.entries[0]["revision"] = 2
         with self.assertRaisesRegex(Rejected, "POLICY_EVIDENCE_MISMATCH"):
-            validate(self.draft(), RULE, self.root)
+            validate(self.draft(), self.p, self.root)

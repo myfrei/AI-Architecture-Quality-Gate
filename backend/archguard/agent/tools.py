@@ -4,7 +4,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
 from archguard.ingest.database import connect
-from archguard.policy.cdc import CONNECTOR_PATH, evaluate_cdc
+from archguard.policy.cdc import evaluate_cdc
 from archguard.policy.engine import verify_request
 from archguard.policy.models import CaptureDelta, FileChange
 from archguard.retrieval import graph, store
@@ -22,6 +22,7 @@ class Parsed:
     changes: tuple[FileChange, ...] = field(repr=False)
     deltas: tuple[CaptureDelta, ...] = field(repr=False)
     projection: Projection = field(repr=False)
+    bindings: dict[str, tuple[str, str]] = field(repr=False)
 
     @property
     def topics(self) -> set[str]:
@@ -48,26 +49,20 @@ class Result:
     routes: Routes = Routes()
 
 
-def _load(scope: str) -> Projection:
+def _load(scope: str, project_id: str) -> Projection:
     with connect("agent") as db:
-        return store.load(db, scope)
+        return store.load(db, scope, project_id)
 
 
 def _check_revision(parsed: Parsed) -> None:
-    if _load(parsed.scope) != parsed.projection:
+    if _load(parsed.scope, parsed.fields["project_id"]) != parsed.projection:
         raise Unavailable("STALE_PROJECTION")
 
 
 def _tools(parsed: Parsed) -> tuple[Tool, ...]:
-    tools: list[Tool] = []
-    paths = [change.path for change in parsed.changes]
-    if any(CONNECTOR_PATH.fullmatch(path) for path in paths):
-        tools.append("CDC")
-    if any(path.endswith("/update.sql") for path in paths):
-        tools.append("OWNERSHIP")
-    if parsed.scope == "FULL" and any(path.endswith("/routes.json") for path in paths):
-        tools.append("SOCKETS")
-    return tuple(tools)
+    needed = {code for code, _ in parsed.bindings.values()}
+    catalog: dict[str, Tool] = {"CDC-01": "CDC", "DB-01": "OWNERSHIP", "WS-01": "SOCKETS"}
+    return tuple(tool for code, tool in catalog.items() if code in needed)
 
 
 def _consumers(view: Projection, topics: set[str]) -> set[str]:
@@ -103,11 +98,7 @@ def _query(parsed: Parsed, focus: str | None) -> str:
     if focus == "WRITES":
         workers = sorted(_consumers(parsed.projection, parsed.topics))
         return ("В какие таблицы записывают обработчики " + " ".join(workers))[:8192]
-    terms = [
-        c.path
-        for c in parsed.changes
-        if parsed.scope == "FULL" or not c.path.endswith("/routes.json")
-    ]
+    terms = [c.path for c in parsed.changes if c.path in parsed.bindings]
     for tool in _tools(parsed):
         if tool == "CDC":
             terms.append("Правило захвата таблиц CDC")
@@ -120,7 +111,7 @@ def _query(parsed: Parsed, focus: str | None) -> str:
             terms.append("Владелец таблицы и сервис, которому разрешена запись")
             tables = {row.object for row in parsed.projection.document("ownership")}
             for change in parsed.changes:
-                if change.path.endswith("/update.sql"):
+                if parsed.bindings.get(change.path, ("", ""))[0] == "DB-01":
                     tokens = change.after.lower().split(maxsplit=2)
                     if len(tokens) == 3 and tokens[0] == "update" and tokens[1] in tables:
                         terms.append(tokens[1])
@@ -135,17 +126,24 @@ class Tools:
 
     def parse(self, request: dict[str, str], scope: str) -> Parsed:
         fields, changes = verify_request(self.reviewer.manifest, request)
+        identity = {key: fields[key] for key in ("project_id", "base_sha", "head_sha")}
+        view = _load(scope, fields["project_id"])
+        if view.scope != scope or view.project_id != fields["project_id"]:
+            raise Unavailable("INVALID_SCOPE")
         deltas = []
+        bindings = {}
+        anchor = {"CDC-01": "adr-cdc", "DB-01": "ownership", "WS-01": "sockets"}
         for change in changes:
-            if CONNECTOR_PATH.fullmatch(change.path):
-                delta, _ = evaluate_cdc(change, self.reviewer.manifest.policy)
+            binding = self.reviewer.manifest.binding(change.path)
+            if not binding or anchor[binding[0]] not in view.visible_roles:
+                continue
+            bindings[change.path] = binding
+            policy = self.reviewer.manifest.capture
+            if binding[0] == "CDC-01" and policy:
+                delta, _ = evaluate_cdc(change, policy, connector=binding[1])
                 if delta:
                     deltas.append(delta)
-        identity = {key: fields[key] for key in ("project_id", "base_sha", "head_sha")}
-        view = _load(scope)
-        if scope != view.scope:
-            raise Unavailable("INVALID_SCOPE")
-        return Parsed(scope, identity, changes, tuple(deltas), view)
+        return Parsed(scope, identity, changes, tuple(deltas), view, bindings)
 
     def retrieve(self, parsed: Parsed, focus: str | None) -> Search:
         _check_revision(parsed)
@@ -215,7 +213,6 @@ class Tools:
             self.reviewer.manifest,
             parsed.fields,
             parsed.changes,
-            self.reviewer.actors,
             view,
             result.routes,
             ranked,

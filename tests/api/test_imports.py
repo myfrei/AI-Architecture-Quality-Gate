@@ -8,7 +8,7 @@ from typing import Any
 from unittest.mock import MagicMock, Mock, patch
 from uuid import UUID, uuid4
 
-from archguard.ingest.batch import PNG, Rejected, policy, prepare_document, validate
+from archguard.ingest.batch import PNG, Rejected, prepare_document, validate
 from archguard.ingest.models import Candidate, digest
 
 try:
@@ -19,10 +19,11 @@ except ModuleNotFoundError as exc:
         raise
     raise unittest.SkipTest("The import store requires psycopg") from exc
 
-RULE = policy(Path(__file__).resolve().parents[2] / "examples/quiz.json")
+from tests.projects.fixtures import fixture as package_fixture
+
 BOX = (0.0, 0.0, 1.0, 1.0)
-CURATOR = Principal(uuid4(), uuid4(), "FULL", 1, frozenset({"import", "publish", "review"}))
-DEVELOPER = Principal(uuid4(), uuid4(), "TEAM", 1, frozenset({"review"}))
+CURATOR = Principal("quiz", uuid4(), uuid4(), "FULL", 1, frozenset({"import", "publish", "review"}))
+DEVELOPER = Principal("quiz", uuid4(), uuid4(), "TEAM", 1, frozenset({"review"}))
 FACTS = {
     "adr-cdc": Candidate(
         "APPLIES_TO",
@@ -59,9 +60,13 @@ def result(row: object) -> Mock:
     return cursor
 
 
+DEMO = package_fixture({key: fixture(key)[1]["sha256"] for key in FACTS})
+
+
 class ImportTests(unittest.TestCase):
     def setUp(self) -> None:
         self.db = Mock()
+        self.enterContext(patch.object(imports, "read", return_value=DEMO))
 
     def test_team_cannot_upload_read_publish_or_access_import_evidence(self) -> None:
         for actor in (DEVELOPER, replace(CURATOR, scope="TEAM")):
@@ -98,7 +103,8 @@ class ImportTests(unittest.TestCase):
         ]
         data = imports.get(self.db, CURATOR, iid)
         self.assertEqual(
-            self.db.execute.call_args_list[0].args[1], (iid, CURATOR.subject_id, CURATOR.epoch)
+            self.db.execute.call_args_list[0].args[1],
+            (iid, CURATOR.subject_id, CURATOR.epoch, CURATOR.project_id),
         )
         self.assertEqual(
             data,
@@ -122,7 +128,8 @@ class ImportTests(unittest.TestCase):
         )
         self.assertEqual(imports.evidence(self.db, CURATOR, eid), "a" * 64)
         self.assertEqual(
-            self.db.execute.call_args.args[1], (eid, CURATOR.subject_id, CURATOR.epoch)
+            self.db.execute.call_args.args[1],
+            (eid, CURATOR.subject_id, CURATOR.epoch, CURATOR.project_id),
         )
 
     def test_unknown_import_and_snapshot_are_opaque(self) -> None:
@@ -146,18 +153,19 @@ class ApprovalTests(unittest.TestCase):
             self.drafts[uid] = imports.Draft(uid, key, doc, [{"id": ids[-1]}])
         self.body: dict[str, Any] = {
             "project_id": "quiz",
-            "ruleset": "quiz-v1",
+            "ruleset": DEMO.version,
             "imports": [str(i) for i in self.drafts],
             "approved": ids,
             "previous_id": None,
         }
         self.db = Mock()
+        self.enterContext(patch.object(imports, "read", return_value=DEMO))
 
         def read(_: object, actor: Principal, uid: UUID) -> imports.Draft:
             return self.drafts[uid]
 
         self.enterContext(patch.object(imports, "_draft", side_effect=read))
-        self.enterContext(patch.object(imports, "policy", return_value=RULE))
+
         self.enterContext(
             patch.object(imports, "validate", side_effect=lambda b, r: validate(b, r, root))
         )
@@ -195,7 +203,7 @@ class ApprovalTests(unittest.TestCase):
         with patch.object(imports, "load_batch") as load:
             snapshot = imports.snapshot(self.db, CURATOR, self.body)
         self.assertEqual(snapshot, {"snapshot_id": str(uid), "status": "BUILDING"})
-        batch = self.db.execute.call_args_list[3].args[1][1].obj
+        batch = self.db.execute.call_args_list[3].args[1][2].obj
         self.assertEqual(load.call_args.args[1], digest(batch))
         for key, doc in batch["documents"].items():
             self.assertEqual(
@@ -237,7 +245,7 @@ class PublisherTests(unittest.TestCase):
                 patch.object(self.publisher, "current", return_value=actor),
                 self.assertRaisesRegex(Fault, "NOT_FOUND"),
             ):
-                self.publisher.authorize(self.db, CURATOR.subject_id, 1)
+                self.publisher.authorize(self.db, CURATOR.subject_id, 1, "quiz")
 
     def test_before_activation_authorization_is_checked_again(self) -> None:
         denied = Mock(side_effect=Fault(404, "NOT_FOUND"))
@@ -247,7 +255,7 @@ class PublisherTests(unittest.TestCase):
             self.assertRaises(Fault),
         ):
             self.engine.activate(
-                self.db, uuid4(), None, CURATOR.subject_id, [Mock(), Mock()], denied
+                self.db, uuid4(), None, CURATOR.subject_id, [Mock(), Mock()], DEMO, denied
             )
         denied.assert_called_once_with(self.db)
         self.assertTrue(
@@ -262,6 +270,6 @@ class PublisherTests(unittest.TestCase):
             patch.object(self.engine, "build") as build,
             self.assertRaisesRegex(Rejected, "STALE_SNAPSHOT"),
         ):
-            self.engine.publish("b" * 64, None, pending=uuid4(), authorize=Mock())
+            self.engine.publish("quiz", "b" * 64, None, pending=uuid4(), authorize=Mock())
         build.assert_not_called()
         self.assertIn("publish_attempt=2", self.db.execute.call_args.args[0])

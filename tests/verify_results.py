@@ -6,11 +6,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+from examples.quiz.score import score
 from tests.evaluation.run import recalculate
 from tests.load.bench import CASES, POLL, TIMEOUT
 from tests.load.plot import draw
 from tests.load.score import calculate, require
-from tests.quality.score import score
 
 
 def verify_contracts(checks: dict[str, Any]) -> None:
@@ -47,9 +47,13 @@ def verify(folder: Path) -> None:
     require(calculate(folder / "load") == read("load/summary.json"), "Changed load metrics")
     runs = [read(f"load/c{i}.json") for i in (1, 2)]
     env = runs[0]["environment"]
-    harness = Path(__file__).with_name("load") / "bench.py"
+    harness = Path(__file__).resolve().parents[1] / "examples/quiz/bench.ag10.txt"
     require(
-        env["harness_sha256"] == hashlib.sha256(harness.read_bytes()).hexdigest(),
+        env["harness_sha256"]
+        in {
+            hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in (harness, Path(__file__).with_name("load") / "bench.py")
+        },
         "Measurement harness changed",
     )
     require(

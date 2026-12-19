@@ -1,16 +1,17 @@
 """Check the shape of documented API denials using an in-process ASGI client."""
 
+import os
 import unittest
 from unittest.mock import patch
 from uuid import UUID, uuid4
 
-from examples.request import build
+from examples.quiz.request import build
 
 try:
     import httpx
 
-    from archguard.api import http
-    from archguard.api.access import Principal
+    from archguard.api import http, workspace
+    from archguard.api.access import Fault, Principal
 except ModuleNotFoundError as exc:
     if exc.name not in {"httpx", "fastapi", "psycopg"}:
         raise
@@ -18,8 +19,30 @@ except ModuleNotFoundError as exc:
 
 
 class Denials(unittest.IsolatedAsyncioTestCase):
+    async def test_v1_requires_explicit_project_and_rechecks_membership(self) -> None:
+        env = self.enterContext(patch.dict(os.environ, ARCHGUARD_V1_PROJECT=""))
+        self.enterContext(patch.object(http, "connect"))
+        self.enterContext(patch.object(http, "token_digest", return_value="test"))
+        actor = Principal("orders", uuid4(), uuid4(), "TEAM", 1, frozenset({"review"}))
+        auth = self.enterContext(patch.object(http, "authenticate", return_value=actor))
+        read = self.enterContext(
+            patch.object(workspace, "read", return_value={"project_id": "orders"})
+        )
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=http.app), base_url="http://test"
+        ) as client:
+            self.assertEqual((await client.get("/v1/workspace")).status_code, 404)
+            auth.assert_not_called()
+            env["ARCHGUARD_V1_PROJECT"] = "orders"
+            self.assertEqual((await client.get("/v1/workspace")).json(), {"project_id": "orders"})
+            self.assertEqual([x.args[-1] for x in auth.call_args_list], ["orders", "orders"])
+            self.assertTrue(read.call_args.kwargs["legacy"])
+            auth.side_effect = [actor, Fault(404, "NOT_FOUND")]
+            self.assertEqual((await client.get("/v1/workspace")).status_code, 404)
+            read.assert_called_once()
+
     async def test_unavailable_evidence_report_and_project_match_unknown_record(self) -> None:
-        actor = Principal(uuid4(), uuid4(), "TEAM", 1, frozenset({"review"}))
+        actor = Principal("quiz", uuid4(), uuid4(), "TEAM", 1, frozenset({"review"}))
         # The real database's owner filtering is exercised separately by check_api.py.
         # Here a missing row is the input to the HTTP error mapping.
         connect = self.enterContext(patch.object(http, "connect"))
@@ -32,10 +55,10 @@ class Denials(unittest.IsolatedAsyncioTestCase):
             transport=httpx.ASGITransport(app=http.app), base_url="http://test"
         ) as client:
             responses = [
-                await client.get("/v1/reviews/" + str(uuid4())),
-                await client.get("/v1/evidence/" + str(uuid4())),
+                await client.get("/v2/projects/quiz/reviews/" + str(uuid4())),
+                await client.get("/v2/projects/quiz/evidence/" + str(uuid4())),
                 await client.post(
-                    "/v1/reviews",
+                    "/v2/projects/quiz/reviews",
                     json=dict(build("P01"), project_id="other"),
                     headers={"Idempotency-Key": uuid4().hex},
                 ),

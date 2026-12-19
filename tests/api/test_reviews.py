@@ -5,7 +5,7 @@ from dataclasses import replace
 from unittest.mock import MagicMock, Mock, patch
 from uuid import uuid4
 
-from examples.request import build
+from examples.quiz.request import build
 
 from archguard.agent.contracts import Outcome, Step
 from archguard.api.reports import report
@@ -21,7 +21,10 @@ except ModuleNotFoundError as exc:
     raise unittest.SkipTest("Requires review worker dependencies") from exc
 
 
-ACTOR = Principal(uuid4(), uuid4(), "TEAM", 3, frozenset({"review"}))
+from tests.projects.fixtures import demo
+
+MANIFEST = demo()
+ACTOR = Principal("quiz", uuid4(), uuid4(), "TEAM", 3, frozenset({"review"}))
 CHUNK = uuid4()
 FACT = uuid4()
 PROOF = {
@@ -49,6 +52,8 @@ JOB = worker.Job(
     BODY,
     VERSION.snapshot,
     "b" * 64,
+    "quiz",
+    MANIFEST.version,
 )
 RAW = {
     "project_id": "quiz",
@@ -72,12 +77,13 @@ RAW = {
 }
 
 
-OUTCOME = Outcome(RAW, report(JOB.id, RAW), (Step("guard", "TEMPLATE"),))
+OUTCOME = Outcome(RAW, report(JOB.id, RAW, MANIFEST), (Step("guard", "TEMPLATE"),))
 
 
 class ReviewTests(unittest.TestCase):
     def setUp(self) -> None:
         self.db = MagicMock()
+        self.enterContext(patch.object(reviews, "read", return_value=MANIFEST))
         self.version = self.enterContext(patch.object(reviews, "version", return_value=VERSION))
         self.current = self.enterContext(patch.object(worker, "current", return_value=ACTOR))
         self.worker_version = self.enterContext(
@@ -184,6 +190,8 @@ class ReviewTests(unittest.TestCase):
             JOB.rule_hash,
             PARENT,
             1.25,
+            "quiz",
+            MANIFEST.version,
         )
 
     def test_second_expiry_ends_in_failure(self) -> None:
@@ -255,7 +263,9 @@ class ReviewTests(unittest.TestCase):
             self.assertTrue(worker.finish(self.db, JOB, OUTCOME))
             second = replace(JOB, id=uuid4())
             self.assertTrue(
-                worker.finish(self.db, second, replace(OUTCOME, public=report(second.id, RAW)))
+                worker.finish(
+                    self.db, second, replace(OUTCOME, public=report(second.id, RAW, MANIFEST))
+                )
             )
             handles = [c.args[-1]["findings"][0]["sources"][0]["id"] for c in save.call_args_list]
             self.assertEqual(len(set(handles)), 2)

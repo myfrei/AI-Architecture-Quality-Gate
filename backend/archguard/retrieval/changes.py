@@ -1,4 +1,4 @@
-"""Evaluate Quiz service changes against approved ownership and gateway facts."""
+"""Evaluate mapped service changes against approved ownership and gateway facts."""
 
 import json
 import re
@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from archguard.json_input import STRICT_JSON
 from archguard.policy.models import FileChange, Finding
 
-_PATH = re.compile(r"services/([A-Za-z0-9_-]+)/(update\.sql|routes\.json)")
 _SERVICE = re.compile(r"[A-Za-z0-9_-]{1,128}")
 _IDENT = r"[a-z_][a-z0-9_]{0,62}"
 # Only an unquoted qualified target and one literal assignment. No templates or expressions.
@@ -142,19 +141,18 @@ def _sockets(change: FileChange, actor: str, gateway: str | None) -> ServiceChec
 def analyze_service(
     change: FileChange,
     *,
-    actors: Mapping[str, str],
+    binding: tuple[str, str] | None,
     owners: Mapping[str, tuple[str, ...]],
     gateway: str | None,
-    scope: str,
+    visible: bool,
 ) -> ServiceCheck:
-    match = _PATH.fullmatch(change.path)
-    if not match or scope not in {"TEAM", "FULL"}:
+    if not binding or not visible:
         return ServiceCheck((_uncertain(change, _REVIEW),))
-    if match[2] == "routes.json" and scope == "TEAM":
-        return ServiceCheck((_uncertain(change, _REVIEW),))
-    actor = actors.get(match[1])
-    if not actor or not _SERVICE.fullmatch(actor):
-        return ServiceCheck((_uncertain(change, "Для каталога не подтверждён сервис."),))
-    if match[2] == "update.sql":
+    code, actor = binding
+    if not _SERVICE.fullmatch(actor):
+        return ServiceCheck((_uncertain(change, "Для файла не подтверждён сервис."),))
+    if code == "DB-01":
         return _database(change, actor, owners)
-    return _sockets(change, actor, gateway)
+    if code == "WS-01":
+        return _sockets(change, actor, gateway)
+    return ServiceCheck((_uncertain(change, _REVIEW),))

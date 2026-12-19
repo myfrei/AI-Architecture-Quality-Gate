@@ -7,9 +7,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from tests.demo import graph
-from tests.quality.score import FACTS
+from examples.quiz import graph
+from examples.quiz.score import FACTS
 
+from archguard.ingest.config import SOURCES
 from archguard.retrieval.models import Fact, Projection, Routes
 
 
@@ -33,7 +34,17 @@ def fixture() -> Projection:
         )
         for key, (doc, page, subject, predicate, target, qualifier) in FACTS.items()
     )
-    return Projection("FULL", "internal-scope", "internal-view", "r1", 1, facts)
+    return Projection(
+        "FULL",
+        "internal-scope",
+        "internal-view",
+        "r1",
+        1,
+        facts,
+        "quiz",
+        "quiz_full_v1",
+        frozenset(SOURCES),
+    )
 
 
 class OperatorGraphTests(unittest.TestCase):

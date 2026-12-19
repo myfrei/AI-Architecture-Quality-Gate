@@ -26,7 +26,7 @@ class TrialError(Exception):
 
 def _projection() -> Projection:
     with connect("agent") as db:
-        return store.load(db, "FULL")
+        return store.load(db, "FULL", "quiz")
 
 
 def _key(f: Fact) -> str:
@@ -83,7 +83,7 @@ def _infer(payload: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def experiment(requests: list[dict[str, str]], expected: dict[str, str]) -> None:
-    reviewer = Reviewer()
+    reviewer = Reviewer.active("quiz")
     view = _projection()
     facts = sorted(view.facts, key=_key)
     # Pin the demonstration registry before any model input. Alias one assertion and chunk

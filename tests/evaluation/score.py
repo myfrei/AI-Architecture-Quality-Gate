@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from tests.quality.score import CASES, FACTS, REQUIRED, classify, fraction, labels
+from examples.quiz.score import CASES, FACTS, REQUIRED, classify, fraction, labels
 
 from .protocol import MODES, aliases, valid
 

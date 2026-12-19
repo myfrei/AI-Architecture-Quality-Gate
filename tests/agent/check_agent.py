@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from examples.request import build  # noqa: E402
+from examples.quiz.request import build  # noqa: E402
 from tests.api.check_api import Demo, check  # noqa: E402
 from tests.api.check_lifecycle import container  # noqa: E402
 

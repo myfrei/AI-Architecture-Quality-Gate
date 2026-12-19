@@ -1,4 +1,4 @@
-"""Provision and verify the initial, separate Quiz vector projections."""
+"""Provision and verify the registered project vector projections."""
 
 import argparse
 import json
@@ -7,7 +7,6 @@ import sys
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 
-COLLECTIONS = ("quiz_team_v1", "quiz_full_v1")
 VECTORS = {"size": 384, "distance": "Cosine"}
 INDEXES = ("project_id", "scope_id", "projection_id", "chunk_id")
 MAX_RESPONSE = 256 * 1024
@@ -80,9 +79,9 @@ def missing_indexes(name: str, key: str) -> tuple[str, ...] | None:
     return tuple(field for field in INDEXES if field not in fields)
 
 
-def provision(admin: str) -> None:
+def provision(admin: str, collections: tuple[str, ...]) -> None:
     # Validate both projections before altering either. Interrupted builds can be resumed.
-    plan = {name: missing_indexes(name, admin) for name in COLLECTIONS}
+    plan = {name: missing_indexes(name, admin) for name in collections}
     for name, missing in plan.items():
         path = f"/collections/{name}"
         if missing is None:
@@ -96,21 +95,23 @@ def provision(admin: str) -> None:
             )
 
 
-def run(mode: str) -> None:
+def run(mode: str, collections: tuple[str, ...]) -> None:
+    if any(not re.fullmatch(r"[a-z0-9_]{1,80}", name) for name in collections):
+        raise CheckFailed("invalid collection name")
     reader = secret("qdrant_reader")
     request("/readyz", None)
     request("/collections", None, expected=(401, 403))
     aliases = json.loads(request("/aliases", reader) or b"")["result"]["aliases"]
-    if not isinstance(aliases, list) or any(row["alias_name"] in COLLECTIONS for row in aliases):
+    if not isinstance(aliases, list) or any(row["alias_name"] in collections for row in aliases):
         raise CheckFailed("projection names must refer to physical collections")
     admin = secret("qdrant_admin")
     if admin == reader:
         raise CheckFailed("admin and reader keys must differ")
     if mode == "init":
-        provision(admin)
+        provision(admin, collections)
     else:
         request("/collections", admin)
-    for name in COLLECTIONS:
+    for name in collections:
         if missing_indexes(name, reader) != ():
             raise CheckFailed(f"incomplete collection {name}")
         # No point IDs or vectors are submitted, even for a misconfigured writer key.
@@ -120,9 +121,10 @@ def run(mode: str) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=("init", "check"))
+    parser.add_argument("names", nargs="*")
     args = parser.parse_args()
     try:
-        run(args.mode)
+        run(args.mode, tuple(args.names))
     except CheckFailed as exc:
         print(f"Qdrant: {exc}", file=sys.stderr)
         return 1

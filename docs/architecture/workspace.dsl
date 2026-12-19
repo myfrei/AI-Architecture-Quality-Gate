@@ -1,7 +1,8 @@
-workspace "ArchGuard" "Целевой контекст и реализация проверки Quiz" {
+workspace "ArchGuard" "Архитектурный контроль нескольких проектов" {
     !identifiers hierarchical
     !impliedRelationships false
     model {
+        operator = person "Оператор" "Регистрирует пакеты и назначает роли в проектах."
         dev = person "Разработчик" "Проверяет патч в TEAM."
         owner = person "Куратор" "Утверждает знания и проверяет патчи в FULL."
         git = softwareSystem "Git и CI" "Хранят версии и статус проверки."
@@ -10,22 +11,23 @@ workspace "ArchGuard" "Целевой контекст и реализация �
         tracker = softwareSystem "Трекер задач" "Хранит цель изменения и условия приёмки."
         iam = softwareSystem "Корпоративный IdP" "Подтверждает личность и группы."
         ag = softwareSystem "ArchGuard" "Проверяет патч и показывает основания решения." {
+            registry = container "Управление проектами" "Проверяет пакет и записывает версию и назначения ролей." "CLI · Python" "Control"
             ui = container "Интерфейс ревью" "Показывает патч, путь и источники." "Браузер" "Edge"
             edge = container "Шлюз" "Отдаёт UI и ограничивает размер запроса." "Nginx" "Edge"
-            api = container "Review API" "Проверяет токен и права, ведёт очередь и импорт." "FastAPI" "Control"
+            api = container "Review API" "Проверяет членство и права, ведёт очередь и импорт." "FastAPI" "Control"
             decoder = container "Декодер" "Извлекает факты и области без сетевого доступа." "OCR, Python" "Data"
             ingest = container "Публикация" "Строит проекции TEAM и FULL. Активирует снимок." "Python, E5" "Control"
             agent = container "Агент ревью" "Проверяет патч по разрешённым фактам." "Python, LangGraph" "Control" {
-                claim = component "Исполнитель" "Проверяет аренду, права и актуальность задания." "api.worker"
+                claim = component "Исполнитель" "Сверяет проект, версию, аренду и права." "api.worker"
                 plan = component "Оркестратор" "Выбирает ветку и следит за временем." "Agent · StateGraph"
                 memory = component "Память вызова" "Хранит факты и счётчики только для одного задания." "_Memory"
                 diff = component "Разбор патча" "Сверяет SHA и вычисляет изменения захвата." "Tools.parse"
                 search = component "Поиск" "Ограничивает кандидатов до top-k и ранжирует их." "E5 · mMARCO"
                 tools = component "План и инструменты" "Выбирает CDC, OWNERSHIP или SOCKETS. Сверяет связи." "Tools.plan · call · verify"
-                check = component "Правила" "Сравнивают состояния. Определяют вердикт." "Tools.decide · analyze"
+                check = component "Правила" "Применяют правила проекта к изменению." "Tools.decide · analyze"
                 output = component "Пояснение" "Сверяет коды и ссылки. При ошибке берёт шаблон." "prepare · render"
             }
-            pg = container "Реестр и очередь" "Права, редакции, факты, отчёты и аудит." "PostgreSQL" "Store"
+            pg = container "Реестр и очередь" "Пакеты, права, редакции, факты, отчёты и аудит." "PostgreSQL" "Store"
             files = container "Исходники и вырезки" "Хранит байты по SHA-256." "Том ingest_objects" "Store"
             q = container "Векторный индекс" "Отбирает фрагменты в выбранной проекции." "Qdrant" "Store"
             neo = container "Граф знаний" "Хранит утверждённые связи с источниками." "Neo4j" "Store"
@@ -39,6 +41,8 @@ workspace "ArchGuard" "Целевой контекст и реализация �
         tracker -> ag "Передаёт цель задачи"
         git -> ag "Передаёт патч и SHA"
         ag -> iam "Сверяет личность"
+        operator -> ag.registry "Регистрирует проект"
+        ag.registry -> ag.pg "Записывает версии и назначения" "SQL"
         dev -> ag.ui "Открывает проверку"
         owner -> ag.ui "Подтверждает факты"
         ag.ui -> ag.edge "Запрашивает отчёт" "HTTP"
@@ -78,7 +82,7 @@ workspace "ArchGuard" "Целевой контекст и реализация �
         }
         container ag "C2" "Профиль GGUF · синий — управление, зелёный — данные, фиолетовый — вход, охра — трассировка." {
             title "C2. Контейнеры ядра MVP"
-            include dev owner ag.ui ag.edge ag.api ag.decoder ag.ingest ag.agent ag.pg ag.files ag.q ag.neo ag.llm ag.obs
+            include dev owner operator ag.registry ag.ui ag.edge ag.api ag.decoder ag.ingest ag.agent ag.pg ag.files ag.q ag.neo ag.llm ag.obs
             autoLayout tb
         }
         component ag.agent "C3" "Синим показаны компоненты review-worker, зелёным — зависимости процесса." {

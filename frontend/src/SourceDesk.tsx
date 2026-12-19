@@ -15,20 +15,10 @@ import {
   Undo2,
 } from "lucide-react";
 import { ApiError, type Draft } from "./api";
-import {
-  Crop,
-  documents,
-  errorText,
-  Notice,
-  pause,
-  Spin,
-  type Session,
-} from "./common";
+import { Crop, errorText, Notice, pause, Spin, type Session } from "./common";
 
 type Entry = { file: string; draft?: Draft; error?: string };
 type Entries = Record<string, Entry>;
-const factsOf = (batch: Entries) =>
-  documents.flatMap((d) => batch[d.id]?.draft?.candidates ?? []);
 const isRevision = (v: string) =>
   /^[1-9][0-9]{0,9}$/.test(v) && Number(v) <= 2147483647;
 
@@ -40,6 +30,10 @@ export function SourceDesk({
   visible: boolean;
 }) {
   const { ws, api, refresh } = session;
+  const documents = ws.draft!.sources;
+  const factsOf = (batch: Entries) =>
+    documents.flatMap((d) => batch[d.id]?.draft?.candidates ?? []);
+
   const picker = useRef<HTMLInputElement>(null);
   const target = useRef<string>("");
   const [revision, setRevision] = useState("1");
@@ -80,23 +74,29 @@ export function SourceDesk({
     }
   };
 
-  async function upload(files: File[], key: string) {
-    if (locked || !files.length || !isRevision(revision)) return;
-    const items = files.map((file) => ({
-      file,
-      doc: documents.find((d) =>
-        key
-          ? d.id === key
-          : file.name.toLowerCase() === d.id + "." + d.format.toLowerCase(),
-      ),
-    }));
+  async function upload(files: File[], key: string, registered = false) {
+    if (locked || (!registered && (!files.length || !isRevision(revision))))
+      return;
+    const items = registered
+      ? documents.map((doc) => ({ file: undefined, doc }))
+      : files.map((file) => ({
+          file,
+          doc: documents.find((d) =>
+            key
+              ? d.id === key
+              : file.name.toLowerCase() === d.file.toLowerCase(),
+          ),
+        }));
     if (
       items.some(
         (i) =>
           !i.doc ||
-          !i.file.name.toLowerCase().endsWith("." + i.doc.format.toLowerCase()),
+          (i.file &&
+            !i.file.name
+              .toLowerCase()
+              .endsWith("." + i.doc.format.toLowerCase())),
       ) ||
-      new Set(items.map((i) => i.doc?.id)).size !== files.length
+      new Set(items.map((i) => i.doc?.id)).size !== items.length
     ) {
       setFailure(
         "Для комплекта нужны уникальные имена из списка. Чтобы выбрать файл с другим именем, используйте кнопку загрузки в строке документа.",
@@ -108,7 +108,7 @@ export function SourceDesk({
     for (const { file, doc } of items) {
       const id = doc!.id;
       batch[id]?.draft?.candidates.forEach((c) => confirmed.delete(c.id));
-      batch[id] = { file: file.name };
+      batch[id] = { file: file?.name ?? doc!.file };
     }
     setFailure("");
     setPublished(undefined);
@@ -121,18 +121,20 @@ export function SourceDesk({
       const { id, scope } = doc!;
       setProgress("Распознавание · " + id);
       try {
-        const draft = await api.upload(file, id, scope, Number(revision));
+        const draft = file
+          ? await api.upload(file, id, scope, Number(revision))
+          : await api.registered(id, doc!.revision, ws.draft!.version);
         if (draft.status === "PENDING" && draft.candidates.length)
-          batch[id] = { file: file.name, draft };
+          batch[id] = { file: file?.name ?? doc!.file, draft };
         else
           batch[id] = {
-            file: file.name,
+            file: file?.name ?? doc!.file,
             error: "Не удалось извлечь все факты. Проверьте документ.",
           };
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError")
           return;
-        batch[id] = { file: file.name, error: errorText(error) };
+        batch[id] = { file: file?.name ?? doc!.file, error: errorText(error) };
       }
       setEntries({ ...batch });
     }
@@ -174,6 +176,7 @@ export function SourceDesk({
         base,
         documents.map((d) => entries[d.id].draft!.import_id),
         facts.map((f) => f.id),
+        ws.draft!.version,
       );
       while (snap.status === "BUILDING") {
         setProgress("Построение индексов");
@@ -243,6 +246,14 @@ export function SourceDesk({
             </span>
           </div>
           <div className="uploader">
+            <button
+              className="button package"
+              disabled={locked}
+              onClick={() => void upload([], "", true)}
+            >
+              <ScanText size={17} />
+              Распознать пакет проекта
+            </button>
             <label>
               Редакция загружаемых файлов
               <input
@@ -259,7 +270,7 @@ export function SourceDesk({
             )}
             <input
               type="file"
-              aria-label="Документы Quiz"
+              aria-label="Документы проекта"
               accept=".png,.pdf"
               multiple
               hidden
@@ -324,8 +335,7 @@ export function SourceDesk({
                   <span>
                     {d.name}
                     <small>
-                      {row?.file ?? d.id + "." + d.format.toLowerCase()} ·{" "}
-                      {d.scope}{" "}
+                      {row?.file ?? d.file.toLowerCase()} · {d.scope}{" "}
                       {facts.length > 0 && "· ред. " + facts[0].source.revision}
                     </small>
                   </span>
@@ -388,8 +398,9 @@ export function SourceDesk({
                 <ScanText size={36} />
                 <h3>Сверьте факты с оригиналами</h3>
                 <p>
-                  Загрузите пять документов из списка. Для каждого факта здесь
-                  появится вырезка с указанием страницы и области.
+                  Распознайте пакет или загрузите документы из списка. Для
+                  каждого факта здесь появится вырезка с указанием страницы и
+                  области.
                 </p>
               </div>
             ) : (
@@ -442,8 +453,9 @@ export function SourceDesk({
                 disabled={!ready || locked}
                 onChange={(e) => setComplete(e.target.checked)}
               />
-              Подтверждаю полноту реестров подписок и записи данных для этой
-              редакции Quiz.
+              {documents.some((doc) => doc.role === "delivery-flow")
+                ? "Подтверждаю полноту реестров подписок и записи данных для этой редакции."
+                : "Подтверждаю полноту источников и правильность извлечённых фактов."}
             </label>
           )}
         </div>

@@ -12,7 +12,7 @@ const request: ReviewRequest = {
 };
 const input = asInput({ id: "local", request });
 const api = () =>
-  new Api("f".repeat(64), () => assert.fail("Unexpected logout"));
+  new Api("f".repeat(64), () => assert.fail("Unexpected logout"), "quiz");
 const review_id = "f2482e15-5ffd-40e3-bb75-45d1233e554f";
 const result = {
   status: "DONE",
@@ -29,7 +29,7 @@ const code = (name: string) => (e: unknown) =>
   e instanceof ApiError && e.code === name;
 
 test("accept a Quiz export and reject invalid hashes, labels, fields, task and patch", () => {
-  assert.deepEqual(requestFromJSON(JSON.stringify(request)), request);
+  assert.deepEqual(requestFromJSON(JSON.stringify(request), "quiz"), request);
   for (const changes of [
     { task: " " },
     { task: "x".repeat(2001) },
@@ -42,11 +42,11 @@ test("accept a Quiz export and reject invalid hashes, labels, fields, task and p
     { base_sha: request.base_sha.slice(1) },
   ])
     assert.throws(
-      () => requestFromJSON(JSON.stringify({ ...request, ...changes })),
+      () => requestFromJSON(JSON.stringify({ ...request, ...changes }), "quiz"),
       code("INVALID_INPUT"),
     );
   for (const raw of ["null", "{}", "{", "[]"])
-    assert.throws(() => requestFromJSON(raw), code("INVALID_INPUT"));
+    assert.throws(() => requestFromJSON(raw, "quiz"), code("INVALID_INPUT"));
 });
 
 test("poll the original ticket without submitting twice", async (t) => {
@@ -66,7 +66,11 @@ test("poll the original ticket without submitting twice", async (t) => {
   assert.deepEqual(progress, ["В очереди", "Проверяем изменение"]);
   assert.deepEqual(
     calls.mock.calls.map((c) => c.arguments[0]),
-    ["/v1/reviews", "/v1/reviews/" + review_id, "/v1/reviews/" + review_id],
+    [
+      "/v2/projects/quiz/reviews",
+      "/v2/projects/quiz/reviews/" + review_id,
+      "/v2/projects/quiz/reviews/" + review_id,
+    ],
   );
 });
 

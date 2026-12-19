@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 from uuid import uuid4
 
-from examples.request import build
+from examples.quiz.request import build
 from tests.api.check_api import check
 from tests.observability.check_observability import Operator, docker
 

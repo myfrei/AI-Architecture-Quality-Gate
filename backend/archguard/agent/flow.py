@@ -11,6 +11,7 @@ from langgraph.runtime import Runtime
 
 from archguard import telemetry
 from archguard.api.reports import report
+from archguard.retrieval.impact import resolve_documents
 from archguard.retrieval.models import Unavailable
 
 from .contracts import JOB_SECONDS, Job, Outcome, Step
@@ -132,7 +133,10 @@ class Agent:
                 steps.append(Step(name, tool))
         if raw is None or public is None or time.monotonic() >= ctx.deadline:
             raise Unavailable("INCOMPLETE_REVIEW")
-        return Outcome(raw, public, tuple(steps))
+        project = self.tools.reviewer.manifest
+        return Outcome(
+            resolve_documents(raw, project), resolve_documents(public, project), tuple(steps)
+        )
 
     def _authorize(self, state: _Memory, runtime: Runtime[_Run]) -> _Memory:
         with telemetry.step("authorize"):
@@ -142,7 +146,12 @@ class Agent:
     def _parse(self, state: _Memory, runtime: Runtime[_Run]) -> _Memory:
         with telemetry.step("parse"):
             job = runtime.context.job
-            if self.tools.reviewer.rule_hash != job.rule_hash:
+            if (
+                self.tools.reviewer.rule_hash != job.rule_hash
+                or self.tools.reviewer.manifest.version != job.package_version
+                or self.tools.reviewer.manifest.project_id != job.project_id
+                or job.body["project_id"] != job.project_id
+            ):
                 raise Unavailable("STALE_PROJECTION")
             parsed = self.tools.parse(job.body, job.scope)
             if parsed.projection.id != str(job.projection_id) or parsed.projection.scope_id != str(
@@ -212,9 +221,11 @@ class Agent:
                     raw = _incomplete(state["parsed"])
             else:
                 raw = _incomplete(state["parsed"])
-            template = report(runtime.context.job.id, raw)
+            template = report(runtime.context.job.id, raw, self.tools.reviewer.manifest)
             prompt = (
-                prepare(template) if self.generate is not None and not state["incomplete"] else None
+                prepare(template, visible_roles=state["parsed"].projection.visible_roles)
+                if self.generate is not None and not state["incomplete"]
+                else None
             )
             return {"raw": raw, "template": template, "prompt": prompt}
 
@@ -237,7 +248,11 @@ class Agent:
     def _guard(self, state: _Memory, runtime: Runtime[_Run]) -> _Memory:
         with telemetry.step("guard") as span:
             runtime.context.check()
-            public = render(state["template"], state.get("draft"))
+            public = render(
+                state["template"],
+                state.get("draft"),
+                visible_roles=state["parsed"].projection.visible_roles,
+            )
             if state["prompt"] is not None and public["explanation_mode"] == "TEMPLATE":
                 span.outcome("fallback")
             return {"public": public}

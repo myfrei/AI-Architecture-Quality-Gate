@@ -43,13 +43,14 @@ services:
 
   api:
     <<: *service
+    environment:
+      ARCHGUARD_V1_PROJECT: "${ARCHGUARD_V1_PROJECT:-}"
     secrets: [pg_api]
     mem_limit: 768m
     depends_on:
       decoder: {condition: service_healthy}
     volumes:
       - ../backend:/app/backend:ro
-      - ../examples/quiz.json:/app/quiz.json:ro
       - ingest_objects:/objects
       - http_socket:/http
       - decoder_socket:/ipc:ro
@@ -66,8 +67,6 @@ services:
     secrets: [pg_agent, neo4j_auth, qdrant_reader]
     volumes:
       - ../backend:/app/backend:ro
-      - ../examples/quiz.json:/app/quiz.json:ro
-      - ../examples/services.json:/app/services.json:ro
       - ${ARCHGUARD_MODEL_DIR:?Use stack.py}:/model:ro
       - ${ARCHGUARD_RERANK_DIR:?Use stack.py}:/reranker:ro
     healthcheck:
@@ -82,7 +81,6 @@ services:
     secrets: [pg_ingest, neo4j_auth, qdrant_admin]
     volumes:
       - ../backend:/app/backend:ro
-      - ../examples/quiz.json:/app/quiz.json:ro
       - ingest_objects:/objects:ro
       - ${ARCHGUARD_MODEL_DIR:?Use stack.py}:/model:ro
     healthcheck:

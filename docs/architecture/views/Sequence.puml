@@ -19,20 +19,23 @@ participant "Tools" as T
 database "Qdrant" as Q
 database "Neo4j" as G
 participant "Qwen" as M
-U -> A : POST /v1/reviews\nтокен, ключ, SHA, diff
+U -> A : GET /v2/projects
+A -> P : Найти доступные проекты
+A --> U : Список без чужих проектов
+U -> A : POST /v2/projects/{project_id}/reviews\nтокен, ключ, SHA, diff
 A -> A : Лимиты и входные фильтры
 alt Чужой проект
  A --> U : 404
 else Доступ к Quiz
- A -> A : Проверить SHA и diff
- A -> P : Проверить права и проекцию
- A -> P : Записать задание,\nверсию прав и traceparent
+ A -> P : Проверить членство, версию и проекцию
+ A -> A : Сверить проект, SHA и diff
+ A -> P : Записать задание,\nснимок, версию прав и traceparent
  A --> U : 202 и review_id
  W -> P : Аренда на 30 с\nс продлением
  W -> L : review(job, authorize)
  L -> W : Проверить\nактуальность
  L -> T : Сверить SHA,\nвычислить дельту
- T -> P : Загрузить факты FULL
+ T -> P : Загрузить пакет и факты FULL
  loop До двух раундов с проверкой допуска
   L -> T : retrieve с текущим фокусом
   T -> Q : E5, фильтры прав,\nпроекта, версии и ID
@@ -59,7 +62,7 @@ else Доступ к Quiz
  L -> L : guard · сверить коды\nи ссылки или взять шаблон
  L --> W : Итог, шаги и основания
  W -> P : Сверить права и аренду,\nсохранить отчёт
- U -> A : GET /v1/reviews/{id}
+ U -> A : GET /v2/projects/{project_id}/reviews/{id}
  A -> P : Проверить владельца,\nправа и редакцию
  A --> U : DONE при актуальной проверке
 end

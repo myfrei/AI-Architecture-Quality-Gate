@@ -3,9 +3,9 @@
 from dataclasses import asdict
 from typing import Any
 
-from archguard.policy.cdc import CONNECTOR_PATH, evaluate_cdc, read_capture
-from archguard.policy.manifest import TrustedManifest
+from archguard.policy.cdc import evaluate_cdc, read_capture
 from archguard.policy.models import CaptureDelta, FileChange, Finding
+from archguard.projects.package import Project
 
 from .changes import analyze_service
 from .models import Fact, Projection, Routes
@@ -53,17 +53,21 @@ def _cycle(
     return "ABSENT", {}, relevant + writes
 
 
-def _confirmed_rule(view: Projection, manifest: TrustedManifest) -> tuple[Fact, ...]:
+def _confirmed_rule(view: Projection, manifest: Project) -> tuple[Fact, ...]:
     rules = view.document("adr-cdc")
     if len(rules) != 1:
         return ()
     rule = rules[0]
-    policy = manifest.policy
+    policy = manifest.capture
+    if policy is None:
+        return ()
     if (
         rule.subject != "CDC-01"
         or rule.object != policy.connector
         or {rule.qualifier} != policy.allowed_tables
-        or not policy.source.startswith(f"adr-cdc@{rule.revision}#p{rule.page}.")
+        or not policy.source.startswith(
+            f"{manifest.roles['adr-cdc']}@{rule.revision}#p{rule.page}."
+        )
         or not rule.text.startswith(
             (policy.source.rsplit(".", 1)[1] + ".", policy.source.rsplit(".", 1)[1] + ")")
         )
@@ -72,11 +76,27 @@ def _confirmed_rule(view: Projection, manifest: TrustedManifest) -> tuple[Fact, 
     return rules
 
 
+def resolve_documents(report: dict[str, Any], project: Project) -> dict[str, Any]:
+    """Translate internal roles once, after reasoning and validation, at each exit."""
+    keys = project.roles
+
+    def resolve(refs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [{**ref, "document": keys[ref["document"]]} for ref in refs]
+
+    result = dict(report)
+    result["findings"] = [
+        {**item, "sources": resolve(item["sources"])} for item in report["findings"]
+    ]
+    for field in ("evidence", "context"):
+        if field in report:
+            result[field] = resolve(report[field])
+    return result
+
+
 def analyze(
-    manifest: TrustedManifest,
+    manifest: Project,
     fields: dict[str, str],
     changes: tuple[FileChange, ...],
-    actors: dict[str, str],
     view: Projection,
     routes: Routes,
     ranked: list[str],
@@ -91,17 +111,24 @@ def analyze(
     owners = {
         r.object: tuple(f.subject for f in owner_rows if f.object == r.object) for r in owner_rows
     }
-    sockets = view.document("sockets") if view.scope == "FULL" else ()
+    sockets = view.document("sockets")
     gateway = sockets[0].object if len(sockets) == 1 and sockets[0].expected == 1 else None
     for change in changes:
         location = change.target_line()
         refs: tuple[Fact, ...] = ()
         path: dict[str, Any] = {}
-        match = CONNECTOR_PATH.fullmatch(change.path)
-        if match:
-            delta, items = evaluate_cdc(change, manifest.policy)
+        binding = manifest.binding(change.path)
+        policy = manifest.capture
+        if (
+            binding
+            and binding[0] == "CDC-01"
+            and policy is not None
+            and "adr-cdc" in view.visible_roles
+        ):
+            connector = binding[1]
+            delta, items = evaluate_cdc(change, policy, connector=connector)
             issues = list(items)
-            if match[1] == manifest.policy.connector:
+            if connector == policy.connector:
                 refs = rules
                 if not refs:
                     issues = [
@@ -113,7 +140,7 @@ def analyze(
                         )
                     ]
                 if delta and refs:
-                    old = set(read_capture(change.before).tables) - manifest.policy.allowed_tables
+                    old = set(read_capture(change.before).tables) - policy.allowed_tables
                     for table in sorted(old - set(delta.removed)):
                         debt.append({"file": change.path, "table": table, "rule": "CDC-01"})
             if delta:
@@ -148,7 +175,15 @@ def analyze(
                     )
         else:
             service = analyze_service(
-                change, actors=actors, owners=owners, gateway=gateway, scope=view.scope
+                change,
+                binding=binding,
+                owners=owners,
+                gateway=gateway,
+                visible=bool(
+                    binding
+                    and {"DB-01": "ownership", "WS-01": "sockets"}.get(binding[0])
+                    in view.visible_roles
+                ),
             )
             issues = list(service.findings)
             refs = tuple(f for f in owner_rows if f.object in service.owner_tables)

@@ -7,12 +7,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
-MANIFEST = ROOT / "examples/quiz.json"
+MANIFEST = ROOT / "examples/quiz/quiz.json"
 
 
 def request(case: str) -> bytes:
     return subprocess.check_output(
-        [sys.executable, "-B", str(ROOT / "examples/request.py"), case], timeout=10
+        [sys.executable, "-B", str(ROOT / "examples/quiz/request.py"), case], timeout=10
     )
 
 

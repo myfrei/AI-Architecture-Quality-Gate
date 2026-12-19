@@ -43,9 +43,11 @@ class OperatorTests(unittest.TestCase):
             ingest.decode("adr-cdc", b"fixture")
 
     def test_reject_invalid_ambiguous_revision(self) -> None:
-        for versions in (["bad-key=1"], ["adr-cdc=1", "adr-cdc=2"], ["adr-cdc=0"]):
+        for versions in (["bad-key=1"], ["owners=1", "owners=2"], ["owners=0"]):
             with self.subTest(versions=versions), self.assertRaises(ValueError):
-                ingest.ingest("test", Path("."), versions)
+                ingest.ingest(
+                    "test", Path(__file__).resolve().parents[2] / "examples/orders", versions
+                )
 
     def test_external_network_is_refused_before_sending_data(self) -> None:
         with (

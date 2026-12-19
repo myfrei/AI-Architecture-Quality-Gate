@@ -11,10 +11,10 @@ from tempfile import TemporaryDirectory
 from typing import Any
 from unittest.mock import Mock, patch
 
-from tests.quality.score import CASES, FACTS, REQUIRED, labels
+from examples.quiz.score import CASES, FACTS, REQUIRED, labels
 
 from .protocol import MODES, SCHEMA, SYSTEM, valid
-from .run import ROOT, batch, evidence, recalculate
+from .run import batch, evidence, recalculate
 from .score import CYCLE_EDGES, score
 
 
@@ -112,6 +112,7 @@ class ProtocolTests(unittest.TestCase):
 
     def test_frozen_queries_and_model_inputs_do_not_expose_targets(self) -> None:
         try:
+            from archguard.ingest.config import SOURCES
             from archguard.retrieval import graph, store
             from archguard.retrieval.models import Fact, Projection, Routes
             from archguard.retrieval.reviewer import Reviewer
@@ -141,12 +142,24 @@ class ProtocolTests(unittest.TestCase):
             )
             for key, (doc, page, subject, pred, obj, qualifier) in FACTS.items()
         )
-        projection = Projection("FULL", "scope", "id", "revision", 1, facts)
-        reviewer = Reviewer(ROOT / "examples")
+        projection = Projection(
+            "FULL",
+            "scope",
+            "id",
+            "revision",
+            1,
+            facts,
+            "quiz",
+            "quiz_full_v1",
+            frozenset(SOURCES),
+        )
+        from tests.projects.fixtures import demo
+
+        reviewer = Reviewer(demo())
         reviewer.encoder = Mock()
         reviewer.reranker = Mock()
         reviewer.reranker.rank.return_value = ["chunk-" + x for x in ("F01", "F02", "F03", "F06")]
-        self.enterContext(patch.object(trial, "Reviewer", return_value=reviewer))
+        self.enterContext(patch.object(Reviewer, "active", return_value=reviewer))
         self.enterContext(patch.object(trial, "_projection", return_value=projection))
         search = self.enterContext(patch.object(store, "nearest", return_value={}))
         self.enterContext(patch.object(graph, "verified", return_value=projection))

@@ -19,7 +19,6 @@ services:
     mem_limit: 1g
     volumes:
       - ../backend:/app/backend:ro
-      - ../examples/quiz.json:/app/quiz.json:ro
       - ingest_objects:/objects
   publisher:
     <<: *ingest
@@ -27,7 +26,6 @@ services:
     mem_limit: 2304m
     volumes:
       - ../backend:/app/backend:ro
-      - ../examples/quiz.json:/app/quiz.json:ro
       - ingest_objects:/objects:ro
       - ${ARCHGUARD_MODEL_DIR:?Use ingest.py}:/model:ro
   reviewer:
@@ -37,8 +35,6 @@ services:
     entrypoint: ["python", "-m", "archguard.retrieval"]
     volumes:
       - ../backend:/app/backend:ro
-      - ../examples/quiz.json:/app/quiz.json:ro
-      - ../examples/services.json:/app/services.json:ro
       - ${ARCHGUARD_MODEL_DIR:?Use ingest.py}:/model:ro
       - type: bind
         source: ${ARCHGUARD_RERANK_DIR:-/nonexistent}

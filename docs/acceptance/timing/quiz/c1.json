@@ -1,0 +1,2941 @@
+{
+  "environment": {
+    "runtime_sha": "fc7d7cd952fdb2ba17c219cbe426270fbc061ec642b8bca66239edea69b49ef1",
+    "harness_sha256": "45485247b77161d83c96bc9013c6d50302329e0c38a6f3a9796c895491f78235",
+    "images": {
+      "api": "sha256:633c23f964c3ffca718aae79648fc46bdd61cd0192586905103e7d3b69b94125",
+      "review-worker": "sha256:c917bee71abf11e01b50696b93c5483379532ffdc3af135425193fbe34ca05ae",
+      "llm": "sha256:1eef6a3a759a0c400eb31cd67ce1a2b881be9fb5f0e1d35368909d2f14fd3316"
+    },
+    "model": "Qwen2.5-1.5B-Instruct-GGUF",
+    "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+    "docker": {
+      "arch": "aarch64",
+      "cpus": 5,
+      "bytes": 6188953600,
+      "version": "29.10.2"
+    },
+    "index": {
+      "FULL": {
+        "documents": 5,
+        "chunks": 10,
+        "assertions": 10
+      },
+      "TEAM": {
+        "documents": 2,
+        "chunks": 5,
+        "assertions": 5
+      }
+    }
+  },
+  "started_at_utc": "2026-12-19T21:41:34.305007+00:00",
+  "window_us": 300000000,
+  "clients": 1,
+  "poll_ms": 250,
+  "timeout_s": 120,
+  "sequence": [
+    "P01",
+    "P05",
+    "P09",
+    "P02",
+    "P06",
+    "P10"
+  ],
+  "warmup": [
+    {
+      "case": "P01",
+      "mode": "MODEL",
+      "elapsed_us": 4296630
+    },
+    {
+      "case": "P05",
+      "mode": "MODEL",
+      "elapsed_us": 2734900
+    },
+    {
+      "case": "P09",
+      "mode": "MODEL",
+      "elapsed_us": 2742194
+    }
+  ],
+  "counters": {
+    "decode_tokens": 5143.0,
+    "request_tokens": 0.0,
+    "decode_seconds": 128.974355,
+    "request_seconds": 0.0,
+    "accepted": 100.0,
+    "replayed": 0.0,
+    "done": 100.0,
+    "export_failures": 0.0
+  },
+  "memory": [
+    {
+      "at_us": 2044344,
+      "total_bytes": 4492752847,
+      "worker_bytes": 1423781659,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 6936078,
+      "total_bytes": 4493202687,
+      "worker_bytes": 1423781659,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 11836359,
+      "total_bytes": 4492072322,
+      "worker_bytes": 1423781659,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 16893248,
+      "total_bytes": 4495397355,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 21910328,
+      "total_bytes": 4494723119,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 26859136,
+      "total_bytes": 4516284990,
+      "worker_bytes": 1438814044,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 31759629,
+      "total_bytes": 4517293720,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1284195222
+    },
+    {
+      "at_us": 36801217,
+      "total_bytes": 4502463710,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 41704171,
+      "total_bytes": 4510753752,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 46578330,
+      "total_bytes": 4505527649,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 51478564,
+      "total_bytes": 4506042498,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 56358460,
+      "total_bytes": 4505747848,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 61238303,
+      "total_bytes": 4484491116,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 66137454,
+      "total_bytes": 4484366336,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 71064160,
+      "total_bytes": 4487720732,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 76050998,
+      "total_bytes": 4483205561,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 80980008,
+      "total_bytes": 4484933616,
+      "worker_bytes": 1425929142,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 86006466,
+      "total_bytes": 4483912302,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 91023856,
+      "total_bytes": 4489149939,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 95946793,
+      "total_bytes": 4491859460,
+      "worker_bytes": 1425929142,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 100862067,
+      "total_bytes": 4488914008,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 105787768,
+      "total_bytes": 4488215658,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 110698297,
+      "total_bytes": 4491923423,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 115577098,
+      "total_bytes": 4491816468,
+      "worker_bytes": 1425929142,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 120462932,
+      "total_bytes": 4493347389,
+      "worker_bytes": 1425929142,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 125337709,
+      "total_bytes": 4493481607,
+      "worker_bytes": 1425929142,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 130225819,
+      "total_bytes": 4499017039,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 135128116,
+      "total_bytes": 4495913255,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 140017216,
+      "total_bytes": 4497262773,
+      "worker_bytes": 1425929142,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 145018729,
+      "total_bytes": 4493334808,
+      "worker_bytes": 1425929142,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 150041303,
+      "total_bytes": 4493677691,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 155062422,
+      "total_bytes": 4494731510,
+      "worker_bytes": 1425929142,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 159963387,
+      "total_bytes": 4493959759,
+      "worker_bytes": 1425929142,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 164844972,
+      "total_bytes": 4494098170,
+      "worker_bytes": 1425929142,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 169742170,
+      "total_bytes": 4493930396,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 174643366,
+      "total_bytes": 4494055180,
+      "worker_bytes": 1425929142,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 179520839,
+      "total_bytes": 4493148159,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 184407546,
+      "total_bytes": 4495283061,
+      "worker_bytes": 1425929142,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 189294159,
+      "total_bytes": 4496172253,
+      "worker_bytes": 1425929142,
+      "llm_bytes": 1271310320
+    },
+    {
+      "at_us": 194202133,
+      "total_bytes": 4494166327,
+      "worker_bytes": 1425929142,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 199074693,
+      "total_bytes": 4493949272,
+      "worker_bytes": 1424855400,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 203949185,
+      "total_bytes": 4494467270,
+      "worker_bytes": 1425929142,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 208834126,
+      "total_bytes": 4494641334,
+      "worker_bytes": 1425929142,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 213857909,
+      "total_bytes": 4496784623,
+      "worker_bytes": 1418412950,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 218881792,
+      "total_bytes": 4497227122,
+      "worker_bytes": 1417339208,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 223769512,
+      "total_bytes": 4531656066,
+      "worker_bytes": 1406601789,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 228699815,
+      "total_bytes": 4274073372,
+      "worker_bytes": 1406601789,
+      "llm_bytes": 1269162836
+    },
+    {
+      "at_us": 233610239,
+      "total_bytes": 4281820250,
+      "worker_bytes": 1406601789,
+      "llm_bytes": 1269162836
+    },
+    {
+      "at_us": 238496337,
+      "total_bytes": 4285820567,
+      "worker_bytes": 1406601789,
+      "llm_bytes": 1269162836
+    },
+    {
+      "at_us": 243409071,
+      "total_bytes": 4297500656,
+      "worker_bytes": 1406601789,
+      "llm_bytes": 1269162836
+    },
+    {
+      "at_us": 248313601,
+      "total_bytes": 4326743344,
+      "worker_bytes": 1406601789,
+      "llm_bytes": 1269162836
+    },
+    {
+      "at_us": 253227497,
+      "total_bytes": 4334599274,
+      "worker_bytes": 1406601789,
+      "llm_bytes": 1269162836
+    },
+    {
+      "at_us": 258130465,
+      "total_bytes": 4334632829,
+      "worker_bytes": 1406601789,
+      "llm_bytes": 1269162836
+    },
+    {
+      "at_us": 263023576,
+      "total_bytes": 4335867004,
+      "worker_bytes": 1407675531,
+      "llm_bytes": 1269162836
+    },
+    {
+      "at_us": 267924718,
+      "total_bytes": 4335014512,
+      "worker_bytes": 1407675531,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 272819382,
+      "total_bytes": 4350290166,
+      "worker_bytes": 1407675531,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 277753073,
+      "total_bytes": 4356543873,
+      "worker_bytes": 1407675531,
+      "llm_bytes": 1270236578
+    },
+    {
+      "at_us": 282639706,
+      "total_bytes": 4355172336,
+      "worker_bytes": 1406601789,
+      "llm_bytes": 1269162836
+    },
+    {
+      "at_us": 287529916,
+      "total_bytes": 4356804968,
+      "worker_bytes": 1407675531,
+      "llm_bytes": 1269162836
+    },
+    {
+      "at_us": 292427711,
+      "total_bytes": 4368072967,
+      "worker_bytes": 1407675531,
+      "llm_bytes": 1269162836
+    },
+    {
+      "at_us": 297302225,
+      "total_bytes": 4359261783,
+      "worker_bytes": 1407675531,
+      "llm_bytes": 1269162836
+    }
+  ],
+  "reviews": [
+    {
+      "client": 1,
+      "seq": 0,
+      "case": "P01",
+      "start_us": 110,
+      "polls": 14,
+      "post_us": 46095,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 4016432,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 153908242,
+          "generate_end_ns": 4000366381,
+          "execute_ns": 4009207631
+        }
+      ],
+      "review_us": 44849,
+      "queue_us": 0,
+      "generate_us": 3846458,
+      "execute_us": 4009207,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 1,
+      "case": "P05",
+      "start_us": 4016484,
+      "polls": 10,
+      "post_us": 33039,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 6757466,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 116163117,
+          "generate_end_ns": 2468386572,
+          "execute_ns": 2476265047
+        }
+      ],
+      "review_us": 34032,
+      "queue_us": 345144,
+      "generate_us": 2352223,
+      "execute_us": 2476265,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 2,
+      "case": "P09",
+      "start_us": 6757519,
+      "polls": 11,
+      "post_us": 28066,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 9816300,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 139556038,
+          "generate_end_ns": 2745475105,
+          "execute_ns": 2756276097
+        }
+      ],
+      "review_us": 28918,
+      "queue_us": 320567,
+      "generate_us": 2605919,
+      "execute_us": 2756276,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 3,
+      "case": "P02",
+      "start_us": 9816335,
+      "polls": 10,
+      "post_us": 41241,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 12612844,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 172250925,
+          "generate_end_ns": 2536062422,
+          "execute_ns": 2546987897
+        }
+      ],
+      "review_us": 41751,
+      "queue_us": 221769,
+      "generate_us": 2363811,
+      "execute_us": 2546987,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 4,
+      "case": "P06",
+      "start_us": 12612889,
+      "polls": 9,
+      "post_us": 45958,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 15142661,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 133268988,
+          "generate_end_ns": 2443091613,
+          "execute_ns": 2451781467
+        }
+      ],
+      "review_us": 47787,
+      "queue_us": 189236,
+      "generate_us": 2309822,
+      "execute_us": 2451781,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 5,
+      "case": "P10",
+      "start_us": 15142740,
+      "polls": 11,
+      "post_us": 30350,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 18186248,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 111510095,
+          "generate_end_ns": 2416296456,
+          "execute_ns": 2426741250
+        }
+      ],
+      "review_us": 29196,
+      "queue_us": 397676,
+      "generate_us": 2304786,
+      "execute_us": 2426741,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 6,
+      "case": "P01",
+      "start_us": 18186283,
+      "polls": 14,
+      "post_us": 31803,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 22179928,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 139017289,
+          "generate_end_ns": 3582651076,
+          "execute_ns": 3594972953
+        }
+      ],
+      "review_us": 30214,
+      "queue_us": 200634,
+      "generate_us": 3443633,
+      "execute_us": 3594972,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 7,
+      "case": "P05",
+      "start_us": 22179997,
+      "polls": 10,
+      "post_us": 28802,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 24945464,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 107509372,
+          "generate_end_ns": 2362713403,
+          "execute_ns": 2370751724
+        }
+      ],
+      "review_us": 27727,
+      "queue_us": 209819,
+      "generate_us": 2255204,
+      "execute_us": 2370751,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 8,
+      "case": "P09",
+      "start_us": 24945527,
+      "polls": 10,
+      "post_us": 35627,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 27643882,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 72819247,
+          "generate_end_ns": 2447062739,
+          "execute_ns": 2455489244
+        }
+      ],
+      "review_us": 34151,
+      "queue_us": 238758,
+      "generate_us": 2374243,
+      "execute_us": 2455489,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 9,
+      "case": "P02",
+      "start_us": 27643921,
+      "polls": 10,
+      "post_us": 31066,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 30375228,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 152974708,
+          "generate_end_ns": 2536238422,
+          "execute_ns": 2544654660
+        }
+      ],
+      "review_us": 31459,
+      "queue_us": 293675,
+      "generate_us": 2383263,
+      "execute_us": 2544654,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 10,
+      "case": "P06",
+      "start_us": 30375281,
+      "polls": 10,
+      "post_us": 30978,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 33170456,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 106069150,
+          "generate_end_ns": 2577661580,
+          "execute_ns": 2603837089
+        }
+      ],
+      "review_us": 31929,
+      "queue_us": 337937,
+      "generate_us": 2471592,
+      "execute_us": 2603837,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 11,
+      "case": "P10",
+      "start_us": 33170490,
+      "polls": 12,
+      "post_us": 59903,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 37004408,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 114760983,
+          "generate_end_ns": 3553130443,
+          "execute_ns": 3563937439
+        }
+      ],
+      "review_us": 62158,
+      "queue_us": 354646,
+      "generate_us": 3438369,
+      "execute_us": 3563937,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 12,
+      "case": "P01",
+      "start_us": 37004483,
+      "polls": 14,
+      "post_us": 51582,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 40969184,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 158759517,
+          "generate_end_ns": 3810726702,
+          "execute_ns": 3820607223
+        }
+      ],
+      "review_us": 52594,
+      "queue_us": 221468,
+      "generate_us": 3651967,
+      "execute_us": 3820607,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 13,
+      "case": "P05",
+      "start_us": 40969234,
+      "polls": 9,
+      "post_us": 34206,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 43403399,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 130014638,
+          "generate_end_ns": 2430697593,
+          "execute_ns": 2439617264
+        }
+      ],
+      "review_us": 35618,
+      "queue_us": 194732,
+      "generate_us": 2300682,
+      "execute_us": 2439617,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 14,
+      "case": "P09",
+      "start_us": 43403433,
+      "polls": 11,
+      "post_us": 36426,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 46447953,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 90305829,
+          "generate_end_ns": 2559068280,
+          "execute_ns": 2567151493
+        }
+      ],
+      "review_us": 38015,
+      "queue_us": 463167,
+      "generate_us": 2468762,
+      "execute_us": 2567151,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 15,
+      "case": "P02",
+      "start_us": 46447999,
+      "polls": 10,
+      "post_us": 30207,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 49199126,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 129387775,
+          "generate_end_ns": 2651112430,
+          "execute_ns": 2659689909
+        }
+      ],
+      "review_us": 30812,
+      "queue_us": 191140,
+      "generate_us": 2521724,
+      "execute_us": 2659689,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 16,
+      "case": "P06",
+      "start_us": 49199158,
+      "polls": 10,
+      "post_us": 32388,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 51928697,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 102630138,
+          "generate_end_ns": 2460287043,
+          "execute_ns": 2468910081
+        }
+      ],
+      "review_us": 33341,
+      "queue_us": 327893,
+      "generate_us": 2357656,
+      "execute_us": 2468910,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 17,
+      "case": "P10",
+      "start_us": 51928752,
+      "polls": 9,
+      "post_us": 41895,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 54418018,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 81294950,
+          "generate_end_ns": 2379596084,
+          "execute_ns": 2388764493
+        }
+      ],
+      "review_us": 43862,
+      "queue_us": 294780,
+      "generate_us": 2298301,
+      "execute_us": 2388764,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 18,
+      "case": "P01",
+      "start_us": 54418077,
+      "polls": 14,
+      "post_us": 31464,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 58382183,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 146397946,
+          "generate_end_ns": 3641504122,
+          "execute_ns": 3653292547
+        }
+      ],
+      "review_us": 32267,
+      "queue_us": 455800,
+      "generate_us": 3495106,
+      "execute_us": 3653292,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 19,
+      "case": "P05",
+      "start_us": 58382235,
+      "polls": 10,
+      "post_us": 31541,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 61124035,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 108531867,
+          "generate_end_ns": 2531422942,
+          "execute_ns": 2541270234
+        }
+      ],
+      "review_us": 32552,
+      "queue_us": 253342,
+      "generate_us": 2422891,
+      "execute_us": 2541270,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 20,
+      "case": "P09",
+      "start_us": 61124077,
+      "polls": 10,
+      "post_us": 34172,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 63921520,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 236177242,
+          "generate_end_ns": 2715882813,
+          "execute_ns": 2723983901
+        }
+      ],
+      "review_us": 35139,
+      "queue_us": 288617,
+      "generate_us": 2479705,
+      "execute_us": 2723983,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 21,
+      "case": "P02",
+      "start_us": 63921561,
+      "polls": 11,
+      "post_us": 39547,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 67040367,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 134172775,
+          "generate_end_ns": 2677044013,
+          "execute_ns": 2727054688
+        }
+      ],
+      "review_us": 40755,
+      "queue_us": 444714,
+      "generate_us": 2542871,
+      "execute_us": 2727054,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 22,
+      "case": "P06",
+      "start_us": 67040456,
+      "polls": 11,
+      "post_us": 34562,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 70245503,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 115424834,
+          "generate_end_ns": 2985144068,
+          "execute_ns": 2993113843
+        }
+      ],
+      "review_us": 35810,
+      "queue_us": 251301,
+      "generate_us": 2869719,
+      "execute_us": 2993113,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 23,
+      "case": "P10",
+      "start_us": 70245690,
+      "polls": 14,
+      "post_us": 67851,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 74764233,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 289245229,
+          "generate_end_ns": 4480208381,
+          "execute_ns": 4505197952
+        }
+      ],
+      "review_us": 66562,
+      "queue_us": 213401,
+      "generate_us": 4190963,
+      "execute_us": 4505197,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 24,
+      "case": "P01",
+      "start_us": 74764296,
+      "polls": 17,
+      "post_us": 37339,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 80009097,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 368757767,
+          "generate_end_ns": 5270335632,
+          "execute_ns": 5282026386
+        }
+      ],
+      "review_us": 38717,
+      "queue_us": 269679,
+      "generate_us": 4901577,
+      "execute_us": 5282026,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 25,
+      "case": "P05",
+      "start_us": 80009155,
+      "polls": 10,
+      "post_us": 42837,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 82788896,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 131291005,
+          "generate_end_ns": 2477867656,
+          "execute_ns": 2487275681
+        }
+      ],
+      "review_us": 44369,
+      "queue_us": 0,
+      "generate_us": 2346576,
+      "execute_us": 2487275,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 26,
+      "case": "P09",
+      "start_us": 82788949,
+      "polls": 10,
+      "post_us": 59085,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 85656544,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 96588113,
+          "generate_end_ns": 2739301803,
+          "execute_ns": 2763486661
+        }
+      ],
+      "review_us": 61055,
+      "queue_us": 224927,
+      "generate_us": 2642713,
+      "execute_us": 2763486,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 27,
+      "case": "P02",
+      "start_us": 85656612,
+      "polls": 11,
+      "post_us": 31267,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 88703055,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 197321554,
+          "generate_end_ns": 2585960748,
+          "execute_ns": 2594853776
+        }
+      ],
+      "review_us": 30089,
+      "queue_us": 417581,
+      "generate_us": 2388639,
+      "execute_us": 2594853,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 28,
+      "case": "P06",
+      "start_us": 88703097,
+      "polls": 12,
+      "post_us": 31432,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 92164956,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 97877956,
+          "generate_end_ns": 3069415523,
+          "execute_ns": 3082395294
+        }
+      ],
+      "review_us": 30393,
+      "queue_us": 386250,
+      "generate_us": 2971537,
+      "execute_us": 3082395,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 29,
+      "case": "P10",
+      "start_us": 92165042,
+      "polls": 11,
+      "post_us": 30935,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 95375687,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 251456517,
+          "generate_end_ns": 3033258986,
+          "execute_ns": 3043823294
+        }
+      ],
+      "queue_us": 342655,
+      "review_us": 31184,
+      "generate_us": 2781802,
+      "execute_us": 3043823,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 30,
+      "case": "P01",
+      "start_us": 95375746,
+      "polls": 15,
+      "post_us": 31997,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 99703853,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 183798496,
+          "generate_end_ns": 4085314937,
+          "execute_ns": 4097453116
+        }
+      ],
+      "review_us": 32931,
+      "queue_us": 365159,
+      "generate_us": 3901516,
+      "execute_us": 4097453,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 31,
+      "case": "P05",
+      "start_us": 99703932,
+      "polls": 10,
+      "post_us": 30752,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 102513905,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 248697809,
+          "generate_end_ns": 2657530426,
+          "execute_ns": 2664959276
+        }
+      ],
+      "review_us": 31097,
+      "queue_us": 206204,
+      "generate_us": 2408832,
+      "execute_us": 2664959,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 32,
+      "case": "P09",
+      "start_us": 102513944,
+      "polls": 10,
+      "post_us": 30011,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 105288834,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 98406504,
+          "generate_end_ns": 2469766705,
+          "execute_ns": 2478651359
+        }
+      ],
+      "review_us": 30938,
+      "queue_us": 290488,
+      "generate_us": 2371360,
+      "execute_us": 2478651,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 33,
+      "case": "P02",
+      "start_us": 105288887,
+      "polls": 10,
+      "post_us": 28604,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 108039758,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 141543188,
+          "generate_end_ns": 2511465277,
+          "execute_ns": 2537279527
+        }
+      ],
+      "review_us": 29347,
+      "queue_us": 225433,
+      "generate_us": 2369922,
+      "execute_us": 2537279,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 34,
+      "case": "P06",
+      "start_us": 108039800,
+      "polls": 10,
+      "post_us": 46476,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 110849720,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 157563450,
+          "generate_end_ns": 2672476172,
+          "execute_ns": 2682610426
+        }
+      ],
+      "review_us": 48418,
+      "queue_us": 236117,
+      "generate_us": 2514912,
+      "execute_us": 2682610,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 35,
+      "case": "P10",
+      "start_us": 110849802,
+      "polls": 10,
+      "post_us": 29191,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 113544356,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 78950529,
+          "generate_end_ns": 2301287496,
+          "execute_ns": 2309158959
+        }
+      ],
+      "queue_us": 336481,
+      "review_us": 30157,
+      "generate_us": 2222336,
+      "execute_us": 2309158,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 36,
+      "case": "P01",
+      "start_us": 113544391,
+      "polls": 13,
+      "post_us": 27256,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 117175281,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 127008520,
+          "generate_end_ns": 3529186422,
+          "execute_ns": 3542410989
+        }
+      ],
+      "review_us": 28015,
+      "queue_us": 186512,
+      "generate_us": 3402177,
+      "execute_us": 3542410,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 37,
+      "case": "P05",
+      "start_us": 117175333,
+      "polls": 10,
+      "post_us": 35839,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 119912412,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 96713146,
+          "generate_end_ns": 2459291406,
+          "execute_ns": 2467443552
+        }
+      ],
+      "review_us": 37516,
+      "queue_us": 234468,
+      "generate_us": 2362578,
+      "execute_us": 2467443,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 38,
+      "case": "P09",
+      "start_us": 119912468,
+      "polls": 9,
+      "post_us": 32424,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 122366020,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 74614054,
+          "generate_end_ns": 2291978838,
+          "execute_ns": 2299045376
+        }
+      ],
+      "review_us": 33584,
+      "queue_us": 0,
+      "generate_us": 2217364,
+      "execute_us": 2299045,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 39,
+      "case": "P02",
+      "start_us": 122366050,
+      "polls": 10,
+      "post_us": 27446,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 125113890,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 132259555,
+          "generate_end_ns": 2546821064,
+          "execute_ns": 2555580227
+        }
+      ],
+      "review_us": 28163,
+      "queue_us": 306910,
+      "generate_us": 2414561,
+      "execute_us": 2555580,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 40,
+      "case": "P06",
+      "start_us": 125113948,
+      "polls": 10,
+      "post_us": 29813,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 127834721,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 97485529,
+          "generate_end_ns": 2340584722,
+          "execute_ns": 2348894489
+        }
+      ],
+      "review_us": 30532,
+      "queue_us": 346623,
+      "generate_us": 2243099,
+      "execute_us": 2348894,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 41,
+      "case": "P10",
+      "start_us": 127834754,
+      "polls": 9,
+      "post_us": 28037,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 130288090,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 103674863,
+          "generate_end_ns": 2449074605,
+          "execute_ns": 2458246497
+        }
+      ],
+      "queue_us": 209905,
+      "review_us": 28896,
+      "generate_us": 2345399,
+      "execute_us": 2458246,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 42,
+      "case": "P01",
+      "start_us": 130288136,
+      "polls": 15,
+      "post_us": 31420,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 134485772,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 128960196,
+          "generate_end_ns": 3831399552,
+          "execute_ns": 3840431881
+        }
+      ],
+      "review_us": 32641,
+      "queue_us": 473321,
+      "generate_us": 3702439,
+      "execute_us": 3840431,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 43,
+      "case": "P05",
+      "start_us": 134485826,
+      "polls": 9,
+      "post_us": 27907,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 136919328,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 94575021,
+          "generate_end_ns": 2408889176,
+          "execute_ns": 2418655847
+        }
+      ],
+      "review_us": 28780,
+      "queue_us": 212283,
+      "generate_us": 2314314,
+      "execute_us": 2418655,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 44,
+      "case": "P09",
+      "start_us": 136919359,
+      "polls": 10,
+      "post_us": 39920,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 139670219,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 80967150,
+          "generate_end_ns": 2386110055,
+          "execute_ns": 2394502276
+        }
+      ],
+      "review_us": 41139,
+      "queue_us": 454425,
+      "generate_us": 2305142,
+      "execute_us": 2394502,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 45,
+      "case": "P02",
+      "start_us": 139670275,
+      "polls": 10,
+      "post_us": 30391,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 142366002,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 128627828,
+          "generate_end_ns": 2216159856,
+          "execute_ns": 2223769132
+        }
+      ],
+      "review_us": 31487,
+      "queue_us": 330830,
+      "generate_us": 2087532,
+      "execute_us": 2223769,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 46,
+      "case": "P06",
+      "start_us": 142366037,
+      "polls": 9,
+      "post_us": 31828,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 144801418,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 92534251,
+          "generate_end_ns": 2180012102,
+          "execute_ns": 2186806072
+        }
+      ],
+      "review_us": 30425,
+      "queue_us": 268088,
+      "generate_us": 2087477,
+      "execute_us": 2186806,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 47,
+      "case": "P10",
+      "start_us": 144801473,
+      "polls": 10,
+      "post_us": 31336,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 147522706,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 73871860,
+          "generate_end_ns": 2184036380,
+          "execute_ns": 2191026243
+        }
+      ],
+      "review_us": 30516,
+      "queue_us": 459903,
+      "generate_us": 2110164,
+      "execute_us": 2191026,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 48,
+      "case": "P01",
+      "start_us": 147522735,
+      "polls": 13,
+      "post_us": 29742,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 151128433,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 115223875,
+          "generate_end_ns": 3160255459,
+          "execute_ns": 3168588090
+        }
+      ],
+      "review_us": 28937,
+      "queue_us": 360130,
+      "generate_us": 3045031,
+      "execute_us": 3168588,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 49,
+      "case": "P05",
+      "start_us": 151128497,
+      "polls": 10,
+      "post_us": 33294,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 153836618,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 99234857,
+          "generate_end_ns": 2218846806,
+          "execute_ns": 2225364583
+        }
+      ],
+      "review_us": 32156,
+      "queue_us": 325622,
+      "generate_us": 2119611,
+      "execute_us": 2225364,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 50,
+      "case": "P09",
+      "start_us": 153836690,
+      "polls": 9,
+      "post_us": 28720,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 156267479,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 71205467,
+          "generate_end_ns": 2201065782,
+          "execute_ns": 2208383257
+        }
+      ],
+      "review_us": 27706,
+      "queue_us": 272490,
+      "generate_us": 2129860,
+      "execute_us": 2208383,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 51,
+      "case": "P02",
+      "start_us": 156267510,
+      "polls": 10,
+      "post_us": 32018,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 159053271,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 142155934,
+          "generate_end_ns": 2526118103,
+          "execute_ns": 2535886148
+        }
+      ],
+      "review_us": 32299,
+      "queue_us": 470048,
+      "generate_us": 2383962,
+      "execute_us": 2535886,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 52,
+      "case": "P06",
+      "start_us": 159053319,
+      "polls": 10,
+      "post_us": 30373,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 161800753,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 93101846,
+          "generate_end_ns": 2457854393,
+          "execute_ns": 2465120488
+        }
+      ],
+      "review_us": 31539,
+      "queue_us": 449606,
+      "generate_us": 2364752,
+      "execute_us": 2465120,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 53,
+      "case": "P10",
+      "start_us": 161800799,
+      "polls": 10,
+      "post_us": 35974,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 164521341,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 83264959,
+          "generate_end_ns": 2351484622,
+          "execute_ns": 2359668485
+        }
+      ],
+      "review_us": 37590,
+      "queue_us": 391739,
+      "generate_us": 2268219,
+      "execute_us": 2359668,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 54,
+      "case": "P01",
+      "start_us": 164521395,
+      "polls": 13,
+      "post_us": 28869,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 168234158,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 135743162,
+          "generate_end_ns": 3742444064,
+          "execute_ns": 3752008564
+        }
+      ],
+      "review_us": 29854,
+      "queue_us": 269803,
+      "generate_us": 3606700,
+      "execute_us": 3752008,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 55,
+      "case": "P05",
+      "start_us": 168234218,
+      "polls": 10,
+      "post_us": 34463,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 171000864,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 96907433,
+          "generate_end_ns": 2496765013,
+          "execute_ns": 2508095288
+        }
+      ],
+      "review_us": 35035,
+      "queue_us": 444906,
+      "generate_us": 2399857,
+      "execute_us": 2508095,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 56,
+      "case": "P09",
+      "start_us": 171000904,
+      "polls": 10,
+      "post_us": 36680,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 173745283,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 83105366,
+          "generate_end_ns": 2480091855,
+          "execute_ns": 2488401576
+        }
+      ],
+      "review_us": 38125,
+      "queue_us": 415084,
+      "generate_us": 2396986,
+      "execute_us": 2488401,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 57,
+      "case": "P02",
+      "start_us": 173745333,
+      "polls": 10,
+      "post_us": 34320,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 176476698,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 160429546,
+          "generate_end_ns": 2554719430,
+          "execute_ns": 2565794688
+        }
+      ],
+      "review_us": 35815,
+      "queue_us": 390375,
+      "generate_us": 2394289,
+      "execute_us": 2565794,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 58,
+      "case": "P06",
+      "start_us": 176476734,
+      "polls": 10,
+      "post_us": 31649,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 179251719,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 101457996,
+          "generate_end_ns": 2522579951,
+          "execute_ns": 2531195197
+        }
+      ],
+      "review_us": 32761,
+      "queue_us": 459400,
+      "generate_us": 2421121,
+      "execute_us": 2531195,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 59,
+      "case": "P10",
+      "start_us": 179251767,
+      "polls": 10,
+      "post_us": 32851,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 182048580,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 79230937,
+          "generate_end_ns": 2463725367,
+          "execute_ns": 2471218200
+        }
+      ],
+      "review_us": 34119,
+      "queue_us": 449167,
+      "generate_us": 2384494,
+      "execute_us": 2471218,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 60,
+      "case": "P01",
+      "start_us": 182048607,
+      "polls": 14,
+      "post_us": 35715,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 185973257,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 141095763,
+          "generate_end_ns": 3694661943,
+          "execute_ns": 3706186873
+        }
+      ],
+      "queue_us": 347797,
+      "review_us": 36808,
+      "generate_us": 3553566,
+      "execute_us": 3706186,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 61,
+      "case": "P05",
+      "start_us": 185973316,
+      "polls": 9,
+      "post_us": 42625,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 188406001,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 103331341,
+          "generate_end_ns": 2327705280,
+          "execute_ns": 2336512705
+        }
+      ],
+      "review_us": 44480,
+      "queue_us": 241290,
+      "generate_us": 2224373,
+      "execute_us": 2336512,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 62,
+      "case": "P09",
+      "start_us": 188406047,
+      "polls": 10,
+      "post_us": 30931,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 191124261,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 75649612,
+          "generate_end_ns": 2359014259,
+          "execute_ns": 2366122642
+        }
+      ],
+      "queue_us": 413246,
+      "review_us": 32191,
+      "generate_us": 2283364,
+      "execute_us": 2366122,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 63,
+      "case": "P02",
+      "start_us": 191124300,
+      "polls": 10,
+      "post_us": 30679,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 193856066,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 136482180,
+          "generate_end_ns": 2471430868,
+          "execute_ns": 2479840643
+        }
+      ],
+      "queue_us": 293063,
+      "review_us": 31708,
+      "generate_us": 2334948,
+      "execute_us": 2479840,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 64,
+      "case": "P06",
+      "start_us": 193856130,
+      "polls": 10,
+      "post_us": 27628,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 196561207,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 112596733,
+          "generate_end_ns": 2368464222,
+          "execute_ns": 2375313739
+        }
+      ],
+      "queue_us": 283770,
+      "review_us": 28504,
+      "generate_us": 2255867,
+      "execute_us": 2375313,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 65,
+      "case": "P10",
+      "start_us": 196561239,
+      "polls": 9,
+      "post_us": 27376,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 198985387,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 74287813,
+          "generate_end_ns": 2382631718,
+          "execute_ns": 2390171851
+        }
+      ],
+      "review_us": 28064,
+      "queue_us": 186959,
+      "generate_us": 2308343,
+      "execute_us": 2390171,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 66,
+      "case": "P01",
+      "start_us": 198985437,
+      "polls": 13,
+      "post_us": 30905,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 202578391,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 130803017,
+          "generate_end_ns": 3479939743,
+          "execute_ns": 3489849735
+        }
+      ],
+      "review_us": 32157,
+      "queue_us": 415884,
+      "generate_us": 3349136,
+      "execute_us": 3489849,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 67,
+      "case": "P05",
+      "start_us": 202578448,
+      "polls": 10,
+      "post_us": 30542,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 205308604,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 100200100,
+          "generate_end_ns": 2264397576,
+          "execute_ns": 2273756834
+        }
+      ],
+      "review_us": 31281,
+      "queue_us": 457710,
+      "generate_us": 2164197,
+      "execute_us": 2273756,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 68,
+      "case": "P09",
+      "start_us": 205308635,
+      "polls": 9,
+      "post_us": 29209,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 207713052,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 76566050,
+          "generate_end_ns": 2286834276,
+          "execute_ns": 2294438667
+        }
+      ],
+      "queue_us": 233950,
+      "review_us": 30259,
+      "generate_us": 2210268,
+      "execute_us": 2294438,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 69,
+      "case": "P02",
+      "start_us": 207713115,
+      "polls": 10,
+      "post_us": 29397,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 210434258,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 125231104,
+          "generate_end_ns": 2444228647,
+          "execute_ns": 2452670230
+        }
+      ],
+      "review_us": 30281,
+      "queue_us": 389078,
+      "generate_us": 2318997,
+      "execute_us": 2452670,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 70,
+      "case": "P06",
+      "start_us": 210434308,
+      "polls": 10,
+      "post_us": 34293,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 213166416,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 99013017,
+          "generate_end_ns": 2279805277,
+          "execute_ns": 2287427358
+        }
+      ],
+      "review_us": 35159,
+      "queue_us": 348313,
+      "generate_us": 2180792,
+      "execute_us": 2287427,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 71,
+      "case": "P10",
+      "start_us": 213166475,
+      "polls": 10,
+      "post_us": 30386,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 215868151,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 78717910,
+          "generate_end_ns": 2242552553,
+          "execute_ns": 2250446632
+        }
+      ],
+      "review_us": 29035,
+      "queue_us": 265652,
+      "generate_us": 2163834,
+      "execute_us": 2250446,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 72,
+      "case": "P01",
+      "start_us": 215868180,
+      "polls": 13,
+      "post_us": 30359,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 219483900,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 130554163,
+          "generate_end_ns": 3322073124,
+          "execute_ns": 3330181468
+        }
+      ],
+      "review_us": 29019,
+      "queue_us": 247911,
+      "generate_us": 3191518,
+      "execute_us": 3330181,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 73,
+      "case": "P05",
+      "start_us": 219483956,
+      "polls": 11,
+      "post_us": 29728,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 222578900,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 86806254,
+          "generate_end_ns": 2784411598,
+          "execute_ns": 2792378211
+        }
+      ],
+      "review_us": 28737,
+      "queue_us": 368759,
+      "generate_us": 2697605,
+      "execute_us": 2792378,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 74,
+      "case": "P09",
+      "start_us": 222578985,
+      "polls": 12,
+      "post_us": 33328,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 226267214,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 123329892,
+          "generate_end_ns": 3383501460,
+          "execute_ns": 3413887768
+        }
+      ],
+      "review_us": 34720,
+      "queue_us": 291793,
+      "generate_us": 3260171,
+      "execute_us": 3413887,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 75,
+      "case": "P02",
+      "start_us": 226267250,
+      "polls": 14,
+      "post_us": 37610,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 230517956,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 331420375,
+          "generate_end_ns": 4179358885,
+          "execute_ns": 4195462014
+        }
+      ],
+      "review_us": 38017,
+      "queue_us": 165680,
+      "generate_us": 3847938,
+      "execute_us": 4195462,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 76,
+      "case": "P06",
+      "start_us": 230518013,
+      "polls": 14,
+      "post_us": 44268,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 234605531,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 174748704,
+          "generate_end_ns": 4042633285,
+          "execute_ns": 4050695918
+        }
+      ],
+      "review_us": 45281,
+      "queue_us": 192069,
+      "generate_us": 3867884,
+      "execute_us": 4050695,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 77,
+      "case": "P10",
+      "start_us": 234605591,
+      "polls": 11,
+      "post_us": 35136,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 237706604,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 99711288,
+          "generate_end_ns": 2824974077,
+          "execute_ns": 2833987202
+        }
+      ],
+      "review_us": 36119,
+      "queue_us": 257658,
+      "generate_us": 2725262,
+      "execute_us": 2833987,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 78,
+      "case": "P01",
+      "start_us": 237706650,
+      "polls": 14,
+      "post_us": 35539,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 241674173,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 158781975,
+          "generate_end_ns": 3945097293,
+          "execute_ns": 3956218155
+        }
+      ],
+      "review_us": 37353,
+      "queue_us": 189322,
+      "generate_us": 3786315,
+      "execute_us": 3956218,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 79,
+      "case": "P05",
+      "start_us": 241674249,
+      "polls": 10,
+      "post_us": 44718,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 244475560,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 105111554,
+          "generate_end_ns": 2707938613,
+          "execute_ns": 2720191238
+        }
+      ],
+      "review_us": 45912,
+      "queue_us": 281587,
+      "generate_us": 2602827,
+      "execute_us": 2720191,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 80,
+      "case": "P09",
+      "start_us": 244475594,
+      "polls": 11,
+      "post_us": 34134,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 247509579,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 100139141,
+          "generate_end_ns": 2577458126,
+          "execute_ns": 2585697676
+        }
+      ],
+      "review_us": 34817,
+      "queue_us": 430195,
+      "generate_us": 2477318,
+      "execute_us": 2585697,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 81,
+      "case": "P02",
+      "start_us": 247509625,
+      "polls": 10,
+      "post_us": 41594,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 250238784,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 137743834,
+          "generate_end_ns": 2538368389,
+          "execute_ns": 2546352830
+        }
+      ],
+      "review_us": 43949,
+      "queue_us": 187398,
+      "generate_us": 2400624,
+      "execute_us": 2546352,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 82,
+      "case": "P06",
+      "start_us": 250238814,
+      "polls": 10,
+      "post_us": 33824,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 253000880,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 105212204,
+          "generate_end_ns": 2517843305,
+          "execute_ns": 2541578968
+        }
+      ],
+      "review_us": 35463,
+      "queue_us": 237469,
+      "generate_us": 2412631,
+      "execute_us": 2541578,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 83,
+      "case": "P10",
+      "start_us": 253000939,
+      "polls": 10,
+      "post_us": 30868,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 255943177,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 130405871,
+          "generate_end_ns": 2872294380,
+          "execute_ns": 2881491526
+        }
+      ],
+      "review_us": 31546,
+      "queue_us": 244175,
+      "generate_us": 2741888,
+      "execute_us": 2881491,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 84,
+      "case": "P01",
+      "start_us": 255943218,
+      "polls": 15,
+      "post_us": 30810,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 260227635,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 148314283,
+          "generate_end_ns": 4124315252,
+          "execute_ns": 4133677948
+        }
+      ],
+      "review_us": 31848,
+      "queue_us": 402909,
+      "generate_us": 3976000,
+      "execute_us": 4133677,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 85,
+      "case": "P05",
+      "start_us": 260227732,
+      "polls": 10,
+      "post_us": 32499,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 262954436,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 112297762,
+          "generate_end_ns": 2371226413,
+          "execute_ns": 2378956022
+        }
+      ],
+      "review_us": 33654,
+      "queue_us": 327417,
+      "generate_us": 2258928,
+      "execute_us": 2378956,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 86,
+      "case": "P09",
+      "start_us": 262954522,
+      "polls": 9,
+      "post_us": 30294,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 265432295,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 91594571,
+          "generate_end_ns": 2468685588,
+          "execute_ns": 2477304868
+        }
+      ],
+      "review_us": 31143,
+      "queue_us": 218358,
+      "generate_us": 2377091,
+      "execute_us": 2477304,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 87,
+      "case": "P02",
+      "start_us": 265432358,
+      "polls": 11,
+      "post_us": 31619,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 268458686,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 136481171,
+          "generate_end_ns": 2504812568,
+          "execute_ns": 2514529784
+        }
+      ],
+      "review_us": 32740,
+      "queue_us": 476149,
+      "generate_us": 2368331,
+      "execute_us": 2514529,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 88,
+      "case": "P06",
+      "start_us": 268458737,
+      "polls": 10,
+      "post_us": 28665,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 271226130,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 96150909,
+          "generate_end_ns": 2594248159,
+          "execute_ns": 2602380230
+        }
+      ],
+      "review_us": 29701,
+      "queue_us": 174363,
+      "generate_us": 2498097,
+      "execute_us": 2602380,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 89,
+      "case": "P10",
+      "start_us": 271226182,
+      "polls": 9,
+      "post_us": 28363,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 273620402,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 81927679,
+          "generate_end_ns": 2250533892,
+          "execute_ns": 2257880165
+        }
+      ],
+      "review_us": 29443,
+      "queue_us": 239539,
+      "generate_us": 2168606,
+      "execute_us": 2257880,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 90,
+      "case": "P01",
+      "start_us": 273620464,
+      "polls": 15,
+      "post_us": 33307,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 277944903,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 114772687,
+          "generate_end_ns": 3863780939,
+          "execute_ns": 3872907593
+        }
+      ],
+      "review_us": 31600,
+      "queue_us": 405942,
+      "generate_us": 3749008,
+      "execute_us": 3872907,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 91,
+      "case": "P05",
+      "start_us": 277944973,
+      "polls": 10,
+      "post_us": 45463,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 280753882,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 172476471,
+          "generate_end_ns": 2672928226,
+          "execute_ns": 2680428576
+        }
+      ],
+      "review_us": 45636,
+      "queue_us": 237865,
+      "generate_us": 2500451,
+      "execute_us": 2680428,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 92,
+      "case": "P09",
+      "start_us": 280753923,
+      "polls": 10,
+      "post_us": 35963,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 283504318,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 92757180,
+          "generate_end_ns": 2552815789,
+          "execute_ns": 2560151185
+        }
+      ],
+      "review_us": 35253,
+      "queue_us": 335731,
+      "generate_us": 2460058,
+      "execute_us": 2560151,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 93,
+      "case": "P02",
+      "start_us": 283504356,
+      "polls": 10,
+      "post_us": 42979,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 286200204,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 130614092,
+          "generate_end_ns": 2257092614,
+          "execute_ns": 2265029847
+        }
+      ],
+      "review_us": 44597,
+      "queue_us": 376263,
+      "generate_us": 2126478,
+      "execute_us": 2265029,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 94,
+      "case": "P06",
+      "start_us": 286200249,
+      "polls": 9,
+      "post_us": 25543,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 288569026,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 90549755,
+          "generate_end_ns": 2153873839,
+          "execute_ns": 2166774776
+        }
+      ],
+      "review_us": 26427,
+      "queue_us": 187941,
+      "generate_us": 2063324,
+      "execute_us": 2166774,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 95,
+      "case": "P10",
+      "start_us": 288569063,
+      "polls": 9,
+      "post_us": 29491,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 290953899,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 70344588,
+          "generate_end_ns": 2123671047,
+          "execute_ns": 2130808947
+        }
+      ],
+      "review_us": 30284,
+      "queue_us": 251699,
+      "generate_us": 2053326,
+      "execute_us": 2130808,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 96,
+      "case": "P01",
+      "start_us": 290953957,
+      "polls": 12,
+      "post_us": 33034,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 294205108,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 119458625,
+          "generate_end_ns": 3225479723,
+          "execute_ns": 3233897793
+        }
+      ],
+      "review_us": 34251,
+      "queue_us": 262967,
+      "generate_us": 3106021,
+      "execute_us": 3233897,
+      "search_retries": 1,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 97,
+      "case": "P05",
+      "start_us": 294205141,
+      "polls": 10,
+      "post_us": 28736,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 296844253,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 86544929,
+          "generate_end_ns": 2149471455,
+          "execute_ns": 2155962738
+        }
+      ],
+      "review_us": 29871,
+      "queue_us": 429783,
+      "generate_us": 2062926,
+      "execute_us": 2155962,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 98,
+      "case": "P09",
+      "start_us": 296844309,
+      "polls": 9,
+      "post_us": 29084,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 299218615,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 70342525,
+          "generate_end_ns": 2171903251,
+          "execute_ns": 2180824251
+        }
+      ],
+      "review_us": 29973,
+      "queue_us": 188084,
+      "generate_us": 2101560,
+      "execute_us": 2180824,
+      "search_retries": 0,
+      "lease_retries": 0
+    },
+    {
+      "client": 1,
+      "seq": 99,
+      "case": "P02",
+      "start_us": 299218642,
+      "polls": 9,
+      "post_us": 25853,
+      "status": "done",
+      "mode": "MODEL",
+      "end_us": 301565320,
+      "attempts": [
+        {
+          "attempt": 1,
+          "generate_start_ns": 115473784,
+          "generate_end_ns": 2215954355,
+          "execute_ns": 2225348997
+        }
+      ],
+      "review_us": 26771,
+      "queue_us": 263734,
+      "generate_us": 2100480,
+      "execute_us": 2225348,
+      "search_retries": 1,
+      "lease_retries": 0
+    }
+  ]
+}

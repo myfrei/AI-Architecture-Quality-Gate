@@ -1,4 +1,4 @@
-"""Operator-only lifecycle of local Quiz credentials. Never print bearer tokens."""
+"""Operator-only lifecycle of local credentials. Never print bearer tokens."""
 
 from __future__ import annotations
 
@@ -17,10 +17,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from infra.stack import INFRA, StackError, check_secrets, private_path  # noqa: E402
 
 
-def execute(project: str, action: str, alias: str, hours: int = 8) -> Path:
+def execute(
+    project: str, action: str, alias: str, hours: int = 8, project_id: str | None = None
+) -> Path:
     if (
         not re.fullmatch("[a-z0-9][a-z0-9_-]{0,47}", project)
-        or alias not in ("A", "B")
+        or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,47}", alias)
+        or (action in {"suspend", "restore"} and not project_id)
+        or (project_id is not None and not re.fullmatch(r"[a-z][a-z0-9_-]{0,62}", project_id))
         or not 1 <= hours <= 24
         or action not in {"issue", "revoke", "suspend", "restore"}
     ):
@@ -41,9 +45,9 @@ def execute(project: str, action: str, alias: str, hours: int = 8) -> Path:
         "issue": f"UPDATE local_identity SET token_hash='{digest}',valid_until=now()+interval '{int(hours)} hours' WHERE alias='{alias}';",
         "revoke": f"UPDATE local_identity SET token_hash=NULL,valid_until=NULL WHERE alias='{alias}';",
         "suspend": f"""DELETE FROM membership m USING local_identity i
-            WHERE m.project_id='quiz' AND i.alias='{alias}'
-              AND m.subject_id=i.subject_id AND m.role_id=i.role_id;""",
-        "restore": f"INSERT INTO membership(project_id,subject_id,role_id) SELECT 'quiz',subject_id,role_id FROM local_identity WHERE alias='{alias}' ON CONFLICT DO NOTHING;",
+            WHERE m.project_id='{project_id}' AND i.alias='{alias}'
+              AND m.subject_id=i.subject_id;""",
+        "restore": f"INSERT INTO membership(project_id,subject_id,role_id) SELECT g.project_id,g.subject_id,g.role_id FROM operator_grant g JOIN local_identity i USING(subject_id) WHERE alias='{alias}' AND g.project_id='{project_id}' ON CONFLICT DO NOTHING;",
     }
     sql = f"""
         BEGIN;
@@ -56,7 +60,7 @@ def execute(project: str, action: str, alias: str, hours: int = 8) -> Path:
         END $$;
         {commands[action]}
         INSERT INTO audit_event(project_id,actor_ref,action)
-            SELECT 'quiz',subject_id,'operator.{action}' FROM local_identity WHERE alias='{alias}';
+            SELECT g.project_id,g.subject_id,'operator.{action}' FROM operator_grant g JOIN local_identity i USING(subject_id) WHERE i.alias='{alias}' AND ('{action}' IN ('issue','revoke') OR g.project_id='{project_id}');
         COMMIT;
     """
     with tempfile.NamedTemporaryFile(dir=root, delete=False) as stage:
@@ -97,12 +101,13 @@ def execute(project: str, action: str, alias: str, hours: int = 8) -> Path:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("action", choices=("issue", "revoke", "suspend", "restore"))
-    parser.add_argument("alias", choices=("A", "B"))
+    parser.add_argument("alias")
+    parser.add_argument("--project-id")
     parser.add_argument("--project", default="archguard")
     parser.add_argument("--hours", type=int, default=8)
     args = parser.parse_args()
     try:
-        target = execute(args.project, args.action, args.alias, args.hours)
+        target = execute(args.project, args.action, args.alias, args.hours, args.project_id)
     except (OSError, ValueError, StackError, subprocess.SubprocessError):
         print("ACCESS_UPDATE_FAILED", file=sys.stderr)
         return 1

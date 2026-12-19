@@ -319,7 +319,7 @@
       "id": 7,
       "title": "Приём запросов",
       "type": "bargauge",
-      "description": "Ответы API на POST /v1/reviews с момента запуска процесса. Повтор с прежним ключом не создаёт ещё одно задание.",
+      "description": "Ответы API на POST /v2/projects/{project_id}/reviews с момента запуска процесса. Повтор с прежним ключом не создаёт ещё одно задание.",
       "datasource": {"type": "prometheus", "uid": "archguard-prom"},
       "gridPos": {"x": 0, "y": 13, "w": 8, "h": 7},
       "fieldConfig": {

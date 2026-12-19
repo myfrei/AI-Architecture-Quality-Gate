@@ -17,11 +17,12 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from examples.request import build
+from examples.quiz.request import build
 from infra.generation import PROFILES
 from tests.api.check_api import Demo, check
 from tests.load.prepare import index_counts
-from tests.observability.check_observability import Operator, docker
+from tests.load.score import validate_attempts
+from tests.observability.check_observability import Operator, attempt_timings, docker
 
 CASES = ("P01", "P05", "P09", "P02", "P06", "P10")
 POLL = 0.25
@@ -138,6 +139,7 @@ def spans(op: Operator, trace: str) -> Row:
         for s in group["spans"]
         if s["traceId"] == trace
     ]
+    attempts = attempt_timings(events)
     durations: dict[str, int] = {}
     for span in events:
         name = span["name"]
@@ -147,6 +149,7 @@ def spans(op: Operator, trace: str) -> Row:
     check({"review", "queue", "execute"} <= durations.keys(), "Incomplete Jaeger trace")
     check(all(value >= 0 for value in durations.values()), "Invalid duration")
     return {
+        "attempts": attempts,
         **{f"{name}_us": value for name, value in durations.items()},
         "search_retries": sum(
             1
@@ -202,11 +205,19 @@ def manifest(op: Operator) -> Row:
     )
 
 
-def measure(op: Operator, clients: int, seconds: int) -> Row:
-    bodies = {key: build(key) for key in CASES}
+def measure(
+    op: Operator,
+    clients: int,
+    seconds: int,
+    workload: dict[str, tuple[Demo, dict[str, str]]] | None = None,
+) -> Row:
+    targets = workload if workload is not None else {key: (op.demo, build(key)) for key in CASES}
+    sequence = list(targets)
+    check(len(sequence) >= 3, "Need three warm-up requests")
     warmup = []
-    for i, case in enumerate(CASES[:3]):
-        row = request(op.demo, bodies[case], case, now(), 0, i)
+    for i, case in enumerate(sequence[:3]):
+        endpoint, body = targets[case]
+        row = request(endpoint, body, case, now(), 0, i)
         check(row["status"] == "done", "Warm-up failed")
         warmup.append(
             {"case": case, "mode": row["mode"], "elapsed_us": row["end_us"] - row["start_us"]}
@@ -223,8 +234,9 @@ def measure(op: Operator, clients: int, seconds: int) -> Row:
         rows = []
         while now() - origin < window:
             i = next(seq)
-            case = CASES[i % len(CASES)]
-            sample = request(op.demo, bodies[case], case, origin, number, i)
+            case = sequence[i % len(sequence)]
+            endpoint, body = targets[case]
+            sample = request(endpoint, body, case, origin, number, i)
             rows.append(sample)
             if sample["status"] != "done":
                 # Never turn a failing service into a hot retry loop.
@@ -255,6 +267,7 @@ def measure(op: Operator, clients: int, seconds: int) -> Row:
             seen.add(job)
         if row["status"] == "done":
             row.update(spans(op, trace))
+            validate_attempts(row)
     check(all(value >= 0 for value in delta.values()), "Counter reset")
     check(
         delta["done"] == sum(r["status"] == "done" for r in rows),
@@ -267,7 +280,7 @@ def measure(op: Operator, clients: int, seconds: int) -> Row:
         clients=clients,
         poll_ms=int(POLL * 1000),
         timeout_s=TIMEOUT,
-        sequence=list(CASES),
+        sequence=sequence,
         warmup=warmup,
         counters=delta,
         memory=[m for m in samples if m["at_us"] <= window],

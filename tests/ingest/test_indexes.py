@@ -106,7 +106,15 @@ class IndexTests(unittest.TestCase):
             response({"status": "ok", "result": {"status": "completed"}}),
             response(vector_data()),
         ]
-        indexes.publish_indexes("TEAM", SCOPE, PROJECTION, [RECORD])
+        indexes.publish_indexes(
+            "quiz",
+            "quiz_team_v1",
+            "TEAM",
+            SCOPE,
+            PROJECTION,
+            [RECORD],
+            allowed={DOCUMENT: RULE.predicate},
+        )
         write, verify, put, scroll = self.conn.request.call_args_list
         self.assertEqual(write.args[:2], ("POST", "/db/neo4j/tx/commit"))
         self.assertTrue(write.args[3]["Authorization"].startswith("Basic "))
@@ -129,7 +137,16 @@ class IndexTests(unittest.TestCase):
 
     def test_verify_only_does_not_modify_reused_projection(self) -> None:
         self.conn.getresponse.side_effect = [response(graph_data()), response(vector_data())]
-        indexes.publish_indexes("FULL", SCOPE, PROJECTION, [RECORD], verify_only=True)
+        indexes.publish_indexes(
+            "quiz",
+            "quiz_full_v1",
+            "FULL",
+            SCOPE,
+            PROJECTION,
+            [RECORD],
+            allowed={item.document_id: item.candidate.predicate for item in [RECORD]},
+            verify_only=True,
+        )
         graph, scroll = self.conn.request.call_args_list
         self.assertNotIn(b"MERGE", graph.args[2])
         self.assertEqual(scroll.args[:2], ("POST", "/collections/quiz_full_v1/points/scroll"))
@@ -145,7 +162,15 @@ class IndexTests(unittest.TestCase):
         ]
         self.conn.getresponse.return_value = response({"errors": [{}], "results": []})
         with self.assertRaises(RuntimeError):
-            indexes.publish_indexes("FULL", SCOPE, PROJECTION, records)
+            indexes.publish_indexes(
+                "quiz",
+                "quiz_full_v1",
+                "FULL",
+                SCOPE,
+                PROJECTION,
+                records,
+                allowed={item.document_id: item.candidate.predicate for item in records},
+            )
         self.conn.request.assert_called_once()
         statements = json.loads(self.conn.request.call_args.args[2])["statements"]
         rows = {
@@ -174,9 +199,25 @@ class IndexTests(unittest.TestCase):
             [replace(RECORD, vector=[float("nan")] * 384)],
         ):
             with self.assertRaises(RuntimeError):
-                indexes.publish_indexes("TEAM", SCOPE, PROJECTION, records)
+                indexes.publish_indexes(
+                    "quiz",
+                    "quiz_team_v1",
+                    "TEAM",
+                    SCOPE,
+                    PROJECTION,
+                    records,
+                    allowed={DOCUMENT: RULE.predicate},
+                )
         with self.assertRaises(RuntimeError):
-            indexes.publish_indexes("../FULL", SCOPE, PROJECTION, [RECORD])
+            indexes.publish_indexes(
+                "quiz",
+                "quiz_full_v1",
+                "../FULL",
+                SCOPE,
+                PROJECTION,
+                [RECORD],
+                allowed={DOCUMENT: RULE.predicate},
+            )
         self.http.assert_not_called()
 
     def test_graph_requires_complete_scoped_and_exact_evidence(self) -> None:
@@ -197,7 +238,16 @@ class IndexTests(unittest.TestCase):
                 nodes[2]["row"][1]["text_hash"] = "0" * 64
             self.conn.getresponse.return_value = response(data)
             with self.subTest(problem=problem), self.assertRaises(RuntimeError):
-                indexes.publish_indexes("TEAM", SCOPE, PROJECTION, [RECORD], verify_only=True)
+                indexes.publish_indexes(
+                    "quiz",
+                    "quiz_team_v1",
+                    "TEAM",
+                    SCOPE,
+                    PROJECTION,
+                    [RECORD],
+                    allowed={DOCUMENT: RULE.predicate},
+                    verify_only=True,
+                )
 
     def test_vector_read_detects_drift_and_unexpected_points(self) -> None:
         for problem in ("vector", "size", "page", "id", "model", "extra", "next"):
@@ -219,7 +269,16 @@ class IndexTests(unittest.TestCase):
                 result["result"]["next_page_offset"] = str(uuid4())
             self.conn.getresponse.side_effect = [response(graph_data()), response(result)]
             with self.subTest(problem=problem), self.assertRaises(RuntimeError):
-                indexes.publish_indexes("TEAM", SCOPE, PROJECTION, [RECORD], verify_only=True)
+                indexes.publish_indexes(
+                    "quiz",
+                    "quiz_team_v1",
+                    "TEAM",
+                    SCOPE,
+                    PROJECTION,
+                    [RECORD],
+                    allowed={DOCUMENT: RULE.predicate},
+                    verify_only=True,
+                )
 
     def test_http_and_graph_errors_never_expose_response_or_credentials(self) -> None:
         for invalid in (
@@ -230,6 +289,14 @@ class IndexTests(unittest.TestCase):
         ):
             self.conn.getresponse.side_effect = [invalid]
             with self.assertRaises(RuntimeError) as error:
-                indexes.publish_indexes("TEAM", SCOPE, PROJECTION, [RECORD])
+                indexes.publish_indexes(
+                    "quiz",
+                    "quiz_team_v1",
+                    "TEAM",
+                    SCOPE,
+                    PROJECTION,
+                    [RECORD],
+                    allowed={DOCUMENT: RULE.predicate},
+                )
             self.assertNotIn("secret-marker", str(error.exception))
             self.assertNotIn("c" * 64, str(error.exception))

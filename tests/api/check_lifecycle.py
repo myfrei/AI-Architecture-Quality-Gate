@@ -12,8 +12,8 @@ from uuid import UUID, uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from examples.request import build  # noqa: E402
-from infra import access, ingest  # noqa: E402
+from examples.quiz.request import build  # noqa: E402
+from infra import access  # noqa: E402
 from tests.api.check_api import Demo, check  # noqa: E402
 
 
@@ -83,7 +83,7 @@ with connect('api') as db:
     def crop(report: dict[str, Any]) -> str:
         return "evidence/" + str(report["findings"][0]["sources"][0]["id"])
 
-    previous = ingest.job(project, "status")["snapshot"]
+    previous = demo.workspaces()[0]["active_snapshot_id"]
     check(previous, "Publish the bundled demo first")
     a = demo.review("A", "P01", uuid4().hex)
     b = demo.review("B", "P01", uuid4().hex)
@@ -99,7 +99,7 @@ with connect('api') as db:
     before_a, before_b = demo.workspaces()
     job = running()
     try:
-        access.execute(project, "suspend", "A")
+        access.execute(project, "suspend", "A", project_id="quiz")
         demo.call("A", "workspace", 404)
         demo.call("A", "examples", 404)
         demo.call("A", "reviews/" + job, 404)
@@ -113,7 +113,7 @@ with connect('api') as db:
         else:
             raise TimeoutError("Expected a stale job without a saved report")
     finally:
-        access.execute(project, "restore", "A")
+        access.execute(project, "restore", "A", project_id="quiz")
     after_a, after_b = demo.workspaces()
     check(before_a["access_tag"] != after_a["access_tag"], "Regrant reused the access tag")
     check(before_b == after_b, "Curator regrant changed the developer workspace")

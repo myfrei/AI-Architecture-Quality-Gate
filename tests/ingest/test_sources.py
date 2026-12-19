@@ -14,7 +14,7 @@ except ModuleNotFoundError as exc:
 
 from archguard.ingest import sources
 
-SOURCES = Path(__file__).resolve().parents[2] / "examples" / "sources"
+SOURCES = Path(__file__).resolve().parents[2] / "examples/quiz" / "sources"
 
 
 class RuleTests(unittest.TestCase):

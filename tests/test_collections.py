@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 
 from infra.qdrant import bootstrap as qdrant
 
+COLLECTIONS = ("quiz_team_v1", "quiz_full_v1")
 ADMIN, READER = "a" * 64, "b" * 64
 FIELDS = ("project_id", "scope_id", "projection_id", "chunk_id")
 NO_ALIASES = b'{"result":{"aliases":[]}}'
@@ -57,7 +58,7 @@ class CollectionTests(unittest.TestCase):
             schema(),
             403,
         )
-        qdrant.run("init")
+        qdrant.run("init", COLLECTIONS)
         writes = [
             (path, json.loads(body))
             for (method, path, body, headers), _ in self.conn.request.call_args_list
@@ -95,7 +96,7 @@ class CollectionTests(unittest.TestCase):
                     schema(status="grey"),
                     403,
                 )
-                qdrant.run(mode)
+                qdrant.run(mode, COLLECTIONS)
                 for (method, path, body, headers), _ in self.conn.request.call_args_list:
                     if method != "GET":
                         self.assertEqual(method, "PUT")
@@ -106,14 +107,14 @@ class CollectionTests(unittest.TestCase):
     def test_check_validates_admin_key_without_writing(self) -> None:
         self.responses(b"ok", 401, NO_ALIASES, 403)
         with self.assertRaisesRegex(qdrant.CheckFailed, "GET /collections returned HTTP 403"):
-            qdrant.run("check")
+            qdrant.run("check", COLLECTIONS)
         self.assertEqual(self.conn.request.call_args.args[3]["api-key"], ADMIN)
 
     def test_admin_key_must_differ_from_reader(self) -> None:
         self.secret.side_effect = lambda _: READER
         self.responses(b"ok", 401, NO_ALIASES)
         with self.assertRaisesRegex(qdrant.CheckFailed, "keys must differ"):
-            qdrant.run("check")
+            qdrant.run("check", COLLECTIONS)
 
     def test_health_errors_are_rejected_without_printing_qdrant_diagnostics(self) -> None:
         for data in (
@@ -123,14 +124,14 @@ class CollectionTests(unittest.TestCase):
             with self.subTest(data=data):
                 self.responses(b"ok", 401, NO_ALIASES, 200, data)
                 with self.assertRaisesRegex(qdrant.CheckFailed, "unhealthy") as error:
-                    qdrant.run("check")
+                    qdrant.run("check", COLLECTIONS)
                 self.assertNotIn(ADMIN, str(error.exception))
 
     def test_schema_drift_blocks_all_writes(self) -> None:
         for data in (schema(size=768), schema(kind="integer")):
             with self.subTest(data=data), self.assertRaises(qdrant.CheckFailed):
                 self.responses(b"ok", 401, NO_ALIASES, 404, data)
-                qdrant.run("init")
+                qdrant.run("init", COLLECTIONS)
         self.assertTrue(all(call.args[0] == "GET" for call in self.conn.request.call_args_list))
 
     def test_unprotected_incomplete_or_writable_reader_is_rejected(self) -> None:
@@ -144,13 +145,13 @@ class CollectionTests(unittest.TestCase):
         ):
             with self.subTest(replies=replies), self.assertRaises(qdrant.CheckFailed):
                 self.responses(*replies)
-                qdrant.run("check")
+                qdrant.run("check", COLLECTIONS)
 
     def test_alias_cannot_collapse_projections(self) -> None:
         alias = {"alias_name": "quiz_team_v1", "collection_name": "quiz_full_v1"}
         self.responses(b"ok", 401, json.dumps({"result": {"aliases": [alias]}}).encode())
         with self.assertRaisesRegex(qdrant.CheckFailed, "physical collections"):
-            qdrant.run("init")
+            qdrant.run("init", COLLECTIONS)
         self.secret.assert_called_once_with("qdrant_reader")
 
     def test_redirect_is_never_followed_or_echoed(self) -> None:

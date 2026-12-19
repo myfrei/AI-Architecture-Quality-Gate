@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { ApiError, type Report } from "./api";
 import { curator, errorText, Hash, Notice, Spin, type Session } from "./common";
-import { asInput, exampleNames, execute, requestFromJSON } from "./review";
+import { asInput, execute, requestFromJSON } from "./review";
 import { Patch } from "./Patch";
 import { Result, Verdict } from "./Result";
 
@@ -50,7 +50,7 @@ export function ReviewDesk({
   };
   useEffect(() => {
     void load();
-  }, [api]);
+  }, [api, ws.revision]);
   useEffect(() => {
     if (stale) {
       setOutput(undefined);
@@ -70,14 +70,17 @@ export function ReviewDesk({
     try {
       if (file.size > 512 * 1024) throw new ApiError(413, "REJECTED");
       choose(
-        asInput({ id: "local", request: requestFromJSON(await file.text()) }),
+        asInput({
+          id: "local",
+          request: requestFromJSON(await file.text(), ws.project_id),
+        }),
       );
     } catch {
       setOutput(undefined);
       setInput(undefined);
       setKey("");
       setFailure(
-        "Проверьте JSON-запрос Quiz. Нужны base_sha, head_sha, task, project_id и текстовый diff. Размер файла до 512 КБ.",
+        "Проверьте JSON-запрос и выбранный проект. Нужны base_sha, head_sha, task, project_id и текстовый diff. Размер файла до 512 КБ.",
       );
     } finally {
       setProgress("");
@@ -121,10 +124,7 @@ export function ReviewDesk({
   );
   if (report && input) {
     const paired = examples.find(
-      (e) =>
-        e.id === "P03" &&
-        input.id === "P01" &&
-        e.request.base_sha === request?.base_sha,
+      (e) => e.id === input.compare && e.request.base_sha === request?.base_sha,
     );
     return (
       <>
@@ -148,9 +148,10 @@ export function ReviewDesk({
           <strong>
             {input.id === "local"
               ? "Свой патч"
-              : input.id + " · " + exampleNames[input.id]}
+              : input.id + " · " + (input.title ?? input.request.task)}
           </strong>
-          {hashes}
+          {hashes ??
+            (ws.base_sha && <Hash label="База проекта" value={ws.base_sha} />)}
           <span className="muted">
             <ShieldCheck size={16} />
             {report.scope} · ред. {report.revision.slice(0, 10)}
@@ -210,32 +211,41 @@ export function ReviewDesk({
       <div className="card entry">
         <div className="entry-grid">
           <div>
-            <label htmlFor="example">Изменение</label>
+            <label htmlFor={examples.length ? "example" : "localPatch"}>
+              Изменение
+            </label>
             <div className="chooser">
-              <select
-                id="example"
-                value={input?.id ?? ""}
-                disabled={busy || loading || !examples.length}
-                onChange={(e) => {
-                  const entry = examples.find((i) => i.id === e.target.value);
-                  if (entry) choose(entry);
-                }}
-              >
-                {!input && (
-                  <option value="" disabled>
-                    {loading ? "Загрузка…" : "Выберите пример"}
-                  </option>
-                )}
-                {input?.id === "local" && (
-                  <option value="local">Свой патч</option>
-                )}
-                {examples.map((e) => (
-                  <option value={e.id} key={e.id}>
-                    {e.id} · {exampleNames[e.id]}
-                  </option>
-                ))}
-              </select>
+              {examples.length || loading ? (
+                <select
+                  id="example"
+                  value={input?.id ?? ""}
+                  disabled={busy || loading || !examples.length}
+                  onChange={(e) => {
+                    const entry = examples.find((i) => i.id === e.target.value);
+                    if (entry) choose(entry);
+                  }}
+                >
+                  {!input && (
+                    <option value="" disabled>
+                      {loading ? "Загрузка…" : "Выберите пример"}
+                    </option>
+                  )}
+                  {input?.id === "local" && (
+                    <option value="local">Свой патч</option>
+                  )}
+                  {examples.map((e) => (
+                    <option value={e.id} key={e.id}>
+                      {e.id} · {e.title ?? e.request.task}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="muted">
+                  {input ? "Свой патч" : "Загрузите запрос из файла JSON"}
+                </span>
+              )}
               <input
+                id="localPatch"
                 ref={upload}
                 type="file"
                 accept=".json,application/json"
@@ -278,7 +288,8 @@ export function ReviewDesk({
           </div>
         </div>
         <div className="entry-foot">
-          {hashes}
+          {hashes ??
+            (ws.base_sha && <Hash label="База проекта" value={ws.base_sha} />)}
           <span className="muted">
             <ShieldCheck size={16} />
             Область {ws.scope}

@@ -183,7 +183,7 @@ def probe_gateway(port: int, *, api: bool = False) -> None:
                 or b'src="/assets/' not in page.read(8192)
             ):
                 raise StackError("Expected the local ArchGuard UI at the gateway")
-            conn.request("GET", "/v1/reviews/00000000-0000-0000-0000-000000000000")
+            conn.request("GET", "/v2/projects")
             denial = conn.getresponse()
             if (
                 denial.status != 401
@@ -255,15 +255,11 @@ def execute(
                 ("agent", INFRA / "agent"),
                 ("gateway", INFRA.parent / "frontend"),
             ):
-                options = []
-                if component == "api":
-                    options = ["--build-context", f"fixtures={INFRA.parent / 'examples'}"]
                 subprocess.run(
                     [
                         "docker",
                         "build",
                         "--pull=false",
-                        *options,
                         "-t",
                         f"archguard-{component}:local",
                         str(context),
@@ -363,7 +359,16 @@ def execute(
     job = ("run", "--rm", "-T", "--no-deps", "--pull", "never")
     compose(*job, "sql", mode)
     compose("exec", "-T", "neo4j", "bash", "/opt/schema/run.sh", mode)
-    compose(*job, "vectors", mode)
+    names = compose(
+        "exec",
+        "-T",
+        "postgres",
+        "sh",
+        "-ec",
+        'export PGPASSWORD="$(cat /run/secrets/pg_admin)"; exec psql -XqAt -h 127.0.0.1 -U postgres -d archguard -c "SELECT collection_name FROM archguard.scope ORDER BY collection_name"',
+        capture=True,
+    ).splitlines()
+    compose(*job, "vectors", mode, *names)
     if action == "up":
         compose(
             "up",
