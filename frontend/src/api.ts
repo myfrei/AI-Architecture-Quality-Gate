@@ -286,6 +286,28 @@ const errors: Record<number, string> = {
   503: "UNAVAILABLE",
 };
 
+type ImportOptions = { signal?: AbortSignal; onBusy?: () => void };
+
+// Keep room for the decoder's 105 s timeout within the original 125 s budget.
+const decoderDelays = [250, 500, 1000, 2000, 2500, 3000];
+function waitForDecoder(ms: number, signal: AbortSignal) {
+  signal.throwIfAborted();
+  return new Promise<void>((resolve, reject) => {
+    const abort = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = setTimeout(
+      () => {
+        signal.removeEventListener("abort", abort);
+        resolve();
+      },
+      ms * (1 + Math.random() * 0.2),
+    );
+    signal.addEventListener("abort", abort, { once: true });
+  });
+}
+
 const validKey = (key: string) =>
   typeof key === "string" && /^[a-z][a-z0-9_-]{0,62}$/.test(key);
 function documents(value: DocumentSpec[], scope: Scope) {
@@ -366,12 +388,17 @@ export class Api {
 
   async #request<T>(
     path: string,
-    options: { body?: object; key?: string; png?: boolean } = {},
+    options: {
+      body?: object;
+      key?: string;
+      png?: boolean;
+    } & ImportOptions = {},
   ): Promise<T> {
     const { body, key, png } = options;
     this.#session.signal.throwIfAborted();
     const signal = AbortSignal.any([
       this.#session.signal,
+      ...(options.signal ? [options.signal] : []),
       AbortSignal.timeout(path === "imports" ? 125_000 : 30_000),
     ]);
     const headers = new Headers({
@@ -383,9 +410,8 @@ export class Api {
       headers.set("Content-Type", "application/json");
     try {
       if (path && !this.#project) throw new ApiError(0, "INVALID_INPUT");
-      const response = await fetch(
-        "/v2/projects" + (path ? "/" + this.#project + "/" + path : ""),
-        {
+      const send = () =>
+        fetch("/v2/projects" + (path ? "/" + this.#project + "/" + path : ""), {
           method: body ? "POST" : "GET",
           body:
             body instanceof FormData
@@ -400,17 +426,32 @@ export class Api {
           redirect: "error",
           cache: "no-store",
           referrerPolicy: "no-referrer",
-        },
-      );
-      signal.throwIfAborted();
-      if (!response.ok) {
+        });
+      let response = await send();
+      for (let attempt = 0; !response.ok; attempt++) {
         const error = await response.json().catch(() => null);
+        signal.throwIfAborted();
+        // The decoder rejects this import before creating a draft. Other
+        // failures (including an ambiguous POST timeout) must not be replayed.
+        if (
+          path === "imports" &&
+          response.status === 429 &&
+          error?.code === "CAPACITY" &&
+          attempt < decoderDelays.length
+        ) {
+          options.onBusy?.();
+          await waitForDecoder(decoderDelays[attempt], signal);
+          signal.throwIfAborted();
+          response = await send();
+          continue;
+        }
         const code =
           response.status === 409 && error?.code === "STALE"
             ? "STALE"
             : (errors[response.status] ?? "UNAVAILABLE");
         throw new ApiError(response.status, code, error?.request_id);
       }
+      signal.throwIfAborted();
       const media = response.headers.get("content-type")?.split(";")[0];
       if (png) {
         check(response.status === 200 && media === "image/png");
@@ -434,6 +475,7 @@ export class Api {
     } catch (error) {
       // Ignore even a late 401 belonging to an already closed session.
       this.#session.signal.throwIfAborted();
+      options.signal?.throwIfAborted();
       if (signal.aborted) throw new ApiError(0, "TIMEOUT");
       if (error instanceof ApiError) {
         if (error.status === 401) {
@@ -539,6 +581,7 @@ export class Api {
     key: string,
     scope: Scope,
     revision: number,
+    options?: ImportOptions,
   ): Promise<Draft> {
     if (file.size > 10 * 1024 * 1024) throw new ApiError(413, "REJECTED");
     const body = new FormData();
@@ -547,7 +590,9 @@ export class Api {
     body.set("doc_key", key);
     body.set("scope_id", scope);
     body.set("revision", String(revision));
-    const value = draft(await this.#request<Draft>("imports", { body }));
+    const value = draft(
+      await this.#request<Draft>("imports", { ...options, body }),
+    );
     check(
       value.candidates.every(
         (c) => c.source.document === key && c.source.revision === revision,
@@ -560,9 +605,11 @@ export class Api {
     key: string,
     revision: number,
     version: string,
+    options?: ImportOptions,
   ): Promise<Draft> {
     const value = draft(
       await this.#request<Draft>("imports", {
+        ...options,
         body: { project_id: this.#project, doc_key: key, version, revision },
       }),
     );

@@ -309,6 +309,86 @@ test("the decoder has its own budget and receives multipart data", async (t) => 
   );
 });
 
+const busy = () =>
+  Response.json({ code: "CAPACITY", request_id: id }, { status: 429 });
+const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+test("retry only the busy import, preserving its body and original deadline", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const accepted = () => Response.json(draft, { status: 202 });
+  const fetch = mock(t, busy(), accepted(), busy(), accepted());
+  const api = client();
+  const file = new File(["sample"], "test.pdf");
+  for (const start of [
+    () => api.registered("ownership", 2, "d".repeat(64)),
+    () => api.upload(file, "ownership", "TEAM", 2),
+  ]) {
+    const index = fetch.mock.callCount();
+    const result = start();
+    await flush();
+    assert.equal(fetch.mock.callCount(), index + 1);
+    t.mock.timers.tick(500);
+    assert.deepEqual(await result, draft);
+    const [first, retry] = fetch.mock.calls
+      .slice(index)
+      .map((c) => c.arguments[1]!);
+    assert.equal(retry.body, first.body);
+    assert.equal(retry.signal, first.signal);
+  }
+});
+
+test("cap contention retries and return the final busy response", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const fetch = mock(t, ...Array.from({ length: 8 }, busy));
+  const result = assert.rejects(
+    client().registered("ownership", 2, "d".repeat(64)),
+    {
+      status: 429,
+      code: "CAPACITY",
+      requestId: id,
+    },
+  );
+  for (let i = 0; i < 6; i++) {
+    await flush();
+    t.mock.timers.tick(4000);
+  }
+  await result;
+  assert.equal(fetch.mock.callCount(), 7);
+});
+
+test("closing the project interrupts a pending decoder retry", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const fetch = mock(t, busy());
+  const api = client();
+  const result = assert.rejects(
+    api.registered("ownership", 2, "d".repeat(64)),
+    { name: "AbortError" },
+  );
+  await flush();
+  api.close();
+  await result;
+  t.mock.timers.tick(4000);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test("no automatic replay on other 429s, stale versions or service failures", async (t) => {
+  const fetch = mock(
+    t,
+    busy(),
+    new Response("", { status: 429 }),
+    Response.json({ code: "STALE" }, { status: 409 }),
+    Response.json({ code: "UNAVAILABLE" }, { status: 503 }),
+  );
+  const api = client();
+  await assert.rejects(api.submit(request, "review-key"), { status: 429 });
+  for (const status of [429, 409, 503]) {
+    await assert.rejects(api.registered("ownership", 2, "d".repeat(64)), {
+      status,
+    });
+  }
+  assert.equal(fetch.mock.callCount(), 4);
+});
+
 test("a timeout does not invalidate the authenticated session", async (t) => {
   const timer = new AbortController();
   t.mock.method(AbortSignal, "timeout", () => timer.signal);

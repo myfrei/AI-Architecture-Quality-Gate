@@ -35,6 +35,8 @@ export function SourceDesk({
     documents.flatMap((d) => batch[d.id]?.draft?.candidates ?? []);
 
   const picker = useRef<HTMLInputElement>(null);
+  const activeImport = useRef<AbortController | null>(null);
+  useEffect(() => () => activeImport.current?.abort(), []);
   const target = useRef<string>("");
   const [revision, setRevision] = useState("1");
   const [drag, setDrag] = useState(false);
@@ -117,13 +119,20 @@ export function SourceDesk({
     setEntries({ ...batch });
     setComplete(false);
     setBase(ws.active_snapshot_id ?? null);
+    const controller = new AbortController();
+    activeImport.current = controller;
     for (const { file, doc } of items) {
       const { id, scope } = doc!;
+      const options = {
+        signal: controller.signal,
+        onBusy: () =>
+          setProgress("Обработчик занят. Повторяем попытку · " + id),
+      };
       setProgress("Распознавание · " + id);
       try {
         const draft = file
-          ? await api.upload(file, id, scope, Number(revision))
-          : await api.registered(id, doc!.revision, ws.draft!.version);
+          ? await api.upload(file, id, scope, Number(revision), options)
+          : await api.registered(id, doc!.revision, ws.draft!.version, options);
         if (draft.status === "PENDING" && draft.candidates.length)
           batch[id] = { file: file?.name ?? doc!.file, draft };
         else
@@ -135,9 +144,17 @@ export function SourceDesk({
         if (error instanceof DOMException && error.name === "AbortError")
           return;
         batch[id] = { file: file?.name ?? doc!.file, error: errorText(error) };
+        if (error instanceof ApiError && error.status === 429) {
+          setFailure(
+            "Распознавание остановлено. Загрузите оставшиеся документы позже.",
+          );
+          setEntries({ ...batch });
+          break;
+        }
       }
       setEntries({ ...batch });
     }
+    activeImport.current = null;
     setCurrent(factsOf(batch).find((f) => !confirmed.has(f.id))?.id ?? "");
     setProgress("");
   }
@@ -398,9 +415,8 @@ export function SourceDesk({
                 <ScanText size={36} />
                 <h3>Сверьте факты с оригиналами</h3>
                 <p>
-                  Распознайте пакет или загрузите документы из списка. Для
-                  каждого факта здесь появится вырезка с указанием страницы и
-                  области.
+                  Выберите пакет проекта или загрузите документы. Сравните
+                  каждый факт с вырезкой перед публикацией.
                 </p>
               </div>
             ) : (
