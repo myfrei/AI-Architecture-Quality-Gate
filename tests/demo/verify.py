@@ -60,6 +60,8 @@ def documentation(root: Path) -> None:
         docs / "demo/README.md",
         docs / "results/README.md",
         docs / "acceptance/README.md",
+        docs / "acceptance/timing/README.md",
+        docs / "acceptance/owner.md",
         docs / "projects.md",
         root / "examples/quiz/README.md",
         arch / "ADD.md",
@@ -106,10 +108,18 @@ if __name__ == "__main__":
     smoke(ROOT)
     verify(ROOT / "docs/results")
     run = ROOT / "docs/acceptance"
-    require(
-        calculate(run) == json.loads((run / "summary.json").read_text()),
-        "Changed project measurements",
-    )
+    for folder in (run, run / "timing"):
+        measured = calculate(folder)
+        require(
+            measured == json.loads((folder / "summary.json").read_text()),
+            "Changed project measurements",
+        )
+        anomalies = sum(
+            item["span_anomalies"]
+            for window in measured.values()
+            for item in window["projects"].values()
+        )
+        require(anomalies == (7 if folder == run else 0), "Unexpected span anomaly count")
     require(
         (run / "gate.json").read_bytes() == (ROOT / "docs/results/gate.json").read_bytes(),
         "Changed Quiz case, path or citation",
