@@ -67,6 +67,8 @@ def _path(project: Project, item: dict[str, Any], deltas: list[dict[str, Any]]) 
 
 def _team_reason(item: dict[str, Any]) -> str:
     # Never carry free-form explanations from a richer projection into a team response.
+    if item.get("rule") == "WS-01":
+        return "Сервис открывает клиентский маршрут WebSocket в обход разрешённого шлюза."
     if item.get("rule") in ("CDC-01", "DB-01"):
         table = item["table"]
         _expect(is_table_name(table))

@@ -11,6 +11,7 @@ from langgraph.runtime import Runtime
 
 from archguard import telemetry
 from archguard.api.reports import report
+from archguard.retrieval.impact import resolve_documents
 from archguard.retrieval.models import Unavailable
 
 from .contracts import JOB_SECONDS, Job, Outcome, Step
@@ -132,17 +133,10 @@ class Agent:
                 steps.append(Step(name, tool))
         if raw is None or public is None or time.monotonic() >= ctx.deadline:
             raise Unavailable("INCOMPLETE_REVIEW")
-        # Tools and explanation guards consume typed roles. Only the project’s
-        # own document keys cross the persistence and HTTP boundaries.
-        keys = self.tools.reviewer.manifest.roles
-        for item in public["findings"]:
-            for ref in item["sources"]:
-                ref["document"] = keys[ref["document"]]
-        raw = {
-            **raw,
-            "evidence": [{**ref, "document": keys[ref["document"]]} for ref in raw["evidence"]],
-        }
-        return Outcome(raw, public, tuple(steps))
+        project = self.tools.reviewer.manifest
+        return Outcome(
+            resolve_documents(raw, project), resolve_documents(public, project), tuple(steps)
+        )
 
     def _authorize(self, state: _Memory, runtime: Runtime[_Run]) -> _Memory:
         with telemetry.step("authorize"):
@@ -229,7 +223,9 @@ class Agent:
                 raw = _incomplete(state["parsed"])
             template = report(runtime.context.job.id, raw, self.tools.reviewer.manifest)
             prompt = (
-                prepare(template) if self.generate is not None and not state["incomplete"] else None
+                prepare(template, visible_roles=state["parsed"].projection.visible_roles)
+                if self.generate is not None and not state["incomplete"]
+                else None
             )
             return {"raw": raw, "template": template, "prompt": prompt}
 
@@ -252,7 +248,11 @@ class Agent:
     def _guard(self, state: _Memory, runtime: Runtime[_Run]) -> _Memory:
         with telemetry.step("guard") as span:
             runtime.context.check()
-            public = render(state["template"], state.get("draft"))
+            public = render(
+                state["template"],
+                state.get("draft"),
+                visible_roles=state["parsed"].projection.visible_roles,
+            )
             if state["prompt"] is not None and public["explanation_mode"] == "TEMPLATE":
                 span.outcome("fallback")
             return {"public": public}

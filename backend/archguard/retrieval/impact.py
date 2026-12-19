@@ -76,6 +76,23 @@ def _confirmed_rule(view: Projection, manifest: Project) -> tuple[Fact, ...]:
     return rules
 
 
+def resolve_documents(report: dict[str, Any], project: Project) -> dict[str, Any]:
+    """Translate internal roles once, after reasoning and validation, at each exit."""
+    keys = project.roles
+
+    def resolve(refs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [{**ref, "document": keys[ref["document"]]} for ref in refs]
+
+    result = dict(report)
+    result["findings"] = [
+        {**item, "sources": resolve(item["sources"])} for item in report["findings"]
+    ]
+    for field in ("evidence", "context"):
+        if field in report:
+            result[field] = resolve(report[field])
+    return result
+
+
 def analyze(
     manifest: Project,
     fields: dict[str, str],

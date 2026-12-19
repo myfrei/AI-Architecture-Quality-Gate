@@ -11,7 +11,7 @@ from archguard.projects.package import Project
 from archguard.projects.registry import read
 
 from . import graph, store
-from .impact import analyze
+from .impact import analyze, resolve_documents
 from .models import Unavailable
 from .rerank import Reranker
 
@@ -60,7 +60,7 @@ class Reviewer:
             [*(change.path for change in changes), fields["diff"][:3000], fields["task"]]
         )[:8192]
         with connect("agent") as db:
-            original = store.load(db, scope, self.manifest.project_id)
+            original = store.load(db, scope, self.manifest.project_id, expected=self.manifest)
             view = graph.verified(original)
             paths = graph.routes(view, sorted(topics))
             if not any(
@@ -77,4 +77,4 @@ class Reviewer:
             # Each SELECT sees committed state. Reject a concurrent revocation or publication.
             if store.load(db, scope, self.manifest.project_id) != original:
                 raise Unavailable("STALE_PROJECTION")
-            return report
+            return resolve_documents(report, self.manifest)

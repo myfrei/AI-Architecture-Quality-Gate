@@ -8,13 +8,15 @@ from typing import Any
 from archguard.ingest.config import MAX_FACTS, MODEL_VERSION
 from archguard.ingest.database import Database
 from archguard.ingest.indexes import _request
-from archguard.projects.package import EXTRACTORS
+from archguard.projects.package import EXTRACTORS, Project, effective
 from archguard.projects.registry import read
 
 from .models import Fact, Projection, Unavailable
 
 
-def load(db: Database, scope: str, project_id: str) -> Projection:
+def load(
+    db: Database, scope: str, project_id: str, *, expected: Project | None = None
+) -> Projection:
     if scope not in {"TEAM", "FULL"}:
         raise Unavailable("INVALID_SCOPE")
     row = db.execute(
@@ -34,6 +36,9 @@ def load(db: Database, scope: str, project_id: str) -> Projection:
     if not collection or not re.fullmatch(r"[a-z0-9_]{1,80}", collection):
         raise Unavailable("INVALID_COLLECTION")
     project = read(db, project_id, snapshot=snapshot)
+    # The CLI resolves the package before opening its review transaction.
+    if expected is not None and effective(project, scope) != effective(expected, scope):
+        raise Unavailable("STALE_PROJECTION")
     roles = {key: EXTRACTORS[src["extractor"]] for key, src in project.visible(scope).items()}
     records = db.execute(
         """

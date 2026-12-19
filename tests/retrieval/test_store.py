@@ -1,7 +1,11 @@
 import hashlib
 import unittest
+from copy import deepcopy
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import Mock, patch
+
+from tests.projects.fixtures import demo
 
 from archguard.ingest.config import MODEL_VERSION
 from archguard.retrieval.models import Fact, Projection, Unavailable
@@ -12,6 +16,32 @@ except ModuleNotFoundError as exc:
     if exc.name != "psycopg":
         raise
     raise unittest.SkipTest("Requires psycopg") from exc
+
+
+class PackageBindingTests(unittest.TestCase):
+    def test_cli_rejects_stale_binding_even_with_same_base(self) -> None:
+        saved = demo()
+        current = replace(saved, config=deepcopy(saved.config))
+        db = Mock()
+        db.execute.return_value.fetchone.return_value = (
+            "scope",
+            "projection",
+            "rev",
+            1,
+            MODEL_VERSION,
+            "quiz_team_v1",
+            "snapshot",
+        )
+        db.execute.return_value.fetchall.return_value = []
+        with patch.object(store, "read", return_value=current):
+            current.sources["sockets"]["title"] = "Новый закрытый заголовок"
+            store.load(db, "TEAM", "quiz", expected=saved)
+            sql = next(item for item in current.files.values() if item["parser"] == "sql.update.v1")
+            sql["service"] = "other"
+            current.validate()
+            self.assertEqual(current.base_sha, saved.base_sha)
+            with self.assertRaisesRegex(Unavailable, "STALE_PROJECTION"):
+                store.load(db, "TEAM", "quiz", expected=saved)
 
 
 class ScopedSearchTests(unittest.TestCase):
