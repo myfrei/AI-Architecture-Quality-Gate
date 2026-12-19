@@ -72,6 +72,39 @@ class TelemetryTests(unittest.TestCase):
         self.assertNotIn(submission.hex, metrics)
         self.assertNotIn("private", metrics)
 
+    def test_wall_clock_steps_do_not_change_attempt_timing(self) -> None:
+        # Reproduce a guest clock adjustment on either side of generation.
+        epoch = 1_800_000_000_000_000_000
+        tick = 0
+        with (
+            patch.object(telemetry, "_monitor", self.worker),
+            patch("archguard._monitor.time") as clock,
+            patch("opentelemetry.sdk.trace.time_ns", side_effect=lambda: epoch + tick),
+        ):
+            clock.time_ns.side_effect = lambda: epoch + tick
+            clock.monotonic_ns.side_effect = lambda: tick
+            clock.monotonic.side_effect = lambda: tick / 1e9
+            for adjustment in (-278_000_000, 305_000_000):
+                start = epoch + tick
+                with telemetry.execution(None, 1, 0) as job:
+                    tick += 80_000_000
+                    epoch += adjustment
+                    with telemetry.step("generate"):
+                        tick += 2_000_000_000
+                    tick += 12_000_000
+                    job.outcome("done")
+                self.worker.provider.force_flush()
+                queue, child, parent = self.exporter.get_finished_spans()
+                self.exporter.clear()
+                self.assertEqual(queue.end_time, start)
+                self.assertEqual(parent.start_time, start)
+                self.assertEqual(child.start_time, start + 80_000_000)
+                self.assertEqual(child.end_time, start + 2_080_000_000)
+                self.assertEqual(parent.end_time, start + 2_092_000_000)
+        self.assertAlmostEqual(
+            self.worker.registry.get_sample_value("archguard_execution_seconds_sum") or 0, 4.184
+        )
+
     def test_exception_is_neither_a_tag_nor_an_event(self) -> None:
         marker = "sensitive-task"
         with patch.object(telemetry, "_monitor", self.worker):
