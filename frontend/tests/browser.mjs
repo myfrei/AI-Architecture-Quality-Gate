@@ -168,7 +168,7 @@ try {
       ["content-security-policy"]?.includes("connect-src 'self'"),
   );
   await get("#token").fill("invalid");
-  await button("Войти").click();
+  await button("Войти по токену").click();
   await get("[role=alert]").waitFor();
   await clean();
   await login("A");

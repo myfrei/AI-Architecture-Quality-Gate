@@ -75,10 +75,14 @@ try {
   await login(page);
   await shot("projects");
   await pick("Orders");
-  await locator("text=Загрузите запрос из файла JSON").first().waitFor();
+  await locator(".chooser .primary:enabled").waitFor();
+  assert.equal(await button("Запустить проверку").count(), 0);
   await shot("orders");
   assert.equal(await locator('a[href="#sources"]').count(), 0);
   await locator("#localPatch").setInputFiles(patch);
+  await locator(".entry .chooser .muted")
+    .filter({ hasText: "change.sql" })
+    .waitFor();
   await button("Запустить проверку").click();
   await locator(".pill.BLOCK").waitFor({ timeout: 135000 });
   await shot("orders-block");
@@ -95,7 +99,8 @@ try {
   assert.equal((await admitted).status(), 202);
   await button("Сменить проект").click();
   await pick("Orders");
-  await locator("text=Загрузите запрос из файла JSON").first().waitFor();
+  await locator(".chooser .primary:enabled").waitFor();
+  assert.equal(await button("Запустить проверку").count(), 0);
   assert.equal(await locator(".pill,.proof,.patch,.graph,dialog").count(), 0);
   await page.setViewportSize({ width: 390, height: 844 });
   await shot("orders-mobile");

@@ -144,7 +144,7 @@ a,
 .icon-btn,
 .brand,
 .hint,
-.intro-foot,
+.button [role="status"],
 .notice,
 h2,
 h3,
@@ -159,7 +159,6 @@ h3,
 .card-title,
 .project-line,
 .context,
-.subhead,
 .entry-foot,
 .confirm-row,
 .dialog-head,
@@ -170,8 +169,7 @@ h3,
 .identity,
 nav,
 nav a,
-.outcome,
-.subhead > span {
+.outcome {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -195,7 +193,6 @@ nav a,
   min-height: 42px;
   border: 1px solid #cdd7e0;
   background: white;
-  box-shadow: 0 1px 2px #13263908;
   font-weight: 590;
   padding: 9px 16px;
   line-height: 1.4;
@@ -254,20 +251,11 @@ nav a,
 
 /* Вход */
 .login {
-  display: grid;
-  grid-template-columns: 1.06fr 1fr;
   min-height: 100svh;
-  background: #fff;
+  background: white;
 }
-.intro {
-  background:
-    radial-gradient(ellipse at 63% 40%, #14324d 0, transparent 58%), var(--navy);
-  color: #fff;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: flex-start;
-  padding: clamp(28px, 5.6vh, 60px) 5.4vw;
+.top-inner {
+  min-height: 70px;
 }
 .brand {
   font-size: 22px;
@@ -279,37 +267,6 @@ nav a,
 .brand svg {
   width: 32px;
 }
-.intro-art {
-  width: 100%;
-  max-width: 660px;
-  margin: 14px auto 42px;
-}
-.blueprint {
-  display: block;
-  width: 113%;
-  margin: 0 -6% 3%;
-  max-height: 42svh;
-}
-.intro h1 {
-  font-size: clamp(30px, 3.2vw, 52px);
-  font-weight: 610;
-  line-height: 1.13;
-  letter-spacing: -0.046em;
-}
-.intro-art p {
-  margin-top: 18px;
-  max-width: 480px;
-  color: #b8c8d8;
-  font-size: clamp(15px, 1.25vw, 19px);
-  line-height: 1.6;
-}
-.intro-foot {
-  font-size: 13px;
-  color: #c1d3e2;
-}
-.intro-foot svg {
-  color: #72e6d3;
-}
 .signin {
   display: grid;
   align-content: center;
@@ -319,23 +276,9 @@ nav a,
 .signin-box {
   width: min(410px, 100%);
 }
-.key-icon,
 .avatar {
   display: grid;
   place-items: center;
-}
-.key-icon {
-  width: 50px;
-  height: 50px;
-  border-radius: 14px;
-  background: #e3f7f2;
-  color: #047564;
-  margin-bottom: 22px;
-}
-.signin h2 {
-  font-size: 30px;
-  font-weight: 660;
-  letter-spacing: -0.04em;
 }
 .signin p {
   margin-top: 10px;
@@ -503,9 +446,6 @@ nav a:hover,
 .project-line strong {
   color: var(--ink);
 }
-.project-line > span {
-  color: #9baaba;
-}
 .version {
   margin-left: auto;
   font-size: 12px;
@@ -522,7 +462,6 @@ nav a:hover,
   background: #c47b0b;
 }
 .title-row,
-.subhead,
 .confirm-row,
 .entry-foot,
 .dialog-head {
@@ -537,7 +476,6 @@ nav a:hover,
   background: #fff;
   border-radius: 12px;
   border: 1px solid var(--line);
-  box-shadow: 0 2px 4px #10263e03;
   min-width: 0;
 }
 .card-title {
@@ -548,8 +486,7 @@ nav a:hover,
   min-height: 53px;
   letter-spacing: -0.015em;
 }
-.card-title > svg,
-.subhead svg {
+.card-title > svg {
   color: #527083;
 }
 .card-title code {
@@ -618,9 +555,9 @@ nav a:hover,
 .entry {
   padding: 24px;
 }
-.entry-grid {
+.entry-grid:has(textarea) {
   display: grid;
-  grid-template-columns: 1fr 1.12fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
   gap: 4%;
 }
 .chooser {
@@ -641,11 +578,8 @@ textarea {
   border-top: 1px solid var(--line);
   margin-top: 22px;
 }
-.subhead {
-  margin: 28px 0 14px;
-}
-.subhead > span {
-  color: var(--accent);
+.entry + .patches {
+  margin-top: 22px;
 }
 .patches {
   display: grid;
@@ -738,6 +672,7 @@ button.diff-line:focus-visible {
   gap: 8px 22px;
 }
 .context strong {
+  overflow-wrap: anywhere;
   font-size: 14px;
   font-weight: 560;
 }
@@ -1213,8 +1148,8 @@ dialog::backdrop {
   :root {
     --width: 94vw;
   }
-  .entry-grid {
-    grid-template-columns: 1fr 1fr;
+  .entry-grid:has(textarea) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 22px;
   }
   .graph {
@@ -1228,7 +1163,7 @@ dialog::backdrop {
   }
 }
 @media (max-width: 900px) {
-  .entry-grid,
+  .entry-grid:has(textarea),
   .source-layout,
   .result-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -1236,20 +1171,11 @@ dialog::backdrop {
   .source-layout {
     gap: 16px;
   }
-  .nav {
+  nav {
     gap: 15px;
   }
   .top-inner {
     gap: 3vw;
-  }
-  .intro {
-    padding-inline: 4vw;
-  }
-  .intro h1 {
-    font-size: 28px;
-  }
-  .subhead {
-    flex-wrap: wrap;
   }
   .result-layout {
     gap: 18px;
@@ -1262,37 +1188,8 @@ dialog::backdrop {
   :root {
     --width: calc(100% - 32px);
   }
-  .login {
-    display: block;
-  }
-  .intro {
-    padding: 18px 6%;
-    flex-direction: row;
-    align-items: center;
-  }
-  .intro-art {
-    display: none;
-  }
-  .intro .brand {
-    font-size: 19px;
-  }
-  .brand svg {
-    width: 26px;
-  }
-  .intro-foot {
-    font-size: 12px;
-    gap: 5px;
-  }
   .signin {
     padding: 35px 6%;
-  }
-  .signin h2 {
-    font-size: 26px;
-  }
-  .key-icon {
-    width: 43px;
-    height: 43px;
-    margin-bottom: 16px;
   }
   .drop-token {
     padding: 18px 10px;
@@ -1302,8 +1199,11 @@ dialog::backdrop {
     margin: 18px 0;
   }
   .top-inner {
+    min-height: 58px;
     flex-wrap: wrap;
     gap: 5px;
+  }
+  .top-inner:has(nav) {
     padding-top: 13px;
   }
   .account {
@@ -1370,7 +1270,7 @@ dialog::backdrop {
   .entry {
     padding: 17px;
   }
-  .entry-grid {
+  .entry-grid:has(textarea) {
     gap: 16px;
   }
   .entry-foot {
@@ -1378,6 +1278,9 @@ dialog::backdrop {
   }
   .chooser {
     flex-wrap: wrap;
+  }
+  .chooser .primary {
+    width: 100%;
   }
   .button {
     font-size: 13px;
@@ -1463,9 +1366,7 @@ dialog::backdrop {
   }
 }
 @media (max-width: 380px) {
-  .avatar,
-  .project-line > svg,
-  .intro-foot svg {
+  .avatar {
     display: none;
   }
   .hashes > svg {
@@ -1527,6 +1428,9 @@ dialog::backdrop {
 .project-choice + .project-choice {
   border-top: 1px solid var(--line);
 }
+.project-choice:focus-visible {
+  outline-offset: -3px;
+}
 .project-choice:hover,
 .project-choice:focus-visible {
   background: #edf9f6;
@@ -1555,6 +1459,8 @@ dialog::backdrop {
   background: #f1faf8;
 }
 .chooser > .muted {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   flex: 1;

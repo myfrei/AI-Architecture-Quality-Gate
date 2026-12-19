@@ -2,7 +2,6 @@ import { useState, useRef, useEffect } from "react";
 import {
   ArrowRight,
   ArrowUpFromLine,
-  FileJson2,
   GitCompareArrows,
   Play,
   RotateCw,
@@ -26,6 +25,7 @@ export function ReviewDesk({
   const [examples, setExamples] = useState<Input[]>([]);
   const [input, setInput] = useState<Input>();
   const [loading, setLoading] = useState(true);
+  const [examplesFailed, setExamplesFailed] = useState(false);
   const [progress, setProgress] = useState("");
   const [failure, setFailure] = useState("");
   const [output, setOutput] = useState<Report>();
@@ -37,12 +37,14 @@ export function ReviewDesk({
 
   const load = async () => {
     setLoading(true);
+    setExamplesFailed(false);
     setFailure("");
     try {
       const data = (await api.examples()).map(asInput);
       setExamples(data);
       setInput((current) => current ?? data[0]);
     } catch (error) {
+      setExamplesFailed(true);
       setFailure(errorText(error));
     } finally {
       setLoading(false);
@@ -66,6 +68,7 @@ export function ReviewDesk({
   };
   async function importFile(file: File) {
     setProgress("Чтение файла");
+    setExamplesFailed(false);
     setFailure("");
     try {
       if (file.size > 512 * 1024) throw new ApiError(413, "REJECTED");
@@ -80,7 +83,7 @@ export function ReviewDesk({
       setInput(undefined);
       setKey("");
       setFailure(
-        "Проверьте JSON-запрос и выбранный проект. Нужны base_sha, head_sha, task, project_id и текстовый diff. Размер файла до 512 КБ.",
+        "Проверьте JSON-запрос и выбранный проект. Нужны base_sha, head_sha, task, project_id и текстовый diff. Размер файла до 512 КиБ.",
       );
     } finally {
       setProgress("");
@@ -147,7 +150,7 @@ export function ReviewDesk({
         <div className="context">
           <strong>
             {input.id === "local"
-              ? "Свой патч"
+              ? input.request.task
               : input.id + " · " + (input.title ?? input.request.task)}
           </strong>
           {hashes ??
@@ -166,27 +169,29 @@ export function ReviewDesk({
     <>
       <div className="title-row">
         <h1>Новая проверка</h1>
-        <button
-          className="button primary"
-          disabled={!input || busy || !ws.revision || !request?.task.trim()}
-          onClick={run}
-        >
-          {busy ? (
-            <>
-              <Spin /> {progress}
-            </>
-          ) : key ? (
-            <>
-              <RotateCw size={16} />
-              Продолжить проверку
-            </>
-          ) : (
-            <>
-              <Play size={16} />
-              Запустить проверку
-            </>
-          )}
-        </button>
+        {(input || busy || examples.length > 0 || !ws.revision) && (
+          <button
+            className="button primary"
+            disabled={busy || !ws.revision || !request?.task.trim()}
+            onClick={run}
+          >
+            {busy ? (
+              <span role="status">
+                <Spin /> {progress}
+              </span>
+            ) : key ? (
+              <>
+                <RotateCw size={16} />
+                Продолжить проверку
+              </>
+            ) : (
+              <>
+                <Play size={16} />
+                Запустить проверку
+              </>
+            )}
+          </button>
+        )}
       </div>
       {!ws.revision && (
         <Notice>
@@ -201,7 +206,7 @@ export function ReviewDesk({
       {failure && (
         <Notice>
           {failure}{" "}
-          {!examples.length && (
+          {examplesFailed && (
             <button className="bare link" onClick={load} disabled={loading}>
               Загрузить примеры снова
             </button>
@@ -212,7 +217,7 @@ export function ReviewDesk({
         <div className="entry-grid">
           <div>
             <label htmlFor={examples.length ? "example" : "localPatch"}>
-              Изменение
+              {examples.length ? "Изменение" : "Патч"}
             </label>
             <div className="chooser">
               {examples.length || loading ? (
@@ -241,7 +246,9 @@ export function ReviewDesk({
                 </select>
               ) : (
                 <span className="muted">
-                  {input ? "Свой патч" : "Загрузите запрос из файла JSON"}
+                  {input
+                    ? input.files.map((file) => file.path).join(", ")
+                    : "Запрос с описанием задачи и патчем, до 512 КиБ"}
                 </span>
               )}
               <input
@@ -258,7 +265,9 @@ export function ReviewDesk({
                 }}
               />
               <button
-                className="button"
+                className={
+                  input || loading || !ws.revision ? "button" : "button primary"
+                }
                 disabled={busy || loading}
                 onClick={() => upload.current?.click()}
               >
@@ -267,25 +276,27 @@ export function ReviewDesk({
               </button>
             </div>
           </div>
-          <div>
-            <label htmlFor="task">Задача</label>
-            <textarea
-              id="task"
-              rows={2}
-              placeholder="Опишите изменение"
-              spellCheck={false}
-              disabled={!input || busy}
-              value={request?.task ?? ""}
-              maxLength={2000}
-              onChange={(e) => {
-                if (input)
-                  choose({
-                    ...input,
-                    request: { ...input.request, task: e.target.value },
-                  });
-              }}
-            />
-          </div>
+          {input && (
+            <div>
+              <label htmlFor="task">Задача</label>
+              <textarea
+                id="task"
+                rows={2}
+                placeholder="Опишите изменение"
+                spellCheck={false}
+                disabled={busy}
+                value={request?.task ?? ""}
+                maxLength={2000}
+                onChange={(e) => {
+                  if (input)
+                    choose({
+                      ...input,
+                      request: { ...input.request, task: e.target.value },
+                    });
+                }}
+              />
+            </div>
+          )}
         </div>
         <div className="entry-foot">
           {hashes ??
@@ -296,19 +307,6 @@ export function ReviewDesk({
             {ws.revision && " · ред. " + ws.revision.slice(0, 10)}
           </span>
         </div>
-      </div>
-      <div role="status" className="subhead">
-        <h2>
-          <FileJson2 size={18} />
-          Изменения в файлах{" "}
-          {input && <span className="total">{input.files.length}</span>}
-        </h2>
-        {busy && (
-          <span>
-            <Spin />
-            {progress}
-          </span>
-        )}
       </div>
       {input && <Patch files={input.files} />}
     </>

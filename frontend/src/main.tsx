@@ -310,8 +310,6 @@ function Workbench({
             <strong>{ws.display_name}</strong>
             <ChevronDown size={15} />
           </button>
-          <span>/</span>
-          {panel === "review" ? "Контроль изменений" : "База знаний"}
           <button className="bare version" onClick={() => setInfo(true)}>
             <i className={ws.revision ? "online" : "offline"} />
             {ws.revision ? "База опубликована" : "Нет активной базы"}
