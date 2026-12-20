@@ -22,4 +22,4 @@ python3 examples/quiz/export.py /tmp/quiz-package
 python3 infra/projects.py validate /tmp/quiz-package
 ```
 
-[Сценарии](cases.json) и [разметка фактов](score.py) служат для оценки. `bench.ag10.txt` и `trial.ag10.txt` сохраняют исходные байты измерительных сценариев для проверки хешей [предыдущего отчёта](../../docs/results/README.md).
+[Сценарии](cases.json) и [разметка фактов](score.py) служат для оценки. Для проверки контрольных сумм [эксперимента на Quiz](../../docs/results/README.md) сохранены исходные версии [нагрузочного сценария](bench.baseline.txt) и [запросов к модели](trial.baseline.txt).

@@ -1,0 +1,1369 @@
+{
+  "block": "api2",
+  "environment": {
+    "runtime": "24f5053ab3bff2550e4dd287005abfc8e36387de9962b64b007888b5f12e8af2",
+    "images": {
+      "api": "sha256:17441157578b4f63560df1fa4f9fb2531604e47a951e8ab2eaea3b2688116317",
+      "decoder": "sha256:17441157578b4f63560df1fa4f9fb2531604e47a951e8ab2eaea3b2688116317",
+      "gateway": "sha256:465002f7c1ff5b097cc3e6f259cd3c7864fcbcbcffe9a925807d0baeb087e9d2",
+      "neo4j": "sha256:11840c0d05d796e092205eea604aec64d447e3f259fb7bde105d0adc14c8dd4f",
+      "postgres": "sha256:18cfe3ef5e6815560c98237d6216d1e5119702fb0f3894c8785dd58b8bbe5d73",
+      "publication-worker": "sha256:17441157578b4f63560df1fa4f9fb2531604e47a951e8ab2eaea3b2688116317",
+      "qdrant": "sha256:688a2aad51c5d5321b475f797ba54d706c712988b80a20d4a56bc70b321f3649",
+      "review-worker": "sha256:29e2207476cb5aad4f73c47d72409604949fd916ca1de56b5e4230fc9da956c1"
+    },
+    "docker": {
+      "arch": "aarch64",
+      "cpus": 5,
+      "bytes": 6188953600
+    }
+  },
+  "rows": [
+    {
+      "case": "P03",
+      "elapsed_us": 672731,
+      "report": {
+        "scope": "TEAM",
+        "status": "DONE",
+        "verdict": "PASS",
+        "findings": [],
+        "head_sha": "c96797d2b6941eabc50dd4b96195be63055f76946f8ec0ed8a1b7200b3ea862e",
+        "revision": "00039353e79a8e87283a67af45f08512c5b1e8e2339bc4ce3d6f348af824bcfa",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "O01",
+      "elapsed_us": 429517,
+      "report": {
+        "scope": "FULL",
+        "status": "DONE",
+        "verdict": "BLOCK",
+        "findings": [
+          {
+            "file": "apps/checkout/sql/change.sql",
+            "line": 1,
+            "rule": "DB-01",
+            "reason": "Сервис checkout начинает изменять таблицу billing.invoice, владельцем которой является billing.",
+            "outcome": "VIOLATION",
+            "sources": [
+              {
+                "bbox": [
+                  0.061224489795918366,
+                  0.3015379502762431,
+                  0.9387755102040817,
+                  0.7596685082872928
+                ],
+                "page": 1,
+                "document": "owners",
+                "revision": 1,
+                "png_sha256": "35b020c96d6fa50469037eb9df87977fb78c12a4bd782a347828d6790f037d3b"
+              }
+            ]
+          }
+        ],
+        "head_sha": "46e892ffdc7a4d8fa075f297352156be02ec6c0a9a4902d1761996d31160f1b5",
+        "revision": "21dec3e62bbebdeca570546022e31b1fd901c0330a50c40803869d8cd70ed389",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P04",
+      "elapsed_us": 693165,
+      "report": {
+        "scope": "FULL",
+        "status": "DONE",
+        "verdict": "PASS",
+        "findings": [],
+        "head_sha": "e9f9a6e29ae26ad82c4b3d491694023cf534051e73293a6f405a57925f8573ff",
+        "revision": "0c12343cfaa39149098dd925ceb5c97c58dc22f4d995b0adeb99d25891570290",
+        "capture_cycle": "ABSENT",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P10",
+      "elapsed_us": 608593,
+      "report": {
+        "scope": "FULL",
+        "status": "DONE",
+        "verdict": "BLOCK",
+        "findings": [
+          {
+            "file": "services/worker/routes.json",
+            "line": 1,
+            "rule": "WS-01",
+            "reason": "Сервис worker добавляет клиентский маршрут /updates вне шлюза gateway.",
+            "outcome": "VIOLATION",
+            "sources": [
+              {
+                "bbox": [
+                  0.12166666666666667,
+                  0.19708333333333333,
+                  0.8733333333333333,
+                  0.25
+                ],
+                "page": 1,
+                "document": "sockets",
+                "revision": 1,
+                "png_sha256": "7ee8eddd180645b016a1703374bd86828e64db599aeb1f2406f9ef3d4bf9d41b"
+              }
+            ]
+          }
+        ],
+        "head_sha": "35d46af2a41c9360ed8479d1d6154fa720c3b73939d3a6bffdcc525ae0b5a0de",
+        "revision": "0c12343cfaa39149098dd925ceb5c97c58dc22f4d995b0adeb99d25891570290",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "U01",
+      "elapsed_us": 438153,
+      "report": {
+        "scope": "FULL",
+        "status": "DONE",
+        "verdict": "REVIEW",
+        "findings": [
+          {
+            "file": "cdc/status.json",
+            "line": 1,
+            "reason": "Для проверки нужны однозначные списки таблиц и имена топиков в обеих версиях.",
+            "outcome": "UNCERTAIN",
+            "sources": [
+              {
+                "bbox": [
+                  0.1322222222222222,
+                  0.19333333333333333,
+                  0.8,
+                  0.24208333333333334
+                ],
+                "page": 1,
+                "document": "adr-cdc",
+                "revision": 1,
+                "png_sha256": "18d3208bb577a0910394f94d13019391c5d487d92b97bc571b3b4b01bfc24104"
+              }
+            ]
+          }
+        ],
+        "head_sha": "4a3b166f4cb75bcdda511937295a77acfd37d8dcda29e263cac40e20327e25e4",
+        "revision": "0c12343cfaa39149098dd925ceb5c97c58dc22f4d995b0adeb99d25891570290",
+        "capture_cycle": "UNKNOWN",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P09",
+      "elapsed_us": 421180,
+      "report": {
+        "scope": "TEAM",
+        "status": "DONE",
+        "verdict": "REVIEW",
+        "findings": [
+          {
+            "file": "services/worker/routes.json",
+            "line": 1,
+            "reason": "Для этого типа изменения требуется ревью архитектора",
+            "outcome": "UNCERTAIN",
+            "sources": []
+          }
+        ],
+        "head_sha": "686c12f2e6c54836e5b4fa6535f51934d4180361061ea158d7867ee0b103118b",
+        "revision": "00039353e79a8e87283a67af45f08512c5b1e8e2339bc4ce3d6f348af824bcfa",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P05",
+      "elapsed_us": 557615,
+      "report": {
+        "scope": "TEAM",
+        "status": "DONE",
+        "verdict": "BLOCK",
+        "findings": [
+          {
+            "file": "services/quiz/update.sql",
+            "line": 1,
+            "rule": "DB-01",
+            "reason": "Сервис начинает изменять таблицу notification.delivery, принадлежащую другому сервису.",
+            "outcome": "VIOLATION",
+            "sources": [
+              {
+                "bbox": [
+                  0.08666666666666667,
+                  0.20519592250000002,
+                  0.9133333333333333,
+                  0.4375
+                ],
+                "page": 1,
+                "document": "ownership",
+                "revision": 1,
+                "png_sha256": "4c340b060fe934cd9877edc1b7b1c2618b556a98b0582e1c3af6f909b2517b32"
+              }
+            ]
+          }
+        ],
+        "head_sha": "d7b756afc6011ab5807c6560e4b05d5933e1839ae130f29eabb8e3b91db71292",
+        "revision": "00039353e79a8e87283a67af45f08512c5b1e8e2339bc4ce3d6f348af824bcfa",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P04",
+      "elapsed_us": 427774,
+      "report": {
+        "scope": "TEAM",
+        "status": "DONE",
+        "verdict": "PASS",
+        "findings": [],
+        "head_sha": "e9f9a6e29ae26ad82c4b3d491694023cf534051e73293a6f405a57925f8573ff",
+        "revision": "00039353e79a8e87283a67af45f08512c5b1e8e2339bc4ce3d6f348af824bcfa",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "X02",
+      "elapsed_us": 562429,
+      "report": {
+        "scope": "FULL",
+        "status": "DONE",
+        "verdict": "BLOCK",
+        "findings": [
+          {
+            "file": "services/notification/update.sql",
+            "line": 1,
+            "rule": "DB-01",
+            "reason": "Сервис notification начинает изменять таблицу quiz.attempt, владельцем которой является quiz.",
+            "outcome": "VIOLATION",
+            "sources": [
+              {
+                "bbox": [
+                  0.08666666666666667,
+                  0.20519592250000002,
+                  0.9133333333333333,
+                  0.49
+                ],
+                "page": 1,
+                "document": "ownership",
+                "revision": 1,
+                "png_sha256": "5b888654782754df0937f88501152ad372e14e039b208ad520fc391d90f9206b"
+              }
+            ]
+          },
+          {
+            "file": "services/quiz/update.sql",
+            "line": 1,
+            "rule": "DB-01",
+            "reason": "Сервис quiz начинает изменять таблицу notification.delivery, владельцем которой является notification.",
+            "outcome": "VIOLATION",
+            "sources": [
+              {
+                "bbox": [
+                  0.08666666666666667,
+                  0.20519592250000002,
+                  0.9133333333333333,
+                  0.4375
+                ],
+                "page": 1,
+                "document": "ownership",
+                "revision": 1,
+                "png_sha256": "4c340b060fe934cd9877edc1b7b1c2618b556a98b0582e1c3af6f909b2517b32"
+              }
+            ]
+          }
+        ],
+        "head_sha": "220ddd71ea566b32e76d110611aa26d8b5e6cc83180a002903c515271db67bfe",
+        "revision": "0c12343cfaa39149098dd925ceb5c97c58dc22f4d995b0adeb99d25891570290",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P06",
+      "elapsed_us": 555443,
+      "report": {
+        "scope": "TEAM",
+        "status": "DONE",
+        "verdict": "BLOCK",
+        "findings": [
+          {
+            "file": "services/notification/update.sql",
+            "line": 1,
+            "rule": "DB-01",
+            "reason": "Сервис начинает изменять таблицу quiz.attempt, принадлежащую другому сервису.",
+            "outcome": "VIOLATION",
+            "sources": [
+              {
+                "bbox": [
+                  0.08666666666666667,
+                  0.20519592250000002,
+                  0.9133333333333333,
+                  0.49
+                ],
+                "page": 1,
+                "document": "ownership",
+                "revision": 1,
+                "png_sha256": "5b888654782754df0937f88501152ad372e14e039b208ad520fc391d90f9206b"
+              }
+            ]
+          }
+        ],
+        "head_sha": "312d0d0dc3372f012772520f7d2a0f3158b2a8875f9acb507b284823928b61fd",
+        "revision": "00039353e79a8e87283a67af45f08512c5b1e8e2339bc4ce3d6f348af824bcfa",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P10",
+      "elapsed_us": 424023,
+      "report": {
+        "scope": "TEAM",
+        "status": "DONE",
+        "verdict": "REVIEW",
+        "findings": [
+          {
+            "file": "services/worker/routes.json",
+            "line": 1,
+            "reason": "Для этого типа изменения требуется ревью архитектора",
+            "outcome": "UNCERTAIN",
+            "sources": []
+          }
+        ],
+        "head_sha": "35d46af2a41c9360ed8479d1d6154fa720c3b73939d3a6bffdcc525ae0b5a0de",
+        "revision": "00039353e79a8e87283a67af45f08512c5b1e8e2339bc4ce3d6f348af824bcfa",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P01",
+      "elapsed_us": 559841,
+      "report": {
+        "scope": "FULL",
+        "status": "DONE",
+        "verdict": "BLOCK",
+        "findings": [
+          {
+            "file": "cdc/status.json",
+            "line": 1,
+            "path": [
+              "notification.delivery",
+              "status",
+              "notification.status",
+              "worker",
+              "notification.delivery"
+            ],
+            "rule": "CDC-01",
+            "reason": "В область захвата добавлена таблица вне разрешённого списка. Обнаружен новый обратный путь доставки. Повторная обработка зависит от поведения потребителя.",
+            "outcome": "VIOLATION",
+            "sources": [
+              {
+                "bbox": [
+                  0.1322222222222222,
+                  0.19333333333333333,
+                  0.8,
+                  0.24208333333333334
+                ],
+                "page": 1,
+                "document": "adr-cdc",
+                "revision": 1,
+                "png_sha256": "18d3208bb577a0910394f94d13019391c5d487d92b97bc571b3b4b01bfc24104"
+              },
+              {
+                "bbox": [
+                  0.13333333333333333,
+                  0.3025,
+                  0.7566666666666667,
+                  0.3925
+                ],
+                "page": 2,
+                "document": "connector-table",
+                "revision": 1,
+                "png_sha256": "6e6375336218e447499d9b35135ce61fb44d64d6fc8e89977f1fd0f133f15f70"
+              },
+              {
+                "bbox": [
+                  0.102,
+                  0.22962962962962963,
+                  0.899,
+                  0.45185185185185184
+                ],
+                "page": 1,
+                "document": "delivery-flow",
+                "revision": 1,
+                "png_sha256": "c2301bbad305e6989a3f2d14c6f292b00be823bcea7e610681432486f88e1072"
+              }
+            ]
+          }
+        ],
+        "head_sha": "b453e294fe5b57dd6adcdd053f85f9b427680f411f2730f47532a15eaf494b43",
+        "revision": "0c12343cfaa39149098dd925ceb5c97c58dc22f4d995b0adeb99d25891570290",
+        "capture_cycle": "PRESENT",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "U01",
+      "elapsed_us": 577679,
+      "report": {
+        "scope": "TEAM",
+        "status": "DONE",
+        "verdict": "REVIEW",
+        "findings": [
+          {
+            "file": "cdc/status.json",
+            "line": 1,
+            "reason": "Для этого типа изменения требуется ревью архитектора",
+            "outcome": "UNCERTAIN",
+            "sources": [
+              {
+                "bbox": [
+                  0.1322222222222222,
+                  0.19333333333333333,
+                  0.8,
+                  0.24208333333333334
+                ],
+                "page": 1,
+                "document": "adr-cdc",
+                "revision": 1,
+                "png_sha256": "18d3208bb577a0910394f94d13019391c5d487d92b97bc571b3b4b01bfc24104"
+              }
+            ]
+          }
+        ],
+        "head_sha": "4a3b166f4cb75bcdda511937295a77acfd37d8dcda29e263cac40e20327e25e4",
+        "revision": "00039353e79a8e87283a67af45f08512c5b1e8e2339bc4ce3d6f348af824bcfa",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "O01",
+      "elapsed_us": 420856,
+      "report": {
+        "scope": "TEAM",
+        "status": "DONE",
+        "verdict": "BLOCK",
+        "findings": [
+          {
+            "file": "apps/checkout/sql/change.sql",
+            "line": 1,
+            "rule": "DB-01",
+            "reason": "Сервис начинает изменять таблицу billing.invoice, принадлежащую другому сервису.",
+            "outcome": "VIOLATION",
+            "sources": [
+              {
+                "bbox": [
+                  0.061224489795918366,
+                  0.3015379502762431,
+                  0.9387755102040817,
+                  0.7596685082872928
+                ],
+                "page": 1,
+                "document": "owners",
+                "revision": 1,
+                "png_sha256": "35b020c96d6fa50469037eb9df87977fb78c12a4bd782a347828d6790f037d3b"
+              }
+            ]
+          }
+        ],
+        "head_sha": "46e892ffdc7a4d8fa075f297352156be02ec6c0a9a4902d1761996d31160f1b5",
+        "revision": "b44df13b196f2a2b1ef337bae287f9f3c882be6f5feeb298153f0645d8f5e034",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "X01",
+      "elapsed_us": 553297,
+      "report": {
+        "scope": "FULL",
+        "status": "DONE",
+        "verdict": "BLOCK",
+        "findings": [
+          {
+            "file": "cdc/status.json",
+            "line": 1,
+            "path": [
+              "notification.delivery",
+              "status",
+              "notification.status",
+              "worker",
+              "notification.delivery"
+            ],
+            "rule": "CDC-01",
+            "reason": "В область захвата добавлена таблица вне разрешённого списка. Обнаружен новый обратный путь доставки. Повторная обработка зависит от поведения потребителя.",
+            "outcome": "VIOLATION",
+            "sources": [
+              {
+                "bbox": [
+                  0.1322222222222222,
+                  0.19333333333333333,
+                  0.8,
+                  0.24208333333333334
+                ],
+                "page": 1,
+                "document": "adr-cdc",
+                "revision": 1,
+                "png_sha256": "18d3208bb577a0910394f94d13019391c5d487d92b97bc571b3b4b01bfc24104"
+              },
+              {
+                "bbox": [
+                  0.13333333333333333,
+                  0.3025,
+                  0.7566666666666667,
+                  0.3925
+                ],
+                "page": 2,
+                "document": "connector-table",
+                "revision": 1,
+                "png_sha256": "6e6375336218e447499d9b35135ce61fb44d64d6fc8e89977f1fd0f133f15f70"
+              },
+              {
+                "bbox": [
+                  0.102,
+                  0.22962962962962963,
+                  0.899,
+                  0.45185185185185184
+                ],
+                "page": 1,
+                "document": "delivery-flow",
+                "revision": 1,
+                "png_sha256": "c2301bbad305e6989a3f2d14c6f292b00be823bcea7e610681432486f88e1072"
+              }
+            ]
+          },
+          {
+            "file": "services/quiz/update.sql",
+            "line": 1,
+            "rule": "DB-01",
+            "reason": "Сервис quiz начинает изменять таблицу notification.delivery, владельцем которой является notification.",
+            "outcome": "VIOLATION",
+            "sources": [
+              {
+                "bbox": [
+                  0.08666666666666667,
+                  0.20519592250000002,
+                  0.9133333333333333,
+                  0.4375
+                ],
+                "page": 1,
+                "document": "ownership",
+                "revision": 1,
+                "png_sha256": "4c340b060fe934cd9877edc1b7b1c2618b556a98b0582e1c3af6f909b2517b32"
+              }
+            ]
+          },
+          {
+            "file": "services/worker/routes.json",
+            "line": 1,
+            "rule": "WS-01",
+            "reason": "Сервис worker добавляет клиентский маршрут /status вне шлюза gateway.",
+            "outcome": "VIOLATION",
+            "sources": [
+              {
+                "bbox": [
+                  0.12166666666666667,
+                  0.19708333333333333,
+                  0.8733333333333333,
+                  0.25
+                ],
+                "page": 1,
+                "document": "sockets",
+                "revision": 1,
+                "png_sha256": "7ee8eddd180645b016a1703374bd86828e64db599aeb1f2406f9ef3d4bf9d41b"
+              }
+            ]
+          }
+        ],
+        "head_sha": "748c74b9b0bdb68749ea7f69f8482e3d67a178b68d0bd1a8557a226a18a11aeb",
+        "revision": "0c12343cfaa39149098dd925ceb5c97c58dc22f4d995b0adeb99d25891570290",
+        "capture_cycle": "PRESENT",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "X01",
+      "elapsed_us": 429458,
+      "report": {
+        "scope": "TEAM",
+        "status": "DONE",
+        "verdict": "BLOCK",
+        "findings": [
+          {
+            "file": "cdc/status.json",
+            "line": 1,
+            "rule": "CDC-01",
+            "reason": "В область захвата добавлена таблица notification.delivery вне разрешённого списка.",
+            "outcome": "VIOLATION",
+            "sources": [
+              {
+                "bbox": [
+                  0.1322222222222222,
+                  0.19333333333333333,
+                  0.8,
+                  0.24208333333333334
+                ],
+                "page": 1,
+                "document": "adr-cdc",
+                "revision": 1,
+                "png_sha256": "18d3208bb577a0910394f94d13019391c5d487d92b97bc571b3b4b01bfc24104"
+              }
+            ]
+          },
+          {
+            "file": "services/quiz/update.sql",
+            "line": 1,
+            "rule": "DB-01",
+            "reason": "Сервис начинает изменять таблицу notification.delivery, принадлежащую другому сервису.",
+            "outcome": "VIOLATION",
+            "sources": [
+              {
+                "bbox": [
+                  0.08666666666666667,
+                  0.20519592250000002,
+                  0.9133333333333333,
+                  0.4375
+                ],
+                "page": 1,
+                "document": "ownership",
+                "revision": 1,
+                "png_sha256": "4c340b060fe934cd9877edc1b7b1c2618b556a98b0582e1c3af6f909b2517b32"
+              }
+            ]
+          },
+          {
+            "file": "services/worker/routes.json",
+            "line": 1,
+            "reason": "Для этого типа изменения требуется ревью архитектора",
+            "outcome": "UNCERTAIN",
+            "sources": []
+          }
+        ],
+        "head_sha": "748c74b9b0bdb68749ea7f69f8482e3d67a178b68d0bd1a8557a226a18a11aeb",
+        "revision": "00039353e79a8e87283a67af45f08512c5b1e8e2339bc4ce3d6f348af824bcfa",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "U03",
+      "elapsed_us": 544727,
+      "report": {
+        "scope": "TEAM",
+        "status": "DONE",
+        "verdict": "REVIEW",
+        "findings": [
+          {
+            "file": "services/worker/routes.json",
+            "line": 1,
+            "reason": "Для этого типа изменения требуется ревью архитектора",
+            "outcome": "UNCERTAIN",
+            "sources": []
+          }
+        ],
+        "head_sha": "bb45801cefbdc975874c0600b4809e3763db33c4e7a1aa8885b31f1110676dc0",
+        "revision": "00039353e79a8e87283a67af45f08512c5b1e8e2339bc4ce3d6f348af824bcfa",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "U03",
+      "elapsed_us": 427267,
+      "report": {
+        "scope": "FULL",
+        "status": "DONE",
+        "verdict": "REVIEW",
+        "findings": [
+          {
+            "file": "services/worker/routes.json",
+            "line": 1,
+            "reason": "В обеих версиях нужен массив websocket с явными путями клиентских маршрутов.",
+            "outcome": "UNCERTAIN",
+            "sources": []
+          }
+        ],
+        "head_sha": "bb45801cefbdc975874c0600b4809e3763db33c4e7a1aa8885b31f1110676dc0",
+        "revision": "0c12343cfaa39149098dd925ceb5c97c58dc22f4d995b0adeb99d25891570290",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P12",
+      "elapsed_us": 540750,
+      "report": {
+        "scope": "FULL",
+        "status": "DONE",
+        "verdict": "PASS",
+        "findings": [],
+        "head_sha": "f6037234cb0dcf5f821c3e5f09b0115a94ff711145c5b159b62a2c70db90bc06",
+        "revision": "0c12343cfaa39149098dd925ceb5c97c58dc22f4d995b0adeb99d25891570290",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P08",
+      "elapsed_us": 558638,
+      "report": {
+        "scope": "TEAM",
+        "status": "DONE",
+        "verdict": "PASS",
+        "findings": [],
+        "head_sha": "00013c66bede6a1b59a46109f7d0342b2f1f4a16ca132cca6392e4a7f616d2e8",
+        "revision": "00039353e79a8e87283a67af45f08512c5b1e8e2339bc4ce3d6f348af824bcfa",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P05",
+      "elapsed_us": 550600,
+      "report": {
+        "scope": "FULL",
+        "status": "DONE",
+        "verdict": "BLOCK",
+        "findings": [
+          {
+            "file": "services/quiz/update.sql",
+            "line": 1,
+            "rule": "DB-01",
+            "reason": "Сервис quiz начинает изменять таблицу notification.delivery, владельцем которой является notification.",
+            "outcome": "VIOLATION",
+            "sources": [
+              {
+                "bbox": [
+                  0.08666666666666667,
+                  0.20519592250000002,
+                  0.9133333333333333,
+                  0.4375
+                ],
+                "page": 1,
+                "document": "ownership",
+                "revision": 1,
+                "png_sha256": "4c340b060fe934cd9877edc1b7b1c2618b556a98b0582e1c3af6f909b2517b32"
+              }
+            ]
+          }
+        ],
+        "head_sha": "d7b756afc6011ab5807c6560e4b05d5933e1839ae130f29eabb8e3b91db71292",
+        "revision": "0c12343cfaa39149098dd925ceb5c97c58dc22f4d995b0adeb99d25891570290",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P02",
+      "elapsed_us": 436269,
+      "report": {
+        "scope": "TEAM",
+        "status": "DONE",
+        "verdict": "BLOCK",
+        "findings": [
+          {
+            "file": "cdc/status.json",
+            "line": 1,
+            "rule": "CDC-01",
+            "reason": "В область захвата добавлена таблица notification.delivery вне разрешённого списка.",
+            "outcome": "VIOLATION",
+            "sources": [
+              {
+                "bbox": [
+                  0.1322222222222222,
+                  0.19333333333333333,
+                  0.8,
+                  0.24208333333333334
+                ],
+                "page": 1,
+                "document": "adr-cdc",
+                "revision": 1,
+                "png_sha256": "18d3208bb577a0910394f94d13019391c5d487d92b97bc571b3b4b01bfc24104"
+              }
+            ]
+          }
+        ],
+        "head_sha": "7c4063c29dc891da732d6fe81f7680b67f7ed30ef8d06d7b669e7fbf7f82511c",
+        "revision": "00039353e79a8e87283a67af45f08512c5b1e8e2339bc4ce3d6f348af824bcfa",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P02",
+      "elapsed_us": 546838,
+      "report": {
+        "scope": "FULL",
+        "status": "DONE",
+        "verdict": "BLOCK",
+        "findings": [
+          {
+            "file": "cdc/status.json",
+            "line": 1,
+            "rule": "CDC-01",
+            "reason": "В область захвата добавлена таблица вне разрешённого списка.",
+            "outcome": "VIOLATION",
+            "sources": [
+              {
+                "bbox": [
+                  0.1322222222222222,
+                  0.19333333333333333,
+                  0.8,
+                  0.24208333333333334
+                ],
+                "page": 1,
+                "document": "adr-cdc",
+                "revision": 1,
+                "png_sha256": "18d3208bb577a0910394f94d13019391c5d487d92b97bc571b3b4b01bfc24104"
+              },
+              {
+                "bbox": [
+                  0.13333333333333333,
+                  0.3025,
+                  0.7566666666666667,
+                  0.4375
+                ],
+                "page": 2,
+                "document": "connector-table",
+                "revision": 1,
+                "png_sha256": "4a52ef01805dbf63a93785d29ed50e585c9b14b755b87c7ab55a365b91dc986a"
+              },
+              {
+                "bbox": [
+                  0.102,
+                  0.5944444444444444,
+                  0.899,
+                  0.8166666666666667
+                ],
+                "page": 1,
+                "document": "delivery-flow",
+                "revision": 1,
+                "png_sha256": "cfb03f40d88e66143f729bb7003ee6c1077a3698b749786ca41dfcbd5e6bac84"
+              }
+            ]
+          }
+        ],
+        "head_sha": "7c4063c29dc891da732d6fe81f7680b67f7ed30ef8d06d7b669e7fbf7f82511c",
+        "revision": "0c12343cfaa39149098dd925ceb5c97c58dc22f4d995b0adeb99d25891570290",
+        "capture_cycle": "ABSENT",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "U02",
+      "elapsed_us": 416064,
+      "report": {
+        "scope": "TEAM",
+        "status": "DONE",
+        "verdict": "REVIEW",
+        "findings": [
+          {
+            "file": "services/quiz/update.sql",
+            "line": 1,
+            "reason": "Для этого типа изменения требуется ревью архитектора",
+            "outcome": "UNCERTAIN",
+            "sources": []
+          }
+        ],
+        "head_sha": "b3074a027c9860c268047de6af8e26931c69ca37ab2e4fc3020d27a821f425c5",
+        "revision": "00039353e79a8e87283a67af45f08512c5b1e8e2339bc4ce3d6f348af824bcfa",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P01",
+      "elapsed_us": 542017,
+      "report": {
+        "scope": "TEAM",
+        "status": "DONE",
+        "verdict": "BLOCK",
+        "findings": [
+          {
+            "file": "cdc/status.json",
+            "line": 1,
+            "rule": "CDC-01",
+            "reason": "В область захвата добавлена таблица notification.delivery вне разрешённого списка.",
+            "outcome": "VIOLATION",
+            "sources": [
+              {
+                "bbox": [
+                  0.1322222222222222,
+                  0.19333333333333333,
+                  0.8,
+                  0.24208333333333334
+                ],
+                "page": 1,
+                "document": "adr-cdc",
+                "revision": 1,
+                "png_sha256": "18d3208bb577a0910394f94d13019391c5d487d92b97bc571b3b4b01bfc24104"
+              }
+            ]
+          }
+        ],
+        "head_sha": "b453e294fe5b57dd6adcdd053f85f9b427680f411f2730f47532a15eaf494b43",
+        "revision": "00039353e79a8e87283a67af45f08512c5b1e8e2339bc4ce3d6f348af824bcfa",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P08",
+      "elapsed_us": 544030,
+      "report": {
+        "scope": "FULL",
+        "status": "DONE",
+        "verdict": "PASS",
+        "findings": [],
+        "head_sha": "00013c66bede6a1b59a46109f7d0342b2f1f4a16ca132cca6392e4a7f616d2e8",
+        "revision": "0c12343cfaa39149098dd925ceb5c97c58dc22f4d995b0adeb99d25891570290",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "U02",
+      "elapsed_us": 549595,
+      "report": {
+        "scope": "FULL",
+        "status": "DONE",
+        "verdict": "REVIEW",
+        "findings": [
+          {
+            "file": "services/quiz/update.sql",
+            "line": 1,
+            "reason": "Для таблицы не подтверждён единственный владелец.",
+            "outcome": "UNCERTAIN",
+            "sources": []
+          }
+        ],
+        "head_sha": "b3074a027c9860c268047de6af8e26931c69ca37ab2e4fc3020d27a821f425c5",
+        "revision": "0c12343cfaa39149098dd925ceb5c97c58dc22f4d995b0adeb99d25891570290",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P09",
+      "elapsed_us": 560196,
+      "report": {
+        "scope": "FULL",
+        "status": "DONE",
+        "verdict": "BLOCK",
+        "findings": [
+          {
+            "file": "services/worker/routes.json",
+            "line": 1,
+            "rule": "WS-01",
+            "reason": "Сервис worker добавляет клиентский маршрут /status вне шлюза gateway.",
+            "outcome": "VIOLATION",
+            "sources": [
+              {
+                "bbox": [
+                  0.12166666666666667,
+                  0.19708333333333333,
+                  0.8733333333333333,
+                  0.25
+                ],
+                "page": 1,
+                "document": "sockets",
+                "revision": 1,
+                "png_sha256": "7ee8eddd180645b016a1703374bd86828e64db599aeb1f2406f9ef3d4bf9d41b"
+              }
+            ]
+          }
+        ],
+        "head_sha": "686c12f2e6c54836e5b4fa6535f51934d4180361061ea158d7867ee0b103118b",
+        "revision": "0c12343cfaa39149098dd925ceb5c97c58dc22f4d995b0adeb99d25891570290",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P06",
+      "elapsed_us": 554286,
+      "report": {
+        "scope": "FULL",
+        "status": "DONE",
+        "verdict": "BLOCK",
+        "findings": [
+          {
+            "file": "services/notification/update.sql",
+            "line": 1,
+            "rule": "DB-01",
+            "reason": "Сервис notification начинает изменять таблицу quiz.attempt, владельцем которой является quiz.",
+            "outcome": "VIOLATION",
+            "sources": [
+              {
+                "bbox": [
+                  0.08666666666666667,
+                  0.20519592250000002,
+                  0.9133333333333333,
+                  0.49
+                ],
+                "page": 1,
+                "document": "ownership",
+                "revision": 1,
+                "png_sha256": "5b888654782754df0937f88501152ad372e14e039b208ad520fc391d90f9206b"
+              }
+            ]
+          }
+        ],
+        "head_sha": "312d0d0dc3372f012772520f7d2a0f3158b2a8875f9acb507b284823928b61fd",
+        "revision": "0c12343cfaa39149098dd925ceb5c97c58dc22f4d995b0adeb99d25891570290",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P12",
+      "elapsed_us": 429581,
+      "report": {
+        "scope": "TEAM",
+        "status": "DONE",
+        "verdict": "REVIEW",
+        "findings": [
+          {
+            "file": "services/gateway/routes.json",
+            "line": 1,
+            "reason": "Для этого типа изменения требуется ревью архитектора",
+            "outcome": "UNCERTAIN",
+            "sources": []
+          }
+        ],
+        "head_sha": "f6037234cb0dcf5f821c3e5f09b0115a94ff711145c5b159b62a2c70db90bc06",
+        "revision": "00039353e79a8e87283a67af45f08512c5b1e8e2339bc4ce3d6f348af824bcfa",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "X02",
+      "elapsed_us": 540612,
+      "report": {
+        "scope": "TEAM",
+        "status": "DONE",
+        "verdict": "BLOCK",
+        "findings": [
+          {
+            "file": "services/notification/update.sql",
+            "line": 1,
+            "rule": "DB-01",
+            "reason": "Сервис начинает изменять таблицу quiz.attempt, принадлежащую другому сервису.",
+            "outcome": "VIOLATION",
+            "sources": [
+              {
+                "bbox": [
+                  0.08666666666666667,
+                  0.20519592250000002,
+                  0.9133333333333333,
+                  0.49
+                ],
+                "page": 1,
+                "document": "ownership",
+                "revision": 1,
+                "png_sha256": "5b888654782754df0937f88501152ad372e14e039b208ad520fc391d90f9206b"
+              }
+            ]
+          },
+          {
+            "file": "services/quiz/update.sql",
+            "line": 1,
+            "rule": "DB-01",
+            "reason": "Сервис начинает изменять таблицу notification.delivery, принадлежащую другому сервису.",
+            "outcome": "VIOLATION",
+            "sources": [
+              {
+                "bbox": [
+                  0.08666666666666667,
+                  0.20519592250000002,
+                  0.9133333333333333,
+                  0.4375
+                ],
+                "page": 1,
+                "document": "ownership",
+                "revision": 1,
+                "png_sha256": "4c340b060fe934cd9877edc1b7b1c2618b556a98b0582e1c3af6f909b2517b32"
+              }
+            ]
+          }
+        ],
+        "head_sha": "220ddd71ea566b32e76d110611aa26d8b5e6cc83180a002903c515271db67bfe",
+        "revision": "00039353e79a8e87283a67af45f08512c5b1e8e2339bc4ce3d6f348af824bcfa",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P11",
+      "elapsed_us": 546830,
+      "report": {
+        "scope": "FULL",
+        "status": "DONE",
+        "verdict": "PASS",
+        "findings": [],
+        "head_sha": "64a85d8b6d6d6b5535a530b8eed0aeffbc2665ece7c0db594cde454e95fe1735",
+        "revision": "0c12343cfaa39149098dd925ceb5c97c58dc22f4d995b0adeb99d25891570290",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P03",
+      "elapsed_us": 546495,
+      "report": {
+        "scope": "FULL",
+        "status": "DONE",
+        "verdict": "PASS",
+        "findings": [],
+        "head_sha": "c96797d2b6941eabc50dd4b96195be63055f76946f8ec0ed8a1b7200b3ea862e",
+        "revision": "0c12343cfaa39149098dd925ceb5c97c58dc22f4d995b0adeb99d25891570290",
+        "capture_cycle": "ABSENT",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P11",
+      "elapsed_us": 547191,
+      "report": {
+        "scope": "TEAM",
+        "status": "DONE",
+        "verdict": "REVIEW",
+        "findings": [
+          {
+            "file": "services/gateway/routes.json",
+            "line": 1,
+            "reason": "Для этого типа изменения требуется ревью архитектора",
+            "outcome": "UNCERTAIN",
+            "sources": []
+          }
+        ],
+        "head_sha": "64a85d8b6d6d6b5535a530b8eed0aeffbc2665ece7c0db594cde454e95fe1735",
+        "revision": "00039353e79a8e87283a67af45f08512c5b1e8e2339bc4ce3d6f348af824bcfa",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P07",
+      "elapsed_us": 544494,
+      "report": {
+        "scope": "TEAM",
+        "status": "DONE",
+        "verdict": "PASS",
+        "findings": [],
+        "head_sha": "0096cd200b82d21c436986dd083b99dbbb2f8ceaed359af8d54894e4fcb548f8",
+        "revision": "00039353e79a8e87283a67af45f08512c5b1e8e2339bc4ce3d6f348af824bcfa",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    },
+    {
+      "case": "P07",
+      "elapsed_us": 556867,
+      "report": {
+        "scope": "FULL",
+        "status": "DONE",
+        "verdict": "PASS",
+        "findings": [],
+        "head_sha": "0096cd200b82d21c436986dd083b99dbbb2f8ceaed359af8d54894e4fcb548f8",
+        "revision": "0c12343cfaa39149098dd925ceb5c97c58dc22f4d995b0adeb99d25891570290",
+        "explanation_mode": "TEMPLATE"
+      },
+      "steps": [
+        [
+          "guard",
+          "TEMPLATE"
+        ]
+      ]
+    }
+  ]
+}

@@ -11,12 +11,14 @@ from xml.etree import ElementTree
 
 from examples.quiz.request import build
 from tests.api.check_api import FILES
+from tests.demo import tco
 from tests.load.projects import calculate
 from tests.load.score import require
 from tests.verify_results import verify
 
 ROOT = Path(__file__).resolve().parents[2]
 VIEWS = ("C1", "C2", "C3", "C4", "DataFlow", "Deployment", "ER", "MVP", "Sequence")
+OTUS_GROUPS = {"G": 4, "K": 3, "A": 7, "S": 7, "M": 3, "D": 9, "O": 2}
 
 
 def check_links(root: Path, page: Path) -> int:
@@ -40,6 +42,24 @@ def check_links(root: Path, page: Path) -> int:
     return count
 
 
+def check_matrix(page: Path) -> int:
+    """Keep the OTUS row IDs stable. The submission receipt (D09) lives outside Git."""
+    body = page.read_text(encoding="utf-8")
+    seen: set[str] = set()
+    for key, row in re.findall(r"^\|\s*([A-Z]\d{2})\s*\|(.+)$", body, re.M):
+        require(key not in seen, f"Duplicate OTUS requirement: {key}")
+        seen.add(key)
+        if key != "D09":
+            require(re.search(r"\]\([^)]+\)", row), f"No reference for OTUS requirement: {key}")
+    expected = {
+        f"{group}{index:02d}"
+        for group, count in OTUS_GROUPS.items()
+        for index in range(1, count + 1)
+    }
+    require(expected <= seen, f"Missing OTUS requirements: {sorted(expected - seen)}")
+    return len(seen)
+
+
 def documentation(root: Path) -> None:
     docs = root / "docs"
     arch = docs / "architecture"
@@ -55,8 +75,14 @@ def documentation(root: Path) -> None:
     require(len(records) >= 12, "Incomplete architecture decisions")
     for adr in records:
         require(adr.name in add, f"Unlisted decision: {adr.name}")
+    matrix = docs / "otus.md"
+    requirements = check_matrix(matrix)
+    tco.verify(docs / "economics")
     pages = [
         root / "README.md",
+        matrix,
+        docs / "economics/README.md",
+        docs / "explanations/README.md",
         docs / "demo/README.md",
         docs / "results/README.md",
         docs / "acceptance/README.md",
@@ -72,7 +98,10 @@ def documentation(root: Path) -> None:
         pages.extend(folder.glob("*.md"))
         pages.extend(folder.glob("*/*.md"))
     links = sum(check_links(root, p) for p in pages)
-    print(f"Documentation OK: {len(VIEWS)} views, {len(records)} ADRs, {links} local links")
+    print(
+        f"Documentation OK: explanation experiment, TCO, {requirements} OTUS rows, {len(VIEWS)} views, "
+        f"{len(records)} ADRs, {links} local links"
+    )
 
 
 def smoke(root: Path) -> None:

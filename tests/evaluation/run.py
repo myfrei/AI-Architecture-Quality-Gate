@@ -193,7 +193,7 @@ def collect(project: str, output: Path) -> dict[str, Any]:
 def recalculate(directory: Path) -> dict[str, Any]:
     meta = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
     current = evidence()
-    if meta != current and meta != {**current, "trial_sha256": trial_digest("trial.ag10.txt")}:
+    if meta != current and meta != {**current, "trial_sha256": trial_digest("trial.baseline.txt")}:
         raise ValueError("Benchmark mismatch")
     with (directory / "observations.jsonl").open(encoding="utf-8") as file:
         return score([json.loads(line) for line in file])
