@@ -1,0 +1,101 @@
+{
+  "sha256": {
+    "api1": "cc9658271e18db8d8e96fd7bf2136ae432a3a63f92f03a5a86e39b2819647f73",
+    "gguf1": "b82e684396d3df922a92472d7617ab42c7f3fab633261169ab4d5c61f2c352d3",
+    "gguf2": "763f40b882dd4d36a3512a85b4381eb3ad98609063f798c90e645d4b918da293",
+    "api2": "92803d28718348649e892e66d7e2cde18fb68ed0a0bd655391ac77b07e0c5e20"
+  },
+  "unique": 36,
+  "attempted_delta_us": 68262688,
+  "skipped_delta_us": -94293,
+  "counts": {
+    "MODEL": 30,
+    "TEMPLATE": 0,
+    "same_as_fixed": 30,
+    "PASS": 20,
+    "repeat_identical": 36,
+    "REVIEW": 20,
+    "BLOCK": 32
+  },
+  "differences": [],
+  "all_pairs": {
+    "api": {
+      "n": 72,
+      "mean_ms": 511.964,
+      "p50_ms": 544.611,
+      "p95_ms": 579.218
+    },
+    "gguf": {
+      "n": 72,
+      "mean_ms": 1458.747,
+      "p50_ms": 564.155,
+      "p95_ms": 3367.082
+    },
+    "delta": {
+      "n": 72,
+      "mean_ms": 946.783,
+      "p50_ms": 132.066,
+      "p95_ms": 2884.548
+    }
+  },
+  "attempted": {
+    "api": {
+      "n": 30,
+      "mean_ms": 523.571,
+      "p50_ms": 547.113,
+      "p95_ms": 562.429
+    },
+    "gguf": {
+      "n": 30,
+      "mean_ms": 2798.994,
+      "p50_ms": 2491.227,
+      "p95_ms": 5242.558
+    },
+    "delta": {
+      "n": 30,
+      "mean_ms": 2275.423,
+      "p50_ms": 1950.315,
+      "p95_ms": 4689.261
+    }
+  },
+  "skipped": {
+    "api": {
+      "n": 42,
+      "mean_ms": 503.673,
+      "p50_ms": 542.835,
+      "p95_ms": 579.218
+    },
+    "gguf": {
+      "n": 42,
+      "mean_ms": 501.428,
+      "p50_ms": 546.481,
+      "p95_ms": 579.243
+    },
+    "delta": {
+      "n": 42,
+      "mean_ms": -2.245,
+      "p50_ms": 1.146,
+      "p95_ms": 137.971
+    }
+  },
+  "text": {
+    "api": {
+      "findings": 38,
+      "characters": 3466,
+      "object_named": 32,
+      "rule_and_page": 0
+    },
+    "gguf": {
+      "findings": 38,
+      "characters": 5450,
+      "object_named": 0,
+      "rule_and_page": 38
+    },
+    "fixed": {
+      "findings": 38,
+      "characters": 5450,
+      "object_named": 0,
+      "rule_and_page": 38
+    }
+  }
+}

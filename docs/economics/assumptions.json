@@ -1,0 +1,48 @@
+{
+  "prices": {
+    "cpu": 1.24,
+    "ram": 0.33,
+    "gpu": 70.27,
+    "gpu_cpu": 1.15,
+    "gpu_ram": 0.3074,
+    "ssd": 0.0199,
+    "snapshot": 0.0051,
+    "ipv4": 0.26352,
+    "egress": 1.42
+  },
+  "work": {
+    "engineer_rate": 2500,
+    "architect_rate": 3000,
+    "changes_month": 1000,
+    "coverage": 0.4,
+    "manual_minutes": 12,
+    "assisted_minutes": 7,
+    "reuse": 0.7
+  },
+  "sites": {
+    "cpu": {
+      "vcpus": 8, "ram_gib": 32, "gpu_nodes": 0,
+      "ssd_gib": 100, "snapshot_gib": 100, "shared_month": 0,
+      "setup_engineer": 100, "setup_architect": 40,
+      "ops_engineer": 12, "ops_architect": 8
+    },
+    "t4": {
+      "vcpus": 0, "ram_gib": 0, "gpu_nodes": 1,
+      "ssd_gib": 100, "snapshot_gib": 100, "shared_month": 0,
+      "setup_engineer": 100, "setup_architect": 40,
+      "ops_engineer": 12, "ops_architect": 8
+    },
+    "target": {
+      "vcpus": 44, "ram_gib": 152, "gpu_nodes": 1,
+      "ssd_gib": 1000, "snapshot_gib": 500, "shared_month": 25000,
+      "setup_engineer": 400, "setup_architect": 120,
+      "ops_engineer": 48, "ops_architect": 24
+    }
+  },
+  "demo": {
+    "ssd_gib": 100, "paid_egress_gib": 0, "reserve": 0.10,
+    "short": {"vm_hours": 4, "disk_hours": 24},
+    "recording": {"vm_hours": 12, "disk_hours": 96},
+    "live": {"vm_hours": 14, "disk_hours": 312}
+  }
+}

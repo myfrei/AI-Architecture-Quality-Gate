@@ -47,7 +47,7 @@ def verify(folder: Path) -> None:
     require(calculate(folder / "load") == read("load/summary.json"), "Changed load metrics")
     runs = [read(f"load/c{i}.json") for i in (1, 2)]
     env = runs[0]["environment"]
-    harness = Path(__file__).resolve().parents[1] / "examples/quiz/bench.ag10.txt"
+    harness = Path(__file__).resolve().parents[1] / "examples/quiz/bench.baseline.txt"
     require(
         env["harness_sha256"]
         in {

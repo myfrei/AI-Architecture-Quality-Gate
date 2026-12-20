@@ -16,13 +16,18 @@ from tests.observability.check_observability import Operator
 
 Row = dict[str, Any]
 MIXED = tuple(x for case in bench.CASES for x in (case, "O" + case[1:]))
-# Only the exact AG-17 observations from 60b580d predate per-attempt timing.
-# Their contents (including the original harness digests) must remain unchanged.
-AG17 = {
+# Only the four original windows lack per-attempt timings.
+LEGACY_WINDOWS = {
     "quiz/c1": "b326d83d31a44027464858f871a8936d5d54120e3b3ae60241627760d2c94f32",
     "quiz/c2": "9c8e0b71e285ff400828b1db187bbfe6f6224daf2318a23248986863dbc4c085",
     "mixed/c1": "490d0cd259bc24c62e9acf5ecea49f3b83b13f2b0a046fc450991852a94f3eaa",
     "mixed/c2": "aa051db8b399a4ba87be0e4728dce54082e41d4fca4d76cb644286338864efd9",
+}
+# The second series includes per-attempt timings. Its two mixed windows embed
+# the digest of the collector at fc7d7cd. Pin the entire files, including that digest.
+RECORDED_MIXED = {
+    "mixed/c1": "56cb0494363f556f7cb4ce3e032a3821ead8c965b76c65f839e3c5f750ae7c80",
+    "mixed/c2": "0cebaa41200b38b891fcb2cf758c58ee198ff400811a5350739fb8e4dcd45a4f",
 }
 
 
@@ -120,13 +125,16 @@ def calculate(folder: Path) -> Row:
     for name, sequence in (("quiz", bench.CASES), ("mixed", MIXED)):
         for n in (1, 2):
             raw = (folder / name / f"c{n}.json").read_bytes()
-            historical = hashlib.sha256(raw).hexdigest() == AG17[f"{name}/c{n}"]
+            key = f"{name}/c{n}"
+            digest = hashlib.sha256(raw).hexdigest()
+            historical = digest == LEGACY_WINDOWS[key]
             run = json.loads(raw)
             context = dict(run["environment"])
             if name == "mixed":
                 mixed_digest = context.pop("mixed_sha256")
                 require(
                     historical
+                    or digest == RECORDED_MIXED[key]
                     or mixed_digest == hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                     "Changed mixed workload",
                 )
@@ -160,7 +168,7 @@ def calculate(folder: Path) -> Row:
                     continue
                 rows = [r for r in run["reviews"] if r["case"].startswith(prefix)]
                 by_project[project] = project_summary(rows, run["window_us"])
-            results[f"{name}/c{n}"] = {
+            results[key] = {
                 "rps": round(
                     sum(p["completed"] for p in by_project.values()) * 1e6 / run["window_us"], 6
                 ),
