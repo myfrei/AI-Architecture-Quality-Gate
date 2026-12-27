@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Api, ApiError, type ReviewRequest } from "../src/api.ts";
-import { asInput, execute, requestFromJSON } from "../src/review.ts";
+import { Api, ApiError, type Report, type ReviewRequest } from "../src/api.ts";
+import {
+  asInput,
+  comparable,
+  execute,
+  requestFromJSON,
+  versionSummary,
+} from "../src/review.ts";
+import { recordStage, type Stage } from "../src/events.ts";
 
 const request: ReviewRequest = {
   project_id: "quiz",
@@ -23,7 +30,7 @@ const result = {
   explanation_mode: "TEMPLATE",
   head_sha: request.head_sha,
   findings: [],
-};
+} satisfies Report;
 const key = "browser-1";
 const code = (name: string) => (e: unknown) =>
   e instanceof ApiError && e.code === name;
@@ -47,6 +54,46 @@ test("accept a Quiz export and reject invalid hashes, labels, fields, task and p
     );
   for (const raw of ["null", "{}", "{", "[]"])
     assert.throws(() => requestFromJSON(raw, "quiz"), code("INVALID_INPUT"));
+});
+
+test("keep only a result label and version identifiers for a comparable patch", () => {
+  const prior = versionSummary(input, result);
+  const next = { ...request, head_sha: "c".repeat(64) };
+  const workspace = {
+    project_id: "quiz",
+    base_sha: request.base_sha,
+    scope: result.scope,
+    revision: result.revision,
+  };
+  assert.deepEqual(Object.keys(prior).sort(), [
+    "base",
+    "head",
+    "label",
+    "project",
+    "revision",
+    "scope",
+    "verdict",
+  ]);
+  assert.equal(prior.label, "Свой патч");
+  assert(comparable(prior, next, workspace));
+  assert(!comparable(prior, request, workspace));
+  assert(!comparable(prior, { ...next, base_sha: "d".repeat(64) }, workspace));
+  assert(!comparable(prior, { ...next, project_id: "different" }, workspace));
+  for (const change of [
+    { scope: "FULL" as const },
+    { revision: "team-2" },
+    { revision: null },
+    { base_sha: null },
+    { project_id: "different" },
+  ])
+    assert(!comparable(prior, next, { ...workspace, ...change }));
+});
+
+test("separate repeated retrieval in one attempt from a worker restart", () => {
+  const seen: Stage[] = ["authorize", "retrieve", "graph"];
+  assert.deepEqual(recordStage(seen, "retrieve"), [...seen, "retrieve"]);
+  assert.deepEqual(recordStage(seen, "authorize"), ["authorize"]);
+  assert.deepEqual(seen, ["authorize", "retrieve", "graph"]);
 });
 
 test("poll the original ticket without submitting twice", async (t) => {
@@ -102,8 +149,15 @@ test("read split SSE records, then authenticate the final GET separately", async
     responses.shift()!,
   );
   const steps: string[] = [];
+  const observed: Stage[] = [];
   assert.deepEqual(
-    await execute(api(), input, key, (v) => steps.push(v)),
+    await execute(
+      api(),
+      input,
+      key,
+      (v) => steps.push(v),
+      (v) => observed.push(v),
+    ),
     result,
   );
   assert.deepEqual(steps, [
@@ -111,6 +165,7 @@ test("read split SSE records, then authenticate the final GET separately", async
     "Ищем основания в документах",
     "Проверяем связи в графе",
   ]);
+  assert.deepEqual(observed, ["retrieve", "graph"]);
   assert.equal(calls.mock.calls.length, 3);
   for (const call of calls.mock.calls.slice(1)) {
     const [url, init] = call.arguments;

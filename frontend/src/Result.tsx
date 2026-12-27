@@ -1,6 +1,9 @@
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { stages as stageLabels, type Stage } from "./events";
 import {
   BookOpen,
+  ChevronDown,
+  CornerDownRight,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -42,7 +45,7 @@ const rules = {
 };
 
 function nextStep(f: Finding) {
-  if (f.rule) return rules[f.rule].fix;
+  if (f.rule && f.outcome === "VIOLATION") return rules[f.rule].fix;
   if (f.path)
     return "Согласуйте обратный путь с архитектором и подтвердите условия повторной обработки событий.";
   return "Передайте патч и описание затронутых компонентов архитектору.";
@@ -55,8 +58,18 @@ const status = {
 };
 export function Verdict({ report }: { report: Report }) {
   const { title, Icon } = status[report.verdict];
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (
+      heading.current?.checkVisibility() &&
+      !document.querySelector("dialog[open]")
+    ) {
+      heading.current.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+  }, [report.review_id]);
   return (
-    <h1 className="outcome">
+    <h1 className="outcome" tabIndex={-1} ref={heading}>
       <span className={"pill " + report.verdict}>
         <Icon size={18} />
         {report.verdict}
@@ -117,16 +130,23 @@ function Route({
   ];
   return (
     <section className="card route">
-      <div className="card-title">
+      <h2 className="card-title">
         <GitBranch size={18} />
         Обратный путь доставки
-      </div>
-      <div className="graph">
+      </h2>
+      <div
+        className="graph"
+        role="group"
+        aria-label="Связи от захвата таблицы до повторной записи"
+      >
         {nodes.map(({ Icon, title }, i) => (
           <div className={"node n" + i} key={title}>
             <span>
               <Icon size={15} />
               {title}
+              <span className="node-id" aria-hidden="true">
+                0{i + 1}
+              </span>
             </span>
             <code>
               {path[i].split(/(?<=\.)/).map((part, j) => (
@@ -145,14 +165,22 @@ function Route({
           <span>{publish ? "+ Публикация" : "Публикация"}</span>
         </div>
         {read && (
-          <button className="edge e2" onClick={() => open(read)}>
+          <button
+            className="edge e2"
+            title="Открыть источник подписки"
+            onClick={() => open(read)}
+          >
             <span>
               Чтение <ExternalLink size={12} />
             </span>
           </button>
         )}
         {write && (
-          <button className="edge e3" onClick={() => open(write)}>
+          <button
+            className="edge e3"
+            title="Открыть источник записи"
+            onClick={() => open(write)}
+          >
             <span>
               Запись <ExternalLink size={12} />
             </span>
@@ -202,7 +230,12 @@ function Details({
         </h3>
         <p>{f.reason}</p>
         <div className="advice">
-          <strong>{rule ? "Как исправить" : "Что уточнить"}</strong>
+          <strong>
+            <CornerDownRight size={16} />
+            {rule && f.outcome === "VIOLATION"
+              ? "Как исправить"
+              : "Что уточнить"}
+          </strong>
           <p>{nextStep(f)}</p>
         </div>
       </div>
@@ -234,7 +267,11 @@ export function Result({
   report,
   files,
   api,
+  stages,
+  comparison,
 }: {
+  stages: Stage[];
+  comparison?: ReactNode;
   report: Report;
   files: DiffFile[];
   api: Api;
@@ -249,26 +286,16 @@ export function Result({
   };
   return (
     <div className="result-layout">
-      <div className="stack">
-        <Patch
-          files={files}
-          findings={report.findings}
-          selected={index}
-          select={select}
-        />
-        {f?.path && (
-          <Route
-            finding={f}
-            file={files.find((file) => file.path === f.file)}
-            api={api}
-            open={setProof}
-          />
-        )}
-      </div>
+      <Patch
+        files={files}
+        findings={report.findings}
+        selected={index}
+        select={select}
+      />
       <aside className="card" tabIndex={-1} id="findings">
         <div className="card-title">
           <ListChecks size={19} />
-          {total ? "Замечания" : "Область проверки"}
+          <h2>{total ? "Замечания" : "Область проверки"}</h2>
           {total > 1 && (
             <div className="pager">
               <button
@@ -298,11 +325,12 @@ export function Result({
             <Details finding={f} api={api} open={setProof} />
           </div>
         ) : (
-          <div className="finding">
-            <p>
-              В этом патче нет новых нарушений по правилам, доступным в{" "}
-              {report.scope}.
-            </p>
+          <div className="finding passed">
+            <h3>
+              <CheckCircle2 size={20} />
+              Новых нарушений нет
+            </h3>
+            <p>Проверены изменения по правилам, доступным в {report.scope}.</p>
             <p>
               Проверка не охватывает остальной код и работу сервисов в среде
               исполнения.
@@ -322,13 +350,46 @@ export function Result({
             <span>Обратный путь не удалось проверить</span>
           )}
           <span>
-            Объяснение ·{" "}
+            Пояснение ·{" "}
             {report.explanation_mode === "MODEL"
               ? "Локальная модель"
               : "Шаблон"}
           </span>
         </div>
       </aside>
+      <div className="stack analysis">
+        {comparison}
+        {f?.path && (
+          <Route
+            finding={f}
+            file={files.find((file) => file.path === f.file)}
+            api={api}
+            open={setProof}
+          />
+        )}
+        {stages.length > 0 && (
+          <details className="history">
+            <summary>
+              <Workflow size={16} />
+              Этапы проверки
+              <ChevronDown size={16} />
+            </summary>
+            <ol className="stage-list">
+              {stages.map((s, i) => (
+                <li key={i}>
+                  <span>{i + 1}</span>
+                  {stageLabels[s][1]}
+                </li>
+              ))}
+            </ol>
+            {stages.at(-1) !== "guard" && (
+              <p className="muted">
+                Получена только часть событий. Итог загружен отдельно.
+              </p>
+            )}
+          </details>
+        )}
+      </div>
       {proof && (
         <Dialog
           title={api.label(proof.document)}

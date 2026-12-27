@@ -5,6 +5,10 @@ import {
   BookOpen,
   Check,
   ChevronDown,
+  ChevronRight,
+  FolderGit2,
+  RefreshCw,
+  Search,
   GitPullRequest,
   Info,
   LogOut,
@@ -13,7 +17,7 @@ import {
 } from "lucide-react";
 import { Api, ApiError, parseToken, type Project, type Workspace } from "./api";
 import { curator, errorText, type Session, Dialog } from "./common";
-import { Login, Logo } from "./Identity";
+import { AccessFrame, Login, Logo } from "./Identity";
 import { ReviewDesk } from "./ReviewDesk";
 import { SourceDesk } from "./SourceDesk";
 import "@fontsource/ibm-plex-mono/latin-500.css";
@@ -121,59 +125,105 @@ function App() {
   if (!projects)
     return <Login key={generation} initialError={message} onLogin={login} />;
   return (
-    <>
-      <header className="top">
-        <div className="top-inner">
-          <Logo />
-          <button
-            className="signout"
-            aria-label="Выйти"
-            onClick={() => logout()}
-          >
-            <LogOut size={18} />
-          </button>
-        </div>
-      </header>
-      <main className="projects">
-        {switching ? (
-          <p role="status">Открываем рабочую область…</p>
-        ) : (
-          <>
-            <div className="title-row">
-              <h1>
-                {projects.length ? "Выберите проект" : "Нет доступных проектов"}
-              </h1>
-              <button className="button" onClick={reselect}>
-                Обновить
+    <AccessFrame>
+      <ProjectPicker
+        projects={projects}
+        busy={switching}
+        open={open}
+        refresh={reselect}
+        logout={logout}
+      />
+    </AccessFrame>
+  );
+}
+
+function ProjectPicker({
+  projects,
+  busy,
+  open,
+  refresh,
+  logout,
+}: {
+  projects: Project[];
+  busy: boolean;
+  open: (id: string) => void;
+  refresh: () => void;
+  logout: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const matches = projects.filter((p) =>
+    [p.display_name, p.project_id].some((value) =>
+      value.toLowerCase().includes(query.trim().toLowerCase()),
+    ),
+  );
+  return (
+    <div className="projects">
+      <div className="picker-head">
+        <h1>
+          {busy
+            ? "Открываем проект"
+            : projects.length
+              ? "Выберите проект"
+              : "Нет доступных проектов"}
+        </h1>
+        <button
+          className="icon-btn"
+          disabled={busy}
+          onClick={() => {
+            setQuery("");
+            refresh();
+          }}
+          aria-label="Обновить"
+          title="Обновить список"
+        >
+          <RefreshCw size={18} />
+        </button>
+      </div>
+      {busy ? (
+        <p role="status">Загружаем рабочую область…</p>
+      ) : !projects.length ? (
+        <p>
+          Попросите администратора назначить вам роль в проекте и обновите
+          список.
+        </p>
+      ) : (
+        <>
+          {projects.length > 4 && (
+            <label className="project-search">
+              <Search size={16} />
+              <input
+                type="search"
+                aria-label="Поиск проектов"
+                placeholder="Название или идентификатор"
+                value={query}
+                onChange={(e) => setQuery(e.currentTarget.value)}
+              />
+            </label>
+          )}
+          <div className="project-list">
+            {matches.map((p) => (
+              <button
+                className="project-choice"
+                key={p.project_id}
+                onClick={() => open(p.project_id)}
+              >
+                <FolderGit2 size={22} strokeWidth={1.65} />
+                <span>
+                  <strong>{p.display_name}</strong>
+                  <code>{p.project_id}</code>
+                </span>
+                <ChevronRight size={18} />
               </button>
-            </div>
-            {projects.length ? (
-              <section className="card">
-                {projects.map((p) => (
-                  <button
-                    className="project-choice"
-                    key={p.project_id}
-                    onClick={() => open(p.project_id)}
-                  >
-                    <PanelTop size={20} />
-                    <span>
-                      <strong>{p.display_name}</strong>
-                      <code>{p.project_id}</code>
-                    </span>
-                    <ChevronDown size={18} />
-                  </button>
-                ))}
-              </section>
-            ) : (
-              <p>
-                Попросите оператора зарегистрировать проект и назначить вам роль
-                разработчика или куратора. Затем обновите список.
-              </p>
-            )}
-          </>
-        )}
-      </main>
-    </>
+            ))}
+            {!matches.length && <p>Проектов с таким названием нет.</p>}
+          </div>
+        </>
+      )}
+      <button className="bare picker-exit" onClick={() => logout()}>
+        <LogOut size={16} />
+        Выйти
+      </button>
+    </div>
   );
 }
 
@@ -257,6 +307,18 @@ function Workbench({
       <header className="top">
         <div className="top-inner">
           <Logo />
+          <div className="project-line">
+            <button
+              className="bare switch-project"
+              aria-label={"Сменить проект · " + ws.display_name}
+              title={"Сменить проект · " + ws.display_name}
+              onClick={reselect}
+            >
+              <PanelTop size={16} />
+              <strong>{ws.display_name}</strong>
+              <ChevronDown size={15} />
+            </button>
+          </div>
           <nav aria-label="Рабочая область">
             <a
               href="#review"
@@ -277,14 +339,31 @@ function Workbench({
           </nav>
           <div className="account">
             <button
+              className="bare version"
+              aria-label={
+                ws.revision ? "База опубликована" : "Нет активной базы"
+              }
+              onClick={() => setInfo(true)}
+              title={
+                ws.revision
+                  ? "Информация о публикации"
+                  : "Дождитесь публикации базы"
+              }
+            >
+              <i className={ws.revision ? "online" : "offline"} />
+              <span>
+                {ws.revision ? "База опубликована" : "Нет активной базы"}
+              </span>
+              <Info size={14} />
+            </button>
+            <button
               className="identity"
-              aria-label="Сведения о доступе"
+              aria-label={"Сведения о доступе · " + role + " " + ws.scope}
               onClick={() => setInfo(true)}
             >
-              <span className="avatar">{role.slice(0, 1)}</span>
+              <ShieldCheck size={19} />
               <span className="role">
-                {role}
-                <small>{ws.scope}</small>
+                {role} <small>{ws.scope}</small>
               </span>
               <ChevronDown size={15} />
             </button>
@@ -300,22 +379,6 @@ function Workbench({
         </div>
       </header>
       <main className="workspace">
-        <div className="project-line">
-          <button
-            className="bare switch-project"
-            aria-label="Сменить проект"
-            onClick={reselect}
-          >
-            <PanelTop size={16} />
-            <strong>{ws.display_name}</strong>
-            <ChevronDown size={15} />
-          </button>
-          <button className="bare version" onClick={() => setInfo(true)}>
-            <i className={ws.revision ? "online" : "offline"} />
-            {ws.revision ? "База опубликована" : "Нет активной базы"}
-            <Info size={14} />
-          </button>
-        </div>
         <div hidden={panel !== "review"}>
           <ReviewDesk
             key={ws.base_sha}

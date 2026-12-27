@@ -63,7 +63,7 @@ export function Hash({ label, value }: { label: string; value: string }) {
       <button
         className="bare"
         title={value}
-        aria-label={label + " " + value}
+        aria-label={label + " " + (expand ? value : value.slice(0, 9))}
         aria-expanded={expand}
         onClick={() => setExpand(!expand)}
       >
@@ -227,7 +227,7 @@ export function Crop({
             height="102"
             rx="4"
             fill="white"
-            stroke="#92a5af"
+            stroke="#919eb8"
             strokeWidth="3"
           />
           <rect
@@ -235,8 +235,8 @@ export function Crop({
             y={y + 3}
             width={Math.max(1, x2 - x)}
             height={Math.max(1, y2 - y)}
-            fill="#82e6d3"
-            stroke="#087364"
+            fill="#bfd1ff"
+            stroke="#2346bd"
             strokeWidth="3"
           />
         </svg>
