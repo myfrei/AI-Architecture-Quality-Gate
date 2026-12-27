@@ -80,18 +80,20 @@ def _write(path: Path, text: str) -> None:
         file.write(text + "\n")
 
 
-def trial_digest(name: str = "trial.py") -> str:
+def trial_digest(*, historical: bool = False) -> str:
+    # Each archived digest covers the exact pair of client and trial sources used together.
+    archive = ROOT / "examples/quiz"
     return fingerprint(
         [
             p.read_text(encoding="utf-8")
             for p in (
-                (
-                    Path(__file__).with_name(name)
-                    if name == "trial.py"
-                    else ROOT / "examples/quiz" / name
-                ),
+                archive / "trial.baseline.txt"
+                if historical
+                else Path(__file__).with_name("trial.py"),
                 Path(__file__).with_name("protocol.py"),
-                ROOT / "backend/archguard/agent/generation.py",
+                archive / "generation.baseline.txt"
+                if historical
+                else ROOT / "backend/archguard/agent/generation.py",
                 ROOT / "infra/agent/gguf.yaml",
             )
         ]
@@ -193,7 +195,7 @@ def collect(project: str, output: Path) -> dict[str, Any]:
 def recalculate(directory: Path) -> dict[str, Any]:
     meta = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
     current = evidence()
-    if meta != current and meta != {**current, "trial_sha256": trial_digest("trial.baseline.txt")}:
+    if meta != current and meta != {**current, "trial_sha256": trial_digest(historical=True)}:
         raise ValueError("Benchmark mismatch")
     with (directory / "observations.jsonl").open(encoding="utf-8") as file:
         return score([json.loads(line) for line in file])

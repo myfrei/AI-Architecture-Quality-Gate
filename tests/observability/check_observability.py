@@ -230,6 +230,8 @@ class Operator:
             check(self.value("archguard_generation_tokens_total") > tokens, "No generated tokens")
         if "gpu" in self.ids:
             check(0 <= self.value("archguard_gpu_utilization_ratio") <= 1, "Missing GPU sample")
+            total = self.value("archguard_gpu_memory_total_bytes")
+            check(0 < self.value("archguard_gpu_memory_used_bytes") <= total, "Missing VRAM sample")
         check(self.value("archguard_export_failures_total") == 0, "Failed OTLP batches")
         check(self.value('archguard_retries_total{kind="retrieval"}') >= 1, "Missing retry")
         for name in ("queue", "execution"):

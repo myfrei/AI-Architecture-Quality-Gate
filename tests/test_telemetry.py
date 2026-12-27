@@ -159,11 +159,21 @@ class TelemetryTests(unittest.TestCase):
 
     def test_gpu_emits_only_a_valid_single_device_sample(self) -> None:
         with patch("infra.observability.gpu.subprocess.run") as run:
-            for output in (b"N/A", b"30\n50", b"-1", b"101"):
+            for output in (
+                b"N/A",
+                b"30,8,16\n50,9,16",
+                b"-1,4,8",
+                b"101,0,1",
+                b"0,2,1",
+                b"42,0,0",
+                b"12,-1,8",
+            ):
                 run.return_value.stdout = output
                 self.assertFalse(list(Utilization().collect()))
-            run.return_value.stdout = b"43\n"
-            (metric,) = Utilization().collect()
+            run.return_value.stdout = b"43, 9123, 15360\n"
+            metric, used, total = Utilization().collect()
+            self.assertEqual(used.samples[0].value, 9123 * 2**20)
+            self.assertEqual(total.samples[0].value, 15360 * 2**20)
             self.assertEqual(metric.samples[0].value, 0.43)
             self.assertFalse(metric.samples[0].labels)
             run.side_effect = FileNotFoundError()

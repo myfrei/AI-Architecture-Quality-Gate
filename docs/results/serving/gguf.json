@@ -1,0 +1,207 @@
+{
+  "started_utc": "2026-12-27T18:12:57.305899+00:00",
+  "profile": "gguf",
+  "model": "Qwen2.5-1.5B-Instruct-GGUF",
+  "model_revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+  "image": "ghcr.io/ggml-org/llama.cpp:server@sha256:1eef6a3a759a0c400eb31cd67ce1a2b881be9fb5f0e1d35368909d2f14fd3316",
+  "settings": {
+    "--parallel": "1",
+    "--threads": "4",
+    "--ctx-size": "4096"
+  },
+  "prompt_sha256": "2d8c2a77c6e8680896bf4b5f05ce4629420cde99c5a4324b49773a76e588dfc8",
+  "warmup": 1,
+  "rounds": 5,
+  "summary": [
+    {
+      "clients": 1,
+      "requests": 5,
+      "p50_ms": 2836.018,
+      "max_ms": 3964.046,
+      "median_total_tok_s": 26.093,
+      "median_decode_tok_s": 49.683
+    },
+    {
+      "clients": 2,
+      "requests": 10,
+      "p50_ms": 4637.762,
+      "max_ms": 7678.497,
+      "median_total_tok_s": 26.309,
+      "median_decode_tok_s": 50.18
+    }
+  ],
+  "windows": [
+    {
+      "clients": 1,
+      "requests": [
+        {
+          "tokens": 74,
+          "latency_ms": 3964.046
+        }
+      ],
+      "overlap_ms": null,
+      "elapsed_ms": 3964.046,
+      "total_tok_s": 18.668,
+      "decode_tok_s": 35.829,
+      "decode_seconds": 2.065341,
+      "measured_tokens": 74
+    },
+    {
+      "clients": 2,
+      "requests": [
+        {
+          "tokens": 74,
+          "latency_ms": 7678.497
+        },
+        {
+          "tokens": 74,
+          "latency_ms": 3713.265
+        }
+      ],
+      "overlap_ms": 3712.973,
+      "elapsed_ms": 7678.789,
+      "total_tok_s": 19.274,
+      "decode_tok_s": 38.607,
+      "decode_seconds": 3.833514,
+      "measured_tokens": 148
+    },
+    {
+      "clients": 1,
+      "requests": [
+        {
+          "tokens": 74,
+          "latency_ms": 3789.534
+        }
+      ],
+      "overlap_ms": null,
+      "elapsed_ms": 3789.534,
+      "total_tok_s": 19.527,
+      "decode_tok_s": 38.629,
+      "decode_seconds": 1.9156410000000001,
+      "measured_tokens": 74
+    },
+    {
+      "clients": 2,
+      "requests": [
+        {
+          "tokens": 74,
+          "latency_ms": 3025.226
+        },
+        {
+          "tokens": 74,
+          "latency_ms": 5843.465
+        }
+      ],
+      "overlap_ms": 3025.226,
+      "elapsed_ms": 5843.465,
+      "total_tok_s": 25.327,
+      "decode_tok_s": 50.705,
+      "decode_seconds": 2.918822,
+      "measured_tokens": 148
+    },
+    {
+      "clients": 1,
+      "requests": [
+        {
+          "tokens": 74,
+          "latency_ms": 2836.018
+        }
+      ],
+      "overlap_ms": null,
+      "elapsed_ms": 2836.018,
+      "total_tok_s": 26.093,
+      "decode_tok_s": 49.683,
+      "decode_seconds": 1.489452,
+      "measured_tokens": 74
+    },
+    {
+      "clients": 2,
+      "requests": [
+        {
+          "tokens": 74,
+          "latency_ms": 5625.403
+        },
+        {
+          "tokens": 74,
+          "latency_ms": 2759.877
+        }
+      ],
+      "overlap_ms": 2759.728,
+      "elapsed_ms": 5625.552,
+      "total_tok_s": 26.309,
+      "decode_tok_s": 49.326,
+      "decode_seconds": 3.0004679999999997,
+      "measured_tokens": 148
+    },
+    {
+      "clients": 1,
+      "requests": [
+        {
+          "tokens": 74,
+          "latency_ms": 2825.881
+        }
+      ],
+      "overlap_ms": null,
+      "elapsed_ms": 2825.881,
+      "total_tok_s": 26.187,
+      "decode_tok_s": 50.376,
+      "decode_seconds": 1.4689619999999999,
+      "measured_tokens": 74
+    },
+    {
+      "clients": 2,
+      "requests": [
+        {
+          "tokens": 74,
+          "latency_ms": 2814.825
+        },
+        {
+          "tokens": 74,
+          "latency_ms": 5562.26
+        }
+      ],
+      "overlap_ms": 2814.825,
+      "elapsed_ms": 5562.26,
+      "total_tok_s": 26.608,
+      "decode_tok_s": 50.18,
+      "decode_seconds": 2.949397,
+      "measured_tokens": 148
+    },
+    {
+      "clients": 1,
+      "requests": [
+        {
+          "tokens": 74,
+          "latency_ms": 2816.24
+        }
+      ],
+      "overlap_ms": null,
+      "elapsed_ms": 2816.24,
+      "total_tok_s": 26.276,
+      "decode_tok_s": 50.396,
+      "decode_seconds": 1.468371,
+      "measured_tokens": 74
+    },
+    {
+      "clients": 2,
+      "requests": [
+        {
+          "tokens": 74,
+          "latency_ms": 2774.597
+        },
+        {
+          "tokens": 74,
+          "latency_ms": 5583.427
+        }
+      ],
+      "overlap_ms": 2774.597,
+      "elapsed_ms": 5583.427,
+      "total_tok_s": 26.507,
+      "decode_tok_s": 50.744,
+      "decode_seconds": 2.916588,
+      "measured_tokens": 148
+    }
+  ],
+  "probe_sha256": "a6fa560c062c7afbd24216f8716a50804fb4602eded1b4dc1de704da9468629e",
+  "issues": []
+}
