@@ -10,6 +10,7 @@ from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree
 
 from examples.quiz.request import build
+from tests.agent.compare import validate as validate_serving
 from tests.api.check_api import FILES
 from tests.demo import tco
 from tests.explanations import score as explanations
@@ -85,6 +86,7 @@ def documentation(root: Path) -> None:
     context = docs / "explanations" / "context"
     judge.verify(context)
     fields.verify(context)
+    validate_serving(json.loads((docs / "results/serving/gguf.json").read_text()), "gguf")
     pages = [
         root / "README.md",
         matrix,
@@ -93,8 +95,10 @@ def documentation(root: Path) -> None:
         docs / "explanations/context/README.md",
         docs / "demo/README.md",
         docs / "results/README.md",
+        docs / "results/serving/README.md",
         docs / "acceptance/README.md",
         docs / "acceptance/timing/README.md",
+        docs / "acceptance/isolated/README.md",
         docs / "acceptance/owner.md",
         docs / "projects.md",
         root / "examples/quiz/README.md",
@@ -145,7 +149,7 @@ if __name__ == "__main__":
     smoke(ROOT)
     verify(ROOT / "docs/results")
     run = ROOT / "docs/acceptance"
-    for folder in (run, run / "timing"):
+    for folder in (run, run / "timing", run / "isolated"):
         measured = calculate(folder)
         require(
             measured == json.loads((folder / "summary.json").read_text()),
@@ -161,12 +165,22 @@ if __name__ == "__main__":
         (run / "gate.json").read_bytes() == (ROOT / "docs/results/gate.json").read_bytes(),
         "Changed Quiz case, path or citation",
     )
+    original = json.loads((run / "outages.json").read_text())
     require(
-        json.loads((run / "outages.json").read_text())
+        original
         == json.loads((ROOT / "docs/results/contracts.json").read_text())["recovery"][
             "observations"
         ],
         "Unexpected recovery result",
+    )
+    require(
+        json.loads((run / "isolated/outages.json").read_text())
+        == {
+            **original,
+            "without_reader": original["without_graph"],
+            "reader_restored": original["baseline"],
+        },
+        "Graph reader recovery differs from expected graph behavior",
     )
     history = json.loads((run / "history.json").read_text())
     require(
@@ -174,11 +188,23 @@ if __name__ == "__main__":
         and history["legacy"]["review"]["count"] == 18,
         "Migration records changed",
     )
-    items = json.loads((run / "inventory.json").read_text())
-    require(
-        set(items) == {"empty", "orders", "quiz", "warehouse"}
-        and len(items["empty"]["images"]) == 14
-        and all(i == items["empty"] for i in items.values()),
-        "Deployment changed",
-    )
-    print("Project measurements and all four deployment records agree.")
+    for folder, checkpoints, count in (
+        (run, {"empty", "orders", "quiz", "warehouse"}, 14),
+        (run / "isolated", {"empty", "warehouse", "updated"}, 15),
+    ):
+        records = json.loads((folder / "inventory.json").read_text())
+        baseline = records["empty"]
+        images = baseline["images"]
+        measured_images = json.loads((folder / "quiz/c1.json").read_text())["environment"]["images"]
+        require(
+            set(records) == checkpoints
+            and all(record == baseline for record in records.values())
+            and re.fullmatch(r"[a-f0-9]{64}", baseline["services_sha256"])
+            and len(images) == count
+            and ("graph-reader" in images) == (count == 15)
+            and all(re.fullmatch(r"sha256:[a-f0-9]{64}", digest) for digest in images.values())
+            and set(measured_images) == {"api", "review-worker", "llm"}
+            and measured_images.items() <= images.items(),
+            f"Deployment changed in {folder.name}",
+        )
+    print("All three load series and both deployment inventories agree.")

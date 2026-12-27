@@ -68,14 +68,18 @@ def run(project: str, port: int) -> dict[str, Any]:
     check(binding.strip() == f"127.0.0.1:{port}", "Gateway and project differ")
     model = container(project, "llm")
     graph = container(project, "neo4j")
+    reader = container(project, "graph-reader")
     snapshot = demo.workspaces()
     result: dict[str, Any] = {"baseline": scenario(demo, "P01", "BLOCK", "MODEL")}
     with outage(model):
         result["without_model"] = scenario(demo, "P01", "BLOCK", "TEMPLATE")
-    with outage(graph):
-        result["without_graph"] = [
-            scenario(demo, case, "REVIEW", "TEMPLATE") for case in ("P01", "P07")
-        ]
+    for name, dependency in (("reader", reader), ("graph", graph)):
+        with outage(dependency):
+            result["without_" + name] = [
+                scenario(demo, case, "REVIEW", "TEMPLATE") for case in ("P01", "P07")
+            ]
+        if name == "reader":
+            result["reader_restored"] = scenario(demo, "P01", "BLOCK", "MODEL")
     result["restored"] = [
         scenario(demo, "P01", "BLOCK", "MODEL"),
         scenario(demo, "P07", "PASS", "TEMPLATE"),
