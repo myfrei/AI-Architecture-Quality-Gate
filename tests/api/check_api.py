@@ -94,6 +94,24 @@ class Demo:
                 f"{alias or 'anonymous'} {path.split('/')[0]} HTTP {reply.status}, expected {status}",
             )
             check("no-store" in reply.getheader("Cache-Control", ""), "Response permits caching")
+            if kind.startswith("text/event-stream"):
+                check(len(raw) <= 2048 and path.endswith("/events"), "Unexpected stream")
+                frames = raw.decode("ascii").split("\n\n")
+                check(
+                    frames[:1] == [": connected"]
+                    and frames[-2:] == ["event: end\ndata: recheck", ""],
+                    "SSE framing",
+                )
+                stages = []
+                for frame in frames[1:-2]:
+                    match = re.fullmatch(
+                        r"event: stage\ndata: (authorize|retrieve|graph|decide|explain|guard)",
+                        frame,
+                    )
+                    if not match:
+                        raise AssertionError("Non-stage data in SSE")
+                    stages.append(match[1])
+                return stages
             if kind == "image/png":
                 check(raw.startswith(b"\x89PNG\r\n\x1a\n"), "Invalid crop")
                 return raw
@@ -285,6 +303,14 @@ class Demo:
         self.call("A", "reviews", 409, body=build("P02"), key=key)
         for alias, other, report in (("A", "B", full), ("B", "A", team)):
             self.call(other, "reviews/" + report["review_id"], 404)
+            path = "reviews/" + report["review_id"] + "/events"
+            self.call("", path, 401)
+            self.call(other, path, 404)
+            stages = self.call(alias, path)
+            check(
+                stages[:2] == ["authorize", "retrieve"] and stages[-1:] == ["guard"],
+                "Stage history",
+            )
             for ref in report["findings"][0]["sources"]:
                 self.call(alias, "evidence/" + ref["id"])
                 self.call(other, "evidence/" + ref["id"], 404)

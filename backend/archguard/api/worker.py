@@ -119,7 +119,7 @@ def claim(db: Database) -> Job | None:
             status = "STALE"
         else:
             db.execute(
-                """UPDATE review SET status='RUNNING',attempt=%s,
+                """UPDATE review SET status='RUNNING',attempt=%s,stages='{}',
                        lease_until=clock_timestamp()+interval '30 seconds' WHERE id=%s""",
                 (job.attempt, job.id),
             )
@@ -275,6 +275,17 @@ def _check(db: Database, job: Job) -> None:
             raise Unavailable("STALE_PROJECTION")
 
 
+def _stage(db: Database, job: Job, name: str) -> None:
+    # A previous worker must never append to the history of a new attempt.
+    written = db.execute(
+        """UPDATE review SET stages=array_append(stages, %s::text)
+           WHERE id=%s AND attempt=%s AND status='RUNNING' AND lease_until>clock_timestamp()""",
+        (name, job.id, job.attempt),
+    )
+    if written.rowcount != 1:
+        raise _LostLease
+
+
 def _execute(db: Database, reviewer: "Agent | None", job: Job) -> str:
     try:
         # The worker process runs the graph on its main thread. Keep persistence outside the alarm.
@@ -292,7 +303,9 @@ def _execute(db: Database, reviewer: "Agent | None", job: Job) -> str:
                     Tools(Reviewer(project)),
                     generate if os.getenv("ARCHGUARD_GENERATION") == "local" else None,
                 )
-            outcome = reviewer.review(job, lambda: _check(db, job))
+            outcome = reviewer.review(
+                job, lambda: _check(db, job), on_stage=lambda name: _stage(db, job, name)
+            )
         finally:
             if timed:
                 signal.alarm(0)

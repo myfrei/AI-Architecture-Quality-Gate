@@ -70,13 +70,25 @@ def version(db: Database, scope_id: UUID, project_id: str) -> Version | None:
     return Version(first[0], first[1], first[2], proofs)
 
 
-def get(db: Database, actor: Principal, review_id: UUID) -> dict[str, Any]:
+@dataclass(frozen=True)
+class Progress:
+    attempt: int
+    stages: tuple[str, ...]
+    finished: bool
+
+
+def _owned(
+    db: Database, actor: Principal, review_id: UUID, *, progress: bool
+) -> tuple[str, Version, list[Any]]:
     actor.require("review")
+    # Share the visibility check with GET. Streaming never fetches a result body.
+    fields = "r.attempt,r.stages" if progress else "o.body"
+    join = "" if progress else "LEFT JOIN review_output o ON o.review_id=r.id"
     row = db.execute(
-        """
-        SELECT r.status,r.projection_id,r.approval_hash,o.body
+        f"""
+        SELECT r.status,r.projection_id,r.approval_hash,{fields}
         FROM review r JOIN review_session s ON s.id=r.session_id
-        LEFT JOIN review_output o ON o.review_id=r.id
+        {join}
         WHERE r.id=%s AND r.project_id=%s AND r.subject_id=%s AND r.scope_id=%s
           AND r.acl_epoch=%s AND s.expires_at>clock_timestamp()
         """,
@@ -84,10 +96,20 @@ def get(db: Database, actor: Principal, review_id: UUID) -> dict[str, Any]:
     ).fetchone()
     if row is None:
         raise Fault(404, "NOT_FOUND")
-    status, projection, approval_hash, body = row
+    status, projection, approval_hash, *values = row
     visible = version(db, actor.scope_id, actor.project_id)
     if status == "STALE" or visible is None or not visible.matches(projection, approval_hash):
         raise Fault(409, "STALE")
+    return status, visible, values
+
+
+def progress(db: Database, actor: Principal, review_id: UUID) -> Progress:
+    status, _, (attempt, stages) = _owned(db, actor, review_id, progress=True)
+    return Progress(attempt, tuple(stages), status in {"DONE", "FAILED"})
+
+
+def get(db: Database, actor: Principal, review_id: UUID) -> dict[str, Any]:
+    status, visible, (body,) = _owned(db, actor, review_id, progress=False)
     if status != "DONE":
         return {"review_id": str(review_id), "status": status}
     if not body or body["scope"] != actor.scope or body["revision"] != visible.revision:

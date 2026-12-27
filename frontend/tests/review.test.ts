@@ -52,6 +52,7 @@ test("accept a Quiz export and reject invalid hashes, labels, fields, task and p
 test("poll the original ticket without submitting twice", async (t) => {
   const responses = [
     Response.json({ review_id, status: "QUEUED" }, { status: 202 }),
+    Response.json({}, { status: 404 }),
     Response.json({ review_id, status: "RUNNING" }),
     Response.json(result),
   ];
@@ -68,10 +69,78 @@ test("poll the original ticket without submitting twice", async (t) => {
     calls.mock.calls.map((c) => c.arguments[0]),
     [
       "/v2/projects/quiz/reviews",
+      "/v2/projects/quiz/reviews/" + review_id + "/events",
       "/v2/projects/quiz/reviews/" + review_id,
       "/v2/projects/quiz/reviews/" + review_id,
     ],
   );
+});
+
+test("read split SSE records, then authenticate the final GET separately", async (t) => {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream({
+    start(controller) {
+      for (const message of [
+        ": connected\r",
+        "\n\r\nevent: st",
+        "age\r\ndata: retrieve\r\n\r",
+        "\nevent: stage\ndata: graph\n\nevent: end\ndata: recheck\n\n",
+      ]) {
+        controller.enqueue(encoder.encode(message));
+      }
+      controller.close();
+    },
+  });
+  const responses = [
+    Response.json({ review_id, status: "QUEUED" }, { status: 202 }),
+    new Response(body, {
+      headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+    }),
+    Response.json(result),
+  ];
+  const calls = t.mock.method(globalThis, "fetch", async () =>
+    responses.shift()!,
+  );
+  const steps: string[] = [];
+  assert.deepEqual(
+    await execute(api(), input, key, (v) => steps.push(v)),
+    result,
+  );
+  assert.deepEqual(steps, [
+    "В очереди",
+    "Ищем основания в документах",
+    "Проверяем связи в графе",
+  ]);
+  assert.equal(calls.mock.calls.length, 3);
+  for (const call of calls.mock.calls.slice(1)) {
+    const [url, init] = call.arguments;
+    assert.ok(!String(url).includes("f".repeat(64)));
+    assert.equal(
+      init?.headers instanceof Headers && init.headers.get("Authorization"),
+      "Bearer " + "f".repeat(64),
+    );
+    assert.equal(init?.method, "GET");
+  }
+});
+test("never render arbitrary SSE data or accept a report after revocation", async (t) => {
+  const responses = [
+    Response.json({ review_id, status: "RUNNING" }, { status: 202 }),
+    new Response(
+      "event: stage\ndata: guard\n\nevent: stage\ndata: SECRET BLOCK\n\n",
+      { headers: { "Content-Type": "text/event-stream" } },
+    ),
+    Response.json({ code: "STALE" }, { status: 409 }),
+  ];
+  t.mock.method(globalThis, "fetch", async () => responses.shift()!);
+  const steps: string[] = [];
+  await assert.rejects(
+    execute(api(), input, key, (v) => steps.push(v)),
+    code("STALE"),
+  );
+  assert.deepEqual(steps, [
+    "Проверяем изменение",
+    "Проверяем ссылки и права доступа",
+  ]);
 });
 
 test("discard a replay for another head, file or line", async (t) => {

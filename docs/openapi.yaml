@@ -212,6 +212,33 @@ paths:
         '404': {$ref: '#/components/responses/Failure'}
         '409': {$ref: '#/components/responses/Failure'}
         default: {$ref: '#/components/responses/Failure'}
+  /v2/projects/{project_id}/reviews/{review_id}/events:
+    parameters:
+      - {$ref: '#/components/parameters/Project'}
+    get:
+      operationId: reviewEvents
+      summary: Следить за этапами собственной проверки
+      parameters:
+        - {name: review_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: >
+            Событие stage передаёт одно из имён authorize, retrieve, graph, decide, explain, guard.
+            Этапы могут повторяться. Событие end с данными recheck означает, что нужно
+            запросить GET проверки. Поток не содержит отчёт, вердикт или идентификаторы источников.
+          content:
+            text/event-stream:
+              schema: {type: string}
+              example: |
+                event: stage
+                data: retrieve
+
+                event: end
+                data: recheck
+
+        '404': {$ref: '#/components/responses/Failure'}
+        '409': {$ref: '#/components/responses/Failure'}
+        default: {$ref: '#/components/responses/Failure'}
   /v2/projects/{project_id}/evidence/{evidence_id}:
     parameters:
       - {$ref: '#/components/parameters/Project'}
