@@ -1,3 +1,4 @@
+import { readStages } from "./events.ts";
 export type Scope = "TEAM" | "FULL";
 
 export interface Project {
@@ -392,6 +393,7 @@ export class Api {
       body?: object;
       key?: string;
       png?: boolean;
+      progress?: (message: string) => void;
     } & ImportOptions = {},
   ): Promise<T> {
     const { body, key, png } = options;
@@ -403,7 +405,11 @@ export class Api {
     ]);
     const headers = new Headers({
       Authorization: "Bearer " + this.#token,
-      Accept: png ? "image/png" : "application/json",
+      Accept: options.progress
+        ? "text/event-stream"
+        : png
+          ? "image/png"
+          : "application/json",
     });
     if (key !== undefined) headers.set("Idempotency-Key", key);
     if (body && !(body instanceof FormData))
@@ -453,6 +459,11 @@ export class Api {
       }
       signal.throwIfAborted();
       const media = response.headers.get("content-type")?.split(";")[0];
+      if (options.progress) {
+        check(response.status === 200 && media === "text/event-stream");
+        await readStages(response, options.progress, signal);
+        return undefined as T;
+      }
       if (png) {
         check(response.status === 200 && media === "image/png");
         const blob = await response.blob();
@@ -562,6 +573,23 @@ export class Api {
       await this.#request<Review>("reviews", { body, key }),
       this.#documents,
     );
+  }
+
+  async watch(reviewId: string, progress: (message: string) => void) {
+    try {
+      await this.#request<void>("reviews/" + id(reviewId) + "/events", {
+        progress,
+      });
+    } catch (error) {
+      this.#session.signal.throwIfAborted();
+      if (
+        !(error instanceof ApiError) ||
+        [401, 403, 409].includes(error.status)
+      )
+        throw error;
+      // A gateway without SSE, a closed stream and a timeout all lead to
+      // the same authenticated GET. Never resubmit the change.
+    }
   }
 
   async review(reviewId: string): Promise<Review> {

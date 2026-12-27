@@ -69,6 +69,7 @@ python3 infra/stack.py stop "${profile[@]}"
 | `archguard_step_seconds` | Время каждого вызова узла, включая повторные вызовы и резервный режим |
 | `archguard_retries_total` | Дополнительный поиск или повторное получение аренды |
 | `archguard_generation_tokens_total`, `archguard_generation_seconds_total` | Отношение приростов за период даёт токены в секунду. `decode` использует серверное время декодирования. Если доступны только `completion_tokens`, `request` учитывает весь HTTP-вызов. Эти серии агрегируются раздельно |
+| `archguard_gpu_memory_used_bytes` и `archguard_gpu_memory_total_bytes` | Занятая и полная видеопамять устройства. [Проверка с двумя клиентами](../../docs/results/serving/README.md) отдельно снимает ряд во время нагрузки. |
 | `archguard_gpu_utilization_ratio` | Доля активности одной карты по данным `nvidia-smi`. На CPU панель остаётся без данных. Ошибка чтения GPU не подменяется нулём |
 
 Счётчики относятся к текущему процессу и сбрасываются при его перезапуске. Графики скоростей и длительностей зависят от периода и наличия измерений.

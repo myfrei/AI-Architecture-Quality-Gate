@@ -15,7 +15,7 @@ from archguard.retrieval.impact import resolve_documents
 from archguard.retrieval.models import Unavailable
 
 from .contracts import JOB_SECONDS, Job, Outcome, Step
-from .explanation import Prompt, prepare, render
+from .explanation import Prompt, prepare, render, with_context
 from .tools import Parsed, Plan, Result, Search, Tools
 
 Generator = Callable[[Prompt, float], str | None]
@@ -27,10 +27,14 @@ class _Run:
     authorize: Callable[[], None]
     deadline: float
 
-    def check(self) -> None:
+    on_stage: Callable[[str], None] | None
+
+    def check(self, stage: str) -> None:
         self.authorize()
         if time.monotonic() >= self.deadline:
             raise TimeoutError("REVIEW_TIMEOUT")
+        if self.on_stage is not None:
+            self.on_stage(stage)
 
 
 class _Memory(TypedDict, total=False):
@@ -109,8 +113,14 @@ class Agent:
         graph.add_edge("guard", END)
         self.graph = graph.compile()
 
-    def review(self, job: Job, authorize: Callable[[], None]) -> Outcome:
-        ctx = _Run(job, authorize, time.monotonic() + JOB_SECONDS)
+    def review(
+        self,
+        job: Job,
+        authorize: Callable[[], None],
+        *,
+        on_stage: Callable[[str], None] | None = None,
+    ) -> Outcome:
+        ctx = _Run(job, authorize, time.monotonic() + JOB_SECONDS, on_stage)
         steps: list[Step] = []
         raw = public = None
         for update in self.graph.stream(
@@ -140,7 +150,7 @@ class Agent:
 
     def _authorize(self, state: _Memory, runtime: Runtime[_Run]) -> _Memory:
         with telemetry.step("authorize"):
-            runtime.context.check()
+            runtime.context.check("authorize")
             return {"incomplete": False}
 
     def _parse(self, state: _Memory, runtime: Runtime[_Run]) -> _Memory:
@@ -162,7 +172,7 @@ class Agent:
 
     def _retrieve(self, state: _Memory, runtime: Runtime[_Run]) -> _Memory:
         with telemetry.step("retrieve") as span:
-            runtime.context.check()
+            runtime.context.check("retrieve")
             rounds = state["rounds"] + 1
             if rounds > 2:
                 raise Unavailable("RETRIEVAL_LIMIT")
@@ -186,7 +196,7 @@ class Agent:
 
     def _call(self, state: _Memory, runtime: Runtime[_Run]) -> _Memory:
         with telemetry.step("graph") as span:
-            runtime.context.check()
+            runtime.context.check("graph")
             try:
                 result = self.tools.call(state["parsed"], state["search"], state["selected"])
             except (OSError, HTTPException):
@@ -213,7 +223,7 @@ class Agent:
 
     def _decide(self, state: _Memory, runtime: Runtime[_Run]) -> _Memory:
         with telemetry.step("decide"):
-            runtime.context.check()
+            runtime.context.check("decide")
             # A failed second lookup must not discard a proven first-round violation.
             if "verified" in state:
                 raw = self.tools.decide(state["parsed"], *state["verified"])
@@ -230,7 +240,7 @@ class Agent:
             return {"raw": raw, "template": template, "prompt": prompt}
 
     def _explain(self, state: _Memory, runtime: Runtime[_Run]) -> _Memory:
-        runtime.context.check()
+        runtime.context.check("explain")
         prompt = state["prompt"]
         # Reserve time for authorization and guard. Never retry generation.
         remaining = min(30.0, runtime.context.deadline - time.monotonic() - 2)
@@ -247,7 +257,7 @@ class Agent:
 
     def _guard(self, state: _Memory, runtime: Runtime[_Run]) -> _Memory:
         with telemetry.step("guard") as span:
-            runtime.context.check()
+            runtime.context.check("guard")
             public = render(
                 state["template"],
                 state.get("draft"),
@@ -255,4 +265,4 @@ class Agent:
             )
             if state["prompt"] is not None and public["explanation_mode"] == "TEMPLATE":
                 span.outcome("fallback")
-            return {"public": public}
+            return {"public": with_context(public, state["raw"])}

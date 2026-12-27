@@ -6,6 +6,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from archguard.json_input import STRICT_JSON
+from archguard.policy.cdc import is_table_name
+from archguard.policy.claims import RULES
+from archguard.retrieval.changes import is_endpoint
 
 # Do not truncate a proof to fit the generation budget of 384 tokens.
 _MAX_CLAIMS = 6
@@ -25,38 +28,6 @@ class Prompt:
     schema: dict[str, Any]
 
 
-@dataclass(frozen=True, slots=True)
-class _Rule:
-    code: str
-    document: str
-    meaning: str
-    change: str
-    proof: str
-
-
-_RULES = {
-    "CDC-01": _Rule(
-        "CAPTURE_OUTSIDE_ALLOWLIST",
-        "adr-cdc",
-        "Нарушение списка разрешённых таблиц",
-        "Коннектор начинает захватывать новую таблицу.",
-        "Эта таблица отсутствует в разрешённом списке.",
-    ),
-    "DB-01": _Rule(
-        "CROSS_SERVICE_WRITE",
-        "ownership",
-        "Запись в таблицу другого сервиса",
-        "Сервис меняет целевую таблицу запроса UPDATE.",
-        "Согласно реестру, за новую таблицу отвечает другой сервис.",
-    ),
-    "WS-01": _Rule(
-        "BYPASS_GATEWAY",
-        "sockets",
-        "Клиентское подключение в обход шлюза",
-        "Сервис открывает новый клиентский маршрут WebSocket.",
-        "По правилам клиентских подключений такой маршрут может открыть только шлюз.",
-    ),
-}
 _FEEDBACK = "POSSIBLE_FEEDBACK"
 
 
@@ -111,7 +82,7 @@ def _plan(
             raise ValueError
         rule = None
         if item["outcome"] == "VIOLATION":
-            rule = _RULES[item["rule"]]
+            rule = RULES[item["rule"]]
             source = docs[rule.document]
             page = source["page"]
             if type(page) is not int or page < 1:
@@ -238,3 +209,37 @@ def render(
         return result
     except (AttributeError, IndexError, KeyError, RecursionError, TypeError, ValueError):
         return public
+
+
+def with_context(public: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]:
+    """Bind the target and page after guard. Neither value comes from the model."""
+    result = deepcopy(public)
+    for item, checked in zip(result["findings"], raw["findings"], strict=True):
+        if item["outcome"] != "VIOLATION":
+            continue
+        key = item["rule"]
+        if any(item[k] != checked[k] for k in ("file", "line", "rule", "outcome")):
+            raise ValueError("INVALID_REPORT")
+        rule = RULES[key]
+        source = next(s for s in item["sources"] if s["document"] == rule.document)
+        citation = f"Основание — {key}, стр. {source['page']}."
+        text = item["reason"]
+        if key == "WS-01":
+            target = checked.get("route")
+            allowed = public["scope"] == "FULL" and is_endpoint(target)
+        else:
+            target = checked.get("table")
+            allowed = isinstance(target, str) and len(target) <= 128 and is_table_name(target)
+        if allowed:
+            phrase = rule.named_change.format(target=target)
+            if result["explanation_mode"] == "MODEL":
+                text = text.replace(rule.change, phrase, 1)
+            elif key == "CDC-01":
+                text = f"Таблица {target} добавлена в захват, но её нет в разрешённом списке."
+                if "path" in item:
+                    text += " Данные возвращаются в исходную таблицу. Повторная доставка зависит от логики подписчика."
+        if citation not in text:
+            text = f"{text} {citation}"
+        if len(text) <= 800:
+            item["reason"] = text
+    return result

@@ -67,6 +67,7 @@ def run(stack: str, port: int, block: str) -> dict[str, Any]:
     )
     check(not dirty, "Runtime or fixtures have local edits")
     meta = {
+        "context": "verified-target-v2",
         "runtime": subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
         ).strip(),

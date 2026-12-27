@@ -57,8 +57,9 @@ def _content(raw: bytes, elapsed: float) -> str | None:
     return value if isinstance(value, str) else None
 
 
-async def _request(prompt: Prompt, timeout: float) -> str | None:
-    payload: dict[str, Any] = {
+def payload(prompt: Prompt) -> dict[str, Any]:
+    """The offline serving benchmark uses this exact request contract."""
+    return {
         "model": "archguard",
         "messages": [
             {"role": "system", "content": prompt.system},
@@ -72,6 +73,9 @@ async def _request(prompt: Prompt, timeout: float) -> str | None:
         "temperature": 0,
         "stream": False,
     }
+
+
+async def _request(prompt: Prompt, timeout: float) -> str | None:
     # Bound the entire call, including DNS, connect, headers and the last body byte.
     started = time.perf_counter()
     async with (
@@ -80,7 +84,7 @@ async def _request(prompt: Prompt, timeout: float) -> str | None:
         client.stream(
             "POST",
             "http://llm:8080/v1/chat/completions",
-            json=payload,
+            json=payload(prompt),
             headers={"Accept-Encoding": "identity"},
         ) as response,
     ):

@@ -22,6 +22,7 @@ def check(
     after: str,
     *,
     scope: str = "FULL",
+    parser: str = "sql.update.v1",
     gateway: str | None = "gateway",
     actors: dict[str, str] = ACTORS,
     owners: dict[str, tuple[str, ...]] = OWNERS,
@@ -36,6 +37,7 @@ def check(
         change,
         binding=bindings.get(path),
         owners=owners,
+        parser=parser,
         gateway=gateway,
         visible=scope == "FULL" or (scope == "TEAM" and path.endswith("/update.sql")),
     )
@@ -109,6 +111,33 @@ class ChangeTests(unittest.TestCase):
         after = "update notification.DELIVERY set delivered = false;"
         self.assertFalse(check(SQL, before, after).findings)
         self.assertFalse(check(SQL, before, BASE_UPDATE).findings)
+
+    def test_v2_only_allows_one_literal_equality(self) -> None:
+        before = BASE_UPDATE + " WHERE id=2"
+        change = "UPDATE\n Notification.DELIVERY SET ok = true WHERE id = 'a''b';"
+        self.assertEqual(check(SQL, before, change).findings[0].outcome, "UNCERTAIN")
+        violation = check(SQL, before, change, parser="sql.update.v2").findings[0]
+        self.assertEqual(
+            (violation.outcome, violation.table, violation.line),
+            ("VIOLATION", "notification.delivery", 2),
+        )
+        self.assertEqual(
+            check(SQL, before, BASE_UPDATE + " WHERE id=3", parser="sql.update.v2").findings, ()
+        )
+        for clause in (
+            "id = NULL",
+            "id = other",
+            "id = 2 AND active=true",
+            "id IN (1,2)",
+            "id=(SELECT id FROM a)",
+            "id=1; DELETE FROM t",
+            "id=2 -- comment",
+            "id=1 RETURNING *",
+        ):
+            result = check(
+                SQL, BASE_UPDATE, BASE_UPDATE + " WHERE " + clause, parser="sql.update.v2"
+            )
+            self.assertEqual(result.findings[0].outcome, "UNCERTAIN", clause)
 
     def test_single_literal_only(self) -> None:
         for literal in ("NULL", "false", "-2.5", "'it''s ok'", "'UPDATE elsewhere'"):

@@ -54,6 +54,7 @@ class Finding:
     rule: str | None = None
     source: str | None = None
     table: str | None = None
+    route: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

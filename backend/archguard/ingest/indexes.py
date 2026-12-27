@@ -180,6 +180,13 @@ def _vectors(
             raise RuntimeError("Qdrant: projection mismatch")
 
 
+def graph_auth() -> str:
+    key = Path("/run/secrets/neo4j_auth").read_bytes().removesuffix(b"\n")
+    if not re.fullmatch(rb"neo4j/[a-f0-9]{64}", key):
+        raise RuntimeError("Invalid index credentials")
+    return base64.b64encode(key.replace(b"/", b":", 1)).decode("ascii")
+
+
 def _cypher(auth: str, statements: list[dict[str, Any]]) -> list[dict[str, Any]]:
     response = _request(
         "neo4j",
@@ -284,6 +291,46 @@ def _graph(context: dict[str, str], records: list[Record], auth: str, verify_onl
         raise RuntimeError("Neo4j: incomplete projection")
 
 
+def _admin_key() -> str:
+    vector_key = Path("/run/secrets/qdrant_admin").read_bytes().removesuffix(b"\n")
+    if not re.fullmatch(rb"[a-f0-9]{64}", vector_key):
+        raise RuntimeError("Invalid index credentials")
+    return vector_key.decode("ascii")
+
+
+def purge_indexes(project_id: str, collection: str, scope_id: UUID, projection_id: UUID) -> None:
+    """Called under the publisher lock. Never detach a foreign edge or drop a collection."""
+    if not re.fullmatch(r"[a-z0-9_]{1,80}", collection):
+        raise RuntimeError("Invalid collection")
+    context = {"project_id": project_id, "scope_id": str(scope_id)}
+    graph = {**context, "snapshot_id": str(projection_id)}
+    vectors = {**context, "projection_id": str(projection_id)}
+    auth, key = graph_auth(), _admin_key()
+    # Both statements are a single transaction. A remaining incident edge aborts DELETE.
+    _cypher(
+        auth,
+        [
+            {
+                "statement": f"MATCH (a {{{_KEYS}}})-[r {{{_KEYS}}}]->(b {{{_KEYS}}}) DELETE r",
+                "parameters": graph,
+            },
+            {"statement": f"MATCH (n {{{_KEYS}}}) DELETE n", "parameters": graph},
+        ],
+    )
+    _graph(graph, [], auth, True)
+    filters = [{"key": k, "match": {"value": v}} for k, v in vectors.items()]
+    result = _request(
+        "qdrant",
+        6333,
+        {"api-key": key},
+        f"/collections/{collection}/points/delete?wait=true",
+        {"filter": {"must": filters}},
+    )
+    if result["status"] != "ok" or result["result"]["status"] != "completed":
+        raise RuntimeError("Qdrant: delete not completed")
+    _vectors(collection, vectors, [], key, True)
+
+
 def publish_indexes(
     project_id: str,
     collection: str,
@@ -300,20 +347,15 @@ def publish_indexes(
         if not re.fullmatch(r"[a-z0-9_]{1,80}", collection):
             raise RuntimeError("Invalid collection")
         _validate(allowed, scope, scope_id, projection_id, records)
-        graph_key = Path("/run/secrets/neo4j_auth").read_bytes().removesuffix(b"\n")
-        vector_key = Path("/run/secrets/qdrant_admin").read_bytes().removesuffix(b"\n")
-        if not re.fullmatch(rb"neo4j/[a-f0-9]{64}", graph_key) or not re.fullmatch(
-            rb"[a-f0-9]{64}", vector_key
-        ):
-            raise RuntimeError("Invalid index credentials")
-        auth = base64.b64encode(graph_key.replace(b"/", b":", 1)).decode("ascii")
+        vector_key = _admin_key()
+        auth = graph_auth()
         context = {"project_id": project_id, "scope_id": scope_id}
         _graph({**context, "snapshot_id": projection_id}, records, auth, verify_only)
         _vectors(
             collection,
             {**context, "projection_id": projection_id},
             records,
-            vector_key.decode("ascii"),
+            vector_key,
             verify_only,
         )
     except (

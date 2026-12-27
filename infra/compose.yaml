@@ -61,13 +61,35 @@ services:
       - graph_data:/data
       - graph_logs:/logs
       - ./neo4j:/opt/schema:ro
-    networks: [data]
+    networks: [graph]
     security_opt: [no-new-privileges:true]
     mem_limit: 2g
     stop_grace_period: 60s
     healthcheck:
       <<: *health
       test: ["CMD", "wget", "--no-proxy", "--quiet", "--spider", "http://127.0.0.1:7474/"]
+
+  graph-reader:
+    init: true
+    image: &python python:3.13-alpine@sha256:b47659d21a60135f52f162f9a9234784dcef99bdbaf6cd57c8486bfd0eddb29d
+    working_dir: /app/backend
+    entrypoint: ["python", "-B", "-m", "archguard.graph_reader"]
+    networks: [graph]
+    secrets: [neo4j_auth]
+    volumes:
+      - ../backend:/app/backend:ro
+      - graph_socket:/graph
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 12
+    cpus: 0.5
+    restart: unless-stopped
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-Ic", "import socket; s=socket.socket(socket.AF_UNIX); s.settimeout(2); s.connect('/graph/read.sock')"]
 
   qdrant:
     image: qdrant/qdrant:v1.20.3@sha256:688a2aad51c5d5321b475f797ba54d706c712988b80a20d4a56bc70b321f3649
@@ -130,7 +152,7 @@ services:
 
   vectors:
     <<: *job
-    image: python:3.13-alpine@sha256:b47659d21a60135f52f162f9a9234784dcef99bdbaf6cd57c8486bfd0eddb29d
+    image: *python
     entrypoint: ["python", "-IB", "/opt/bootstrap.py"]
     volumes:
       - ./qdrant/bootstrap.py:/opt/bootstrap.py:ro
@@ -139,11 +161,14 @@ services:
 networks:
   data:
     internal: true
+  graph:
+    internal: true
   control: {}
 
 volumes:
   pg_data: {}
   graph_data: {}
+  graph_socket: {}
   graph_logs: {}
   vector_data: {}
   vector_snapshots: {}

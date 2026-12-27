@@ -26,6 +26,7 @@ EXTRACTORS = {
 }
 RULES = {
     "ownership.write.v1": ("DB-01", "sql.update.v1", ("ownership",)),
+    "ownership.write.v2": ("DB-01", "sql.update.v2", ("ownership",)),
     "websocket.gateway.v1": ("WS-01", "websocket.json.v1", ("sockets",)),
     "cdc.capture.v1": ("CDC-01", "cdc.json.v1", ("adr-cdc", "connector-table", "delivery-flow")),
 }

@@ -20,8 +20,16 @@ services:
     volumes:
       - ../backend:/app/backend:ro
       - ingest_objects:/objects
+  object-cleaner:
+    <<: *ingest
+    secrets: [pg_ingest]
+    mem_limit: 512m
+    volumes:
+      - ../backend:/app/backend:ro
+      - ingest_objects:/objects
   publisher:
     <<: *ingest
+    networks: [data, graph]
     secrets: [pg_ingest, neo4j_auth, qdrant_admin]
     mem_limit: 2304m
     volumes:
@@ -30,10 +38,11 @@ services:
       - ${ARCHGUARD_MODEL_DIR:?Use ingest.py}:/model:ro
   reviewer:
     <<: *ingest
-    secrets: [pg_agent, neo4j_auth, qdrant_reader]
+    secrets: [pg_agent, qdrant_reader]
     mem_limit: 3g
     entrypoint: ["python", "-m", "archguard.retrieval"]
     volumes:
+      - graph_socket:/graph:ro
       - ../backend:/app/backend:ro
       - ${ARCHGUARD_MODEL_DIR:?Use ingest.py}:/model:ro
       - type: bind

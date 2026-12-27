@@ -1,0 +1,456 @@
+{
+  "model": "Qwen3-1.7B-GGUF",
+  "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
+  "weights": {
+    "Qwen3-1.7B-Q8_0.gguf": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a"
+  },
+  "engine": "ghcr.io/ggml-org/llama.cpp:server@sha256:1eef6a3a759a0c400eb31cd67ce1a2b881be9fb5f0e1d35368909d2f14fd3316",
+  "rows": [
+    {
+      "case": "P01",
+      "task": "object",
+      "reverse": false,
+      "prompt_sha256": "4c3f652387c47059f1d860569fadf617c2b6c471899a091d81ef23dd88709feb",
+      "choice": "NEITHER"
+    },
+    {
+      "case": "P01",
+      "task": "object",
+      "reverse": true,
+      "prompt_sha256": "ddc3e6be17967e842bab14d052534525db80ce09294121f292d425849e54970f",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P01",
+      "task": "rule",
+      "reverse": false,
+      "prompt_sha256": "076e8f811052bad4d155f102b8982c6a0d3f710d8fc8500ca02c1b8f306fdc7b",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P01",
+      "task": "rule",
+      "reverse": true,
+      "prompt_sha256": "724604aaa802063a38bf88c642b0c4337a2fcee5d2e6402c41a7c5c87f026f85",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P01",
+      "task": "page",
+      "reverse": false,
+      "prompt_sha256": "2f73df9a69000d59d4fcc8aa9eab98ef3c7f999cb2992e4717a5fad58b4faf45",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P01",
+      "task": "page",
+      "reverse": true,
+      "prompt_sha256": "0a68d04585254e9f831a938c14ffec2c4c90adf7d1de01e2b2362ad7ec058d0d",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P01",
+      "task": "identity",
+      "reverse": false,
+      "prompt_sha256": "6aed7494ac3c16e09d628212fbf43e0e82779e304e9430c8999acc32ca4605fe",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P01",
+      "task": "identity",
+      "reverse": true,
+      "prompt_sha256": "6aed7494ac3c16e09d628212fbf43e0e82779e304e9430c8999acc32ca4605fe",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P01",
+      "task": "comparison",
+      "reverse": false,
+      "prompt_sha256": "0ff511d014791a6ba7fceed9294483bee91985781d55b41d173f0b2bb562f500",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P01",
+      "task": "comparison",
+      "reverse": true,
+      "prompt_sha256": "9aa7c612e93005b426b114b77f65188282c41ef375b5fdbd8037648ddcb30fbf",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P05",
+      "task": "object",
+      "reverse": false,
+      "prompt_sha256": "f3936239d0b547bd3760e78e0ae6a9b70c4d7ebcb17b5fe3ad7062c519fd3b79",
+      "choice": "NEITHER"
+    },
+    {
+      "case": "P05",
+      "task": "object",
+      "reverse": true,
+      "prompt_sha256": "6870376521428303ef6e3bcf6b3619b6f2df4ea902533cce722514c6e59c0379",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P05",
+      "task": "rule",
+      "reverse": false,
+      "prompt_sha256": "5fd2ac43928e60c16472945d284cd19ba3c39030e5340c17467f1f18d1fff724",
+      "choice": "NEITHER"
+    },
+    {
+      "case": "P05",
+      "task": "rule",
+      "reverse": true,
+      "prompt_sha256": "e91d23caed1219d71f3d72c5e31dfac3ec2f26fdf42c1188116fd0f676d22f57",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P05",
+      "task": "page",
+      "reverse": false,
+      "prompt_sha256": "291f835aa85c5ac0d3e8c5e26aa3a1acf8f8118d115dec4dbbd71a0c169f7da1",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P05",
+      "task": "page",
+      "reverse": true,
+      "prompt_sha256": "e28892eb8152a41d0ada04b7941cd0e230333b288c9d61b59b864d163cceb3df",
+      "choice": "NEITHER"
+    },
+    {
+      "case": "P05",
+      "task": "identity",
+      "reverse": false,
+      "prompt_sha256": "5cade74c56041d7e2893d5fb85b2db7c9a0bc6d65e0e75aeaff7d66faa8a7a93",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P05",
+      "task": "identity",
+      "reverse": true,
+      "prompt_sha256": "5cade74c56041d7e2893d5fb85b2db7c9a0bc6d65e0e75aeaff7d66faa8a7a93",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P05",
+      "task": "comparison",
+      "reverse": false,
+      "prompt_sha256": "7f43e6f1cf6a8d2fee72bef998814ea21dad1fc6810c4111af9f2578ec7997ae",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P05",
+      "task": "comparison",
+      "reverse": true,
+      "prompt_sha256": "247046e0a68ec1cf323e932ebe713f7659b9bffbe10f570fdf92028dd675900a",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P06",
+      "task": "object",
+      "reverse": false,
+      "prompt_sha256": "faefa241e8db048dd571e1d16fca4de151bf9e53536d9a628973be59034dad30",
+      "choice": "NEITHER"
+    },
+    {
+      "case": "P06",
+      "task": "object",
+      "reverse": true,
+      "prompt_sha256": "0e9c72bb773982be48a568ec119ce78b2ab44c292915345f8e4415d81f2aee2c",
+      "choice": "NEITHER"
+    },
+    {
+      "case": "P06",
+      "task": "rule",
+      "reverse": false,
+      "prompt_sha256": "78b9fbaa63f26604e7b2751c7910104f2f655f2af17d06bd2d4de961180b026e",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P06",
+      "task": "rule",
+      "reverse": true,
+      "prompt_sha256": "1964ee16c885c1ea0d3e36819c50c866fd3b2e0af6b09f65098ae5824cb8b9fb",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P06",
+      "task": "page",
+      "reverse": false,
+      "prompt_sha256": "2179a790d2991c10ec205d009ece6680253bfaa9e56e5c7f7e65e3117fd00264",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P06",
+      "task": "page",
+      "reverse": true,
+      "prompt_sha256": "61d95860d111c90b62073fcfc8dbff4adc8dc00fd7bc989d19044f50caec61da",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P06",
+      "task": "identity",
+      "reverse": false,
+      "prompt_sha256": "91e5342134583bf9aac7158d79c4e4ee3a690861944db0f14da8fc4bd468cf2b",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P06",
+      "task": "identity",
+      "reverse": true,
+      "prompt_sha256": "91e5342134583bf9aac7158d79c4e4ee3a690861944db0f14da8fc4bd468cf2b",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P06",
+      "task": "comparison",
+      "reverse": false,
+      "prompt_sha256": "7476a37fb9bcd8cb02f0bd4440a66cfa6521899eadd3fdb8fef9f13bce26163b",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P06",
+      "task": "comparison",
+      "reverse": true,
+      "prompt_sha256": "0397909e1172ffb5b241109438dda04fbf2c61cdb16574ea32c6bf5af3ec87ba",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P09",
+      "task": "object",
+      "reverse": false,
+      "prompt_sha256": "4870a8323b3c604e33143109697f2d49a4663f2ffeb3a51e831d3ac30dc41b2a",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P09",
+      "task": "object",
+      "reverse": true,
+      "prompt_sha256": "55ab826f7aafd5e1ed188448aa0fedfcbfaa7bcbf2bdf635a1fa743afc213ed5",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P09",
+      "task": "rule",
+      "reverse": false,
+      "prompt_sha256": "138a5c5281e83b25e738b9a0a68aa010be94e36f74729c4dc66e01a8c0cfed9d",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P09",
+      "task": "rule",
+      "reverse": true,
+      "prompt_sha256": "196e228995353c30b97c61f1b87ec76486ce6f9bcb5e99ba030e56ec59936e33",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P09",
+      "task": "page",
+      "reverse": false,
+      "prompt_sha256": "8fefacaede03d76ce288999e812e02b5d3ebc487eb42af1e76aff4e7eedaf9bb",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P09",
+      "task": "page",
+      "reverse": true,
+      "prompt_sha256": "408b0939d08d38555e89df9f830fb426d30d9876932b72f3ccbe078d1cdeacc3",
+      "choice": "NEITHER"
+    },
+    {
+      "case": "P09",
+      "task": "identity",
+      "reverse": false,
+      "prompt_sha256": "e8f846d0548106a41e3715fbbdfd449b1f9cd6ef923a71e4ceb51098183cf83a",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P09",
+      "task": "identity",
+      "reverse": true,
+      "prompt_sha256": "e8f846d0548106a41e3715fbbdfd449b1f9cd6ef923a71e4ceb51098183cf83a",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P09",
+      "task": "comparison",
+      "reverse": false,
+      "prompt_sha256": "2c938ce5a29b65ad42bd58ad013b8cb15bbac51207b3f1a7ecf115f038d94434",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P09",
+      "task": "comparison",
+      "reverse": true,
+      "prompt_sha256": "019d74f01c39b44e370e86267b846dfd1e253f6bed75150e354d9d1600f561b8",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P10",
+      "task": "object",
+      "reverse": false,
+      "prompt_sha256": "644ca3b4b6d8d19386182bd5d4ac420e0b980d33f5a9c32112e814421ae7feff",
+      "choice": "NEITHER"
+    },
+    {
+      "case": "P10",
+      "task": "object",
+      "reverse": true,
+      "prompt_sha256": "f231187674e1535dbeb037a033e971135774585a956eaa6ce467e2ec2bf574ec",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P10",
+      "task": "rule",
+      "reverse": false,
+      "prompt_sha256": "8f8a71d7e4fe950c26385bce05a1686910c3e0a65dbd9a65cd635560e171314a",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P10",
+      "task": "rule",
+      "reverse": true,
+      "prompt_sha256": "f02f6c1ed5b2d736ce45a57b421c802d205e41450ae39e54de6dd689d19115c9",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P10",
+      "task": "page",
+      "reverse": false,
+      "prompt_sha256": "ecff1614ccc9fcb6e12016059500b3fc2c65b2c6cc1e034444a417075b0c45ba",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P10",
+      "task": "page",
+      "reverse": true,
+      "prompt_sha256": "7bc64c38bbc6f65993319e4bca2a031ca4bf2869c1b4fda68b171cb31e3d906e",
+      "choice": "NEITHER"
+    },
+    {
+      "case": "P10",
+      "task": "identity",
+      "reverse": false,
+      "prompt_sha256": "2a2bfc2463d19d5cdb8a3eb7ee9ab657ce11b63787ff28b7ef06222bb533a1de",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P10",
+      "task": "identity",
+      "reverse": true,
+      "prompt_sha256": "2a2bfc2463d19d5cdb8a3eb7ee9ab657ce11b63787ff28b7ef06222bb533a1de",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P10",
+      "task": "comparison",
+      "reverse": false,
+      "prompt_sha256": "1e1558ede4acca603225c817ff3f0d2abd512558294b36207e68fc57b55f48d8",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "P10",
+      "task": "comparison",
+      "reverse": true,
+      "prompt_sha256": "6c11c2e8bfff6c3276c221ee3d207c5355772e70e71ad51606e5dbc2ac65c2d0",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "O01",
+      "task": "object",
+      "reverse": false,
+      "prompt_sha256": "a546b7d9b9bd74ac2ffc9118d864929c7c634e8e057e51c7778e36ce1438517e",
+      "choice": "NEITHER"
+    },
+    {
+      "case": "O01",
+      "task": "object",
+      "reverse": true,
+      "prompt_sha256": "fc58a9afc070c246dc810309478dd37af9ef339f4abb33c983f55035ac5a4510",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "O01",
+      "task": "rule",
+      "reverse": false,
+      "prompt_sha256": "def3be6e396b94b9f04b620d2717c51f66e619772517222304a9744788ca2ae6",
+      "choice": "NEITHER"
+    },
+    {
+      "case": "O01",
+      "task": "rule",
+      "reverse": true,
+      "prompt_sha256": "f77db353982e080a3bcebc1b57a936aadc57acb6458e9ab667edd119cf36144a",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "O01",
+      "task": "page",
+      "reverse": false,
+      "prompt_sha256": "630f5b6e956ecf6636f76e363c9952562f9300d5c07e6edd60c3dd77e1418ee6",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "O01",
+      "task": "page",
+      "reverse": true,
+      "prompt_sha256": "9f71b5ef0b2a93548f56291c38676e996733557e49b6c209c3c5ef449582442f",
+      "choice": "NEITHER"
+    },
+    {
+      "case": "O01",
+      "task": "identity",
+      "reverse": false,
+      "prompt_sha256": "e32c4437ccbf7fd8c7286d428becf407e40f0ec1105375377effb895a98a83a1",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "O01",
+      "task": "identity",
+      "reverse": true,
+      "prompt_sha256": "e32c4437ccbf7fd8c7286d428becf407e40f0ec1105375377effb895a98a83a1",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "O01",
+      "task": "comparison",
+      "reverse": false,
+      "prompt_sha256": "f7e2f517f962a4d7f4cedffffff0dfb16b3249a82890c294c92b3901be527864",
+      "choice": "EQUAL"
+    },
+    {
+      "case": "O01",
+      "task": "comparison",
+      "reverse": true,
+      "prompt_sha256": "69b46912031a3491f9e2cb9f92cc11eb7100ab3ed7cb098cdd88acff2b2e1223",
+      "choice": "EQUAL"
+    }
+  ],
+  "summary": {
+    "requests": 60,
+    "cases": 6,
+    "correct_controls": {
+      "object": 0,
+      "rule": 0,
+      "page": 0,
+      "identity": 12
+    },
+    "controls_per_task": 12,
+    "order_consistent": {
+      "object": 2,
+      "rule": 4,
+      "page": 2,
+      "identity": 6,
+      "comparison": 6
+    },
+    "pairs_per_task": 6,
+    "comparison": {
+      "EQUAL": 12
+    },
+    "positions": {
+      "NEITHER": 12,
+      "EQUAL": 48
+    }
+  }
+}

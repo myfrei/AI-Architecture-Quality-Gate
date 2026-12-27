@@ -512,7 +512,7 @@
       "type": "timeseries",
       "description": "Новые задания и готовые отчёты в секунду, сглаженные в скользящем окне.",
       "datasource": {"type": "prometheus", "uid": "archguard-prom"},
-      "gridPos": {"x": 0, "y": 20, "w": 9, "h": 7},
+      "gridPos": {"x": 0, "y": 20, "w": 7, "h": 7},
       "fieldConfig": {
         "defaults": {
           "min": 0,
@@ -563,7 +563,7 @@
       "type": "timeseries",
       "description": "Число токенов на секунду обработки в скользящем окне. Режимы декодирования и полного вызова агрегируются отдельно. При отсутствии вызовов модель не создаёт точек на графике.",
       "datasource": {"type": "prometheus", "uid": "archguard-prom"},
-      "gridPos": {"x": 9, "y": 20, "w": 9, "h": 7},
+      "gridPos": {"x": 7, "y": 20, "w": 7, "h": 7},
       "fieldConfig": {
         "defaults": {
           "min": 0,
@@ -607,7 +607,7 @@
       "type": "gauge",
       "description": "Текущая доля времени активности GPU. При запуске на CPU показатель отсутствует.",
       "datasource": {"type": "prometheus", "uid": "archguard-prom"},
-      "gridPos": {"x": 18, "y": 20, "w": 6, "h": 7},
+      "gridPos": {"x": 14, "y": 20, "w": 4, "h": 7},
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
@@ -632,6 +632,26 @@
           "instant": true,
           "range": false
         }
+      ]
+    },
+    {
+      "id": 13,
+      "title": "Видеопамять",
+      "type": "timeseries",
+      "description": "Занятая и полная память единственной карты. Включает другие процессы на этой GPU.",
+      "datasource": {"type": "prometheus", "uid": "archguard-prom"},
+      "gridPos": {"x": 18, "y": 20, "w": 6, "h": 7},
+      "fieldConfig": {
+        "defaults": {"unit": "bytes", "min": 0, "noValue": "Нет данных"},
+        "overrides": []
+      },
+      "options": {
+        "legend": {"displayMode": "list", "placement": "bottom", "calcs": ["lastNotNull"]},
+        "tooltip": {"mode": "multi"}
+      },
+      "targets": [
+        {"refId": "A", "expr": "max(archguard_gpu_memory_used_bytes)", "legendFormat": "Занято"},
+        {"refId": "B", "expr": "max(archguard_gpu_memory_total_bytes)", "legendFormat": "Всего"}
       ]
     }
   ]

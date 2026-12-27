@@ -11,6 +11,7 @@ from uuid import uuid4
 
 from infra import access, stack
 
+from archguard import ipc
 from archguard.api import decoder
 from archguard.ingest.batch import PNG
 
@@ -48,17 +49,26 @@ class OperatorTests(unittest.TestCase):
 
 
 class TransportTests(unittest.TestCase):
+    def test_decoder_pool_accepts_only_measured_sizes(self) -> None:
+        for size in ("0", "1", "2", "3", "4", "", "1.5"):
+            with patch.dict(os.environ, ARCHGUARD_DECODER_SLOTS=size):
+                if size in ("1", "2"):
+                    self.assertEqual(decoder.slots(), int(size))
+                else:
+                    with self.assertRaises(ValueError):
+                        decoder.slots()
+
     def test_partial_frames(self) -> None:
         conn = Mock()
         conn.recv.side_effect = [b"\0", b"\0\0", b"\3", b"ab", b"c"]
-        self.assertEqual(decoder._receive(conn, 3), b"abc")
+        self.assertEqual(ipc.receive(conn, 3), b"abc")
 
     def test_large_and_truncated_frames(self) -> None:
         for chunks in ([b""], [struct.pack("!I", 4)], [struct.pack("!I", 3), b"x", b""]):
             conn = Mock()
             conn.recv.side_effect = chunks
             with self.assertRaises(ValueError):
-                decoder._receive(conn, 3)
+                ipc.receive(conn, 3)
 
 
 try:

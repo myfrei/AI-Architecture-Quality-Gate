@@ -61,10 +61,13 @@ ticket=$(python3 examples/quiz/request.py P01 | curl -fsS -H "$auth" \
   -H "Idempotency-Key: $key" -H 'Content-Type: application/json' \
   --data-binary @- "$base/reviews")
 rid=$(printf '%s' "$ticket" | python3 -c 'import json,sys; print(json.load(sys.stdin)["review_id"])')
+curl -fsSN -H "$auth" -H 'Accept: text/event-stream' "$base/reviews/$rid/events"
 curl -fsS -H "$auth" "$base/reviews/$rid"
 ```
 
-Повторяйте последний GET с интервалом 1–5 с, пока статус `QUEUED` или `RUNNING`. При `DONE` проверьте `head_sha` и `verdict`. Для P01 у B есть разрешённая ссылка на фрагмент ADR.
+Поток `events` передаёт названия этапов `authorize`, `retrieve`, `graph`, `decide`, `explain` и `guard`. Повторный поиск может дать вторую пару `retrieve` и `graph`. В потоке нет текста модели, имён объектов, вердикта или ссылок. Событие `end` означает, что клиенту пора запросить статус.
+
+При подключении и каждые 350 мс сервер заново проверяет владельца, проект, права и редакцию в короткой транзакции. Один процесс поддерживает до восьми потоков по 22 с. При достижении лимита, потере связи или конце попытки клиент переходит к отдельному GET без создания нового задания. Повторяйте последний GET с интервалом 1–5 с, пока статус `QUEUED` или `RUNNING`. При `DONE` проверьте `head_sha` и `verdict`. Для P01 у B есть разрешённая ссылка на фрагмент ADR.
 
 ```bash
 eid=$(curl -fsS -H "$auth" "$base/reviews/$rid" | \
@@ -88,6 +91,18 @@ curl -fsS -H "@$keys/api_A.header" -F project_id=quiz -F scope_id=TEAM \
 2. Перечитайте черновик через `GET /v2/projects/{project_id}/imports/{import_id}`. Для каждого кандидата сопоставьте `assertion`, номер страницы и координаты с PNG из `GET /v2/projects/{project_id}/evidence/{source.id}`. При сомнении исправьте источник и загрузите новую редакцию. Публикация частичного набора запрещена.
 3. В `POST /v2/projects/{project_id}/snapshots` передайте `project_id` со значением `quiz`, пять UUID черновиков в `imports`, все проверенные UUID кандидатов в `approved`, `ruleset` со значением из поля `draft.version` рабочей области и `previous_id`. Это подтверждает полноту обоих реестров маршрутов. Для первой публикации `previous_id` равен `null`, затем используйте UUID действующего снимка. Оператор может уточнить его через `python3 infra/ingest.py --project "$project" status --project-id quiz`.
 4. Сохраните `snapshot_id` из ответа `202`. Проверяйте `GET /v2/projects/{project_id}/snapshots/{snapshot_id}` до `ACTIVE` или `FAILED`. В состоянии `BUILDING` читатели продолжают работать с предыдущим снимком. Публикация меняет активный указатель после сверки обеих проекций.
+
+## Параллельное распознавание
+
+По умолчанию работает один процесс распознавания. Для двух одновременных импортов задайте `export ARCHGUARD_DECODER_SLOTS=2` перед `up` и сохраняйте значение в терминале стенда. В [Compose](compose.yaml) на контейнер выделены два CPU и 1 ГиБ памяти на каждый слот. Избыток запросов получает `429 CAPACITY`. Клиент может повторить импорт с паузой. Перед увеличением лимита проверьте потребление памяти на своих сканах.
+
+На отдельном стенде с ключами A и B после регистрации Quiz и до первой публикации запустите [проверку](../../tests/api/check_capacity.py). Передайте фактическое число слотов.
+
+```bash
+python3 -m tests.api.check_capacity --project "$project" --port "$port" --slots 2
+```
+
+27 декабря на стенде с 5 vCPU и 6 ГиБ один слот принял одну из двух одновременных загрузок, два слота приняли две из трёх. В каждом опыте был один отказ 429, обе повторные загрузки прошли. Продолжительность пакетов составила 812 и 1547 мс. Число и состав файлов различались. По этим двум опытам нельзя оценить выигрыш в пропускной способности.
 
 ## Права, очередь и сбои
 
@@ -118,9 +133,10 @@ python3 tests/api/check_lifecycle.py --project "$project" --port "$port" --revis
 docker run --rm --pull never --network none --read-only --tmpfs /tmp \
   -v "$PWD/backend:/app/backend:ro" -v "$PWD/infra:/app/infra:ro" \
   -v "$PWD/tests:/app/tests:ro" -v "$PWD/examples:/app/examples:ro" \
+  -v "$PWD/docs:/app/docs:ro" \
   --entrypoint python archguard-agent:local -m unittest discover -s tests
 ```
 
 ## Границы стенда
 
-На хосте порт Nginx доступен только на loopback. Шлюз связывается с API через Unix-сокет. У декодера нет сети и ключей БД. API получает роль PostgreSQL `archguard_api`, воркер проверок — `archguard_agent`, воркер публикации — `archguard_ingest`. В Qdrant воркер проверок использует отдельный ключ читателя. Для Neo4j Community воркеры используют общую техническую учётную запись. Оператор Docker считается доверенным. Локальный HTTP работает без TLS. Публикация за пределы хоста потребует TLS, корпоративной аутентификации, разделения сервисных полномочий и политики хранения данных.
+На хосте порт Nginx доступен только на loopback. Шлюз связывается с API через Unix-сокет. У декодера нет сети и ключей БД. API получает роль PostgreSQL `archguard_api`, воркер проверок — `archguard_agent`, воркер публикации — `archguard_ingest`. В Qdrant воркер проверок использует отдельный ключ читателя. У воркера проверок нет сетевого маршрута к Neo4j или ключа базы. [Фасад](../../backend/archguard/graph_reader.py) принимает только запросы `edges` и `paths` через сокет. У фасада и публикатора в Neo4j Community остаётся общий ключ. Оператор Docker считается доверенным. Локальный HTTP работает без TLS. Публикация за пределы хоста потребует TLS, корпоративной аутентификации, разделения сервисных полномочий и политики хранения данных.

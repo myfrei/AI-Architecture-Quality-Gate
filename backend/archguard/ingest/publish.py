@@ -29,7 +29,7 @@ class Projection:
 
 
 def build(
-    db: Database, batch: dict[str, Any], ids: dict[str, UUID], project: Project
+    db: Database, batch: dict[str, Any], ids: dict[str, UUID], project: Project, snapshot: UUID
 ) -> list[Projection]:
     encoder = Encoder()
     vectors: dict[str, list[float]] = {}
@@ -65,8 +65,9 @@ def build(
         scope = labels[label]
         prior = db.execute(
             """
-            SELECT id,manifest_hash FROM projection
-            WHERE project_id=%s AND scope_id=%s AND revision=%s
+            SELECT pr.id, pr.manifest_hash, ev.state FROM projection pr
+            LEFT JOIN index_eviction ev ON ev.projection_id=pr.id
+            WHERE pr.project_id=%s AND pr.scope_id=%s AND pr.revision=%s
         """,
             (project_id, scope, revision),
         ).fetchone()
@@ -87,6 +88,19 @@ def build(
                     vectors[fact.text],
                 )
                 view.rows.append((record, row["crop_hash"]))
+        # Autocommit before external I/O. Only activate() clears these markers.
+        if not prior:
+            db.execute(
+                """
+                INSERT INTO index_stage(projection_id,project_id,scope_id,snapshot_id)
+                VALUES (%s,%s,%s,%s)
+            """,
+                (pid, project_id, scope, snapshot),
+            )
+        elif prior[2] == "PURGING":
+            raise Rejected("INCOMPLETE_INDEX_CLEANUP")
+        elif prior[2]:
+            db.execute("UPDATE index_eviction SET state='RESTORING' WHERE projection_id=%s", (pid,))
         publish_indexes(
             project_id,
             names[label],
@@ -98,7 +112,7 @@ def build(
                 str(ids[key]): SOURCES[EXTRACTORS[s["extractor"]]][1]
                 for key, s in project.visible(label).items()
             },
-            verify_only=view.exists,
+            verify_only=bool(prior and prior[2] is None),
         )
         views.append(view)
     return views
@@ -214,6 +228,16 @@ def activate(
             raise Rejected("PUBLISH_NOT_AUTHORIZED")
         for view in views:
             persist(db, view, actor, project_id)
+            if view.exists:
+                db.execute(
+                    "DELETE FROM index_eviction WHERE projection_id=%s AND state='RESTORING'",
+                    (view.id,),
+                )
+            else:
+                db.execute(
+                    "DELETE FROM index_stage WHERE projection_id=%s AND snapshot_id=%s",
+                    (view.id, snapshot),
+                )
             db.execute(
                 """
                 INSERT INTO snapshot_projection(project_id,snapshot_id,scope_id,projection_id)
@@ -225,7 +249,9 @@ def activate(
             authorize(db)
         if previous:
             db.execute(
-                "UPDATE snapshot SET status='RETIRED' WHERE id=%s AND status='ACTIVE'", (previous,)
+                """UPDATE snapshot SET status='RETIRED', retired_at=clock_timestamp()
+                   WHERE id=%s AND status='ACTIVE'""",
+                (previous,),
             )
         changed = db.execute(
             "UPDATE snapshot SET status='ACTIVE' WHERE id=%s AND status='BUILDING'", (snapshot,)
@@ -358,7 +384,7 @@ def publish(
                 raise Rejected("STALE_SNAPSHOT")
             if snapshot is None:
                 snapshot = _reserve_cli(db, batch_id, previous, rule_hash, actor, project)
-            views = build(db, batch, ids, project)
+            views = build(db, batch, ids, project, snapshot)
             activate(db, snapshot, previous, actor, views, project, authorize)
         except Exception:
             if snapshot is not None:

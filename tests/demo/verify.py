@@ -12,6 +12,9 @@ from xml.etree import ElementTree
 from examples.quiz.request import build
 from tests.api.check_api import FILES
 from tests.demo import tco
+from tests.explanations import score as explanations
+from tests.judge import fields
+from tests.judge import score as judge
 from tests.load.projects import calculate
 from tests.load.score import require
 from tests.verify_results import verify
@@ -78,11 +81,16 @@ def documentation(root: Path) -> None:
     matrix = docs / "otus.md"
     requirements = check_matrix(matrix)
     tco.verify(docs / "economics")
+    explanations.verify(docs / "explanations")
+    context = docs / "explanations" / "context"
+    judge.verify(context)
+    fields.verify(context)
     pages = [
         root / "README.md",
         matrix,
         docs / "economics/README.md",
         docs / "explanations/README.md",
+        docs / "explanations/context/README.md",
         docs / "demo/README.md",
         docs / "results/README.md",
         docs / "acceptance/README.md",
@@ -99,7 +107,7 @@ def documentation(root: Path) -> None:
         pages.extend(folder.glob("*/*.md"))
     links = sum(check_links(root, p) for p in pages)
     print(
-        f"Documentation OK: explanation experiment, TCO, {requirements} OTUS rows, {len(VIEWS)} views, "
+        f"Documentation OK: both explanation runs, judge controls, TCO, {requirements} OTUS rows, {len(VIEWS)} views, "
         f"{len(records)} ADRs, {links} local links"
     )
 

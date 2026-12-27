@@ -10,12 +10,15 @@ from archguard.policy.models import FileChange, Finding
 
 _SERVICE = re.compile(r"[A-Za-z0-9_-]{1,128}")
 _IDENT = r"[a-z_][a-z0-9_]{0,62}"
-# Only an unquoted qualified target and one literal assignment. No templates or expressions.
-_UPDATE = re.compile(
-    rf"\s*UPDATE\s+(?P<table>{_IDENT}\.{_IDENT})\s+SET\s+{_IDENT}\s*=\s*"
-    r"(?:true|false|null|[+-]?[0-9]+(?:\.[0-9]+)?|'(?:[^'$\\{}\r\n]|'')*')\s*(?:;\s*)?",
-    re.ASCII | re.IGNORECASE,
-)
+# V1 stays unchanged. V2 admits one literal equality, never a subquery or an expression.
+_LITERAL = r"(?:true|false|[+-]?[0-9]+(?:\.[0-9]+)?|'(?:[^'$\\{}\r\n]|'')*')"
+_UPDATE = rf"\s*UPDATE\s+(?P<table>{_IDENT}\.{_IDENT})\s+SET\s+{_IDENT}\s*=\s*(?:null|{_LITERAL})"
+_WHERE = rf"(?:\s+WHERE\s+{_IDENT}\s*=\s*{_LITERAL})?"
+_END = r"\s*;?\s*"
+_UPDATES = {
+    "sql.update.v1": re.compile(_UPDATE + _END, re.ASCII | re.IGNORECASE),
+    "sql.update.v2": re.compile(_UPDATE + _WHERE + _END, re.ASCII | re.IGNORECASE),
+}
 _ENDPOINT = re.compile(r"/(?:[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*/?)?")
 _TOKEN = re.compile(r"[^ \t\r\n]")
 _REVIEW = "Для этого типа изменения требуется ревью архитектора"
@@ -33,10 +36,13 @@ def _uncertain(change: FileChange, reason: str, line: int | None = None) -> Find
 
 
 def _database(
-    change: FileChange, actor: str, owners: Mapping[str, tuple[str, ...]]
+    change: FileChange, actor: str, owners: Mapping[str, tuple[str, ...]], parser: str
 ) -> ServiceCheck:
-    before = _UPDATE.fullmatch(change.before)
-    after = _UPDATE.fullmatch(change.after)
+    pattern = _UPDATES.get(parser)
+    if pattern is None:
+        return ServiceCheck((_uncertain(change, _REVIEW),))
+    before = pattern.fullmatch(change.before)
+    after = pattern.fullmatch(change.after)
     if not before or not after:
         return ServiceCheck(
             (
@@ -68,6 +74,10 @@ def _database(
     return ServiceCheck((violation,), (table,))
 
 
+def is_endpoint(value: object) -> bool:
+    return isinstance(value, str) and len(value) <= 256 and bool(_ENDPOINT.fullmatch(value))
+
+
 def _routes(text: str) -> tuple[dict[str, int], int | None]:
     data = STRICT_JSON.decode(text)
     if not isinstance(data, dict) or data.keys() != {"websocket"}:
@@ -90,7 +100,7 @@ def _routes(text: str) -> tuple[dict[str, int], int | None]:
             raise ValueError("Missing endpoint")
         line += text.count("\n", cursor, start.start())
         _, end = STRICT_JSON.raw_decode(text, start.start())
-        if isinstance(route, str) and len(route) <= 256 and _ENDPOINT.fullmatch(route):
+        if is_endpoint(route):
             routes.setdefault(route, line)
         elif issue is None:
             issue = line
@@ -131,6 +141,7 @@ def _sockets(change: FileChange, actor: str, gateway: str | None) -> ServiceChec
                         line,
                         f"Сервис {actor} добавляет клиентский маршрут {route} вне шлюза {gateway}.",
                         rule="WS-01",
+                        route=route,
                     )
                 )
     if issue is not None:
@@ -145,6 +156,7 @@ def analyze_service(
     owners: Mapping[str, tuple[str, ...]],
     gateway: str | None,
     visible: bool,
+    parser: str = "sql.update.v1",
 ) -> ServiceCheck:
     if not binding or not visible:
         return ServiceCheck((_uncertain(change, _REVIEW),))
@@ -152,7 +164,7 @@ def analyze_service(
     if not _SERVICE.fullmatch(actor):
         return ServiceCheck((_uncertain(change, "Для файла не подтверждён сервис."),))
     if code == "DB-01":
-        return _database(change, actor, owners)
+        return _database(change, actor, owners, parser)
     if code == "WS-01":
         return _sockets(change, actor, gateway)
     return ServiceCheck((_uncertain(change, _REVIEW),))

@@ -181,7 +181,7 @@ def report(data: dict[str, Any]) -> str:
 
 def verify(folder: Path) -> None:
     data = read(folder / "assumptions.json")
-    summary = score.verify(folder.parent / "explanations")
+    summary = score.verify(folder.parent / "explanations" / "context")
     page = (folder / "README.md").read_text(encoding="utf-8")
     if report(data) not in page or comparison(data, summary) not in page:
         raise ValueError("Cost tables changed. Compare with python3 -B -S -m tests.demo.tco")
@@ -193,4 +193,4 @@ if __name__ == "__main__":
     assumptions = read(cli.parse_args().inputs)
     print(report(assumptions))
     print()
-    print(comparison(assumptions, score.verify(score.FOLDER)))
+    print(comparison(assumptions, score.verify(score.FOLDER / "context")))

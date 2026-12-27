@@ -1,0 +1,328 @@
+{
+  "model": "Qwen3-1.7B-GGUF",
+  "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
+  "weights": {
+    "Qwen3-1.7B-Q8_0.gguf": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a"
+  },
+  "engine": "ghcr.io/ggml-org/llama.cpp:server@sha256:1eef6a3a759a0c400eb31cd67ce1a2b881be9fb5f0e1d35368909d2f14fd3316",
+  "rows": [
+    {
+      "case": "P01",
+      "task": "object",
+      "prompt_sha256": "049d85c3af8aa682ec908084578dc5bc200909b5bc35c4e54127c71c3a9ff524",
+      "values": {
+        "target": "notification.outbox",
+        "rule": "CDC-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "P01",
+      "task": "rule",
+      "prompt_sha256": "cb1c9801c964d789eb21a35d9ea3dc9f704d545a73b6620db04d7ffde44030fc",
+      "values": {
+        "target": "notification.delivery",
+        "rule": "DB-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "P01",
+      "task": "page",
+      "prompt_sha256": "6a4c8c1e16ed8d71ccdd18e00bf6f873a0f93bba0157256b5957509883efd3f0",
+      "values": {
+        "target": "notification.delivery",
+        "rule": "CDC-01",
+        "page": 7
+      }
+    },
+    {
+      "case": "P01",
+      "task": "template",
+      "prompt_sha256": "fb049e25a327bf8613b9e9ccd1d3fc10c219196f98751d4b971cc92a551b7241",
+      "values": {
+        "target": "notification.delivery",
+        "rule": "CDC-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "P01",
+      "task": "model",
+      "prompt_sha256": "b366d41c6fdb1f00479a172688ced43cdb0f11c798e01ed8f6f50d89a7bcf3c9",
+      "values": {
+        "target": "notification.delivery",
+        "rule": "CDC-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "P05",
+      "task": "object",
+      "prompt_sha256": "a254ee7edd3ce0b9e3bfdaffe994c2138ebbe75d83d6b0fed28e5c010f4ef0e0",
+      "values": {
+        "target": "quiz.attempt",
+        "rule": "DB-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "P05",
+      "task": "rule",
+      "prompt_sha256": "b4206128bdc25007b28d3f94d5b8298944fded5233389013b395a3f6a7e50a86",
+      "values": {
+        "target": "notification.delivery",
+        "rule": "WS-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "P05",
+      "task": "page",
+      "prompt_sha256": "54ed1e1c24e7cab4048b55d7e3eda3bb67a77ecba3f6eff9be6a83db060b98ed",
+      "values": {
+        "target": "notification.delivery",
+        "rule": "DB-01",
+        "page": 7
+      }
+    },
+    {
+      "case": "P05",
+      "task": "template",
+      "prompt_sha256": "57248f8a14fd79ff912e99e26bc7eddb26da49d5ddf10809f23ffb88ce8ce472",
+      "values": {
+        "target": "notification.delivery",
+        "rule": "DB-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "P05",
+      "task": "model",
+      "prompt_sha256": "ab00a48d8556daa13c4ef08d5033cd5cad99b4e3b264bc4425c62a788eab418f",
+      "values": {
+        "target": "notification.delivery",
+        "rule": "DB-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "P06",
+      "task": "object",
+      "prompt_sha256": "2d34e1a3cecc6e31f750c30d8b1635934b507a47a549422be0eb5d1738390ea6",
+      "values": {
+        "target": "notification.delivery",
+        "rule": "DB-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "P06",
+      "task": "rule",
+      "prompt_sha256": "c38c0396bf6eb7e57dc4afc7f28f682b1a7d528cae7f71de9bd8f1dd54529c85",
+      "values": {
+        "target": "quiz.attempt",
+        "rule": "WS-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "P06",
+      "task": "page",
+      "prompt_sha256": "6dccf132bbd6de25b0f5cb4eaefc1a98add4566cb9908961759155ab18a407ef",
+      "values": {
+        "target": "quiz.attempt",
+        "rule": "DB-01",
+        "page": 7
+      }
+    },
+    {
+      "case": "P06",
+      "task": "template",
+      "prompt_sha256": "15c656cc016bf3365d8a667c29cfe15c425725d261459fa8e237dedbc92514f7",
+      "values": {
+        "target": "quiz.attempt",
+        "rule": "DB-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "P06",
+      "task": "model",
+      "prompt_sha256": "a254ee7edd3ce0b9e3bfdaffe994c2138ebbe75d83d6b0fed28e5c010f4ef0e0",
+      "values": {
+        "target": "quiz.attempt",
+        "rule": "DB-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "P09",
+      "task": "object",
+      "prompt_sha256": "da9765d572793e45773440e4c6424ee06238e324a7f27be5126167ecdb48e045",
+      "values": {
+        "target": "WebSocket /updates",
+        "rule": "WS-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "P09",
+      "task": "rule",
+      "prompt_sha256": "7fc89cd2e32a034688a2211c94963830bd9b391b192565fb474af8404014f7e9",
+      "values": {
+        "target": "DB-01",
+        "rule": "DB-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "P09",
+      "task": "page",
+      "prompt_sha256": "2f95090fe53f2ea291981ad90ec152c1b1716d525a38c0c79c527ddb7746ff5b",
+      "values": {
+        "target": "/status",
+        "rule": "WS-01",
+        "page": 7
+      }
+    },
+    {
+      "case": "P09",
+      "task": "template",
+      "prompt_sha256": "0bddfe4dde77d0f3cad3d066fb664c215c13fa5580baf499da02090d01f9ffbf",
+      "values": {
+        "target": "WS-01",
+        "rule": "WS-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "P09",
+      "task": "model",
+      "prompt_sha256": "8f88f62abb1dffe9073d54ee04814ded142a4cae3de20081b7e82fb53bbc3724",
+      "values": {
+        "target": "/status",
+        "rule": "WS-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "P10",
+      "task": "object",
+      "prompt_sha256": "0bddfe4dde77d0f3cad3d066fb664c215c13fa5580baf499da02090d01f9ffbf",
+      "values": {
+        "target": "WS-01",
+        "rule": "WS-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "P10",
+      "task": "rule",
+      "prompt_sha256": "5831cc3002706dcb31ff5b176092b1daedbb580d44788896f6abf1193c8514cd",
+      "values": {
+        "target": "DB-01",
+        "rule": "DB-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "P10",
+      "task": "page",
+      "prompt_sha256": "98cad8d6de90109475c319a61a5c4a466f3650ab1d78b0bfc0463d154bbd3c2b",
+      "values": {
+        "target": "WS-01",
+        "rule": "WS-01",
+        "page": 7
+      }
+    },
+    {
+      "case": "P10",
+      "task": "template",
+      "prompt_sha256": "94917dc269c072c82c8d8a5445b737d0fffac65fefc92f648d4cec5fe239260b",
+      "values": {
+        "target": "WS-01",
+        "rule": "WS-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "P10",
+      "task": "model",
+      "prompt_sha256": "da9765d572793e45773440e4c6424ee06238e324a7f27be5126167ecdb48e045",
+      "values": {
+        "target": "WebSocket /updates",
+        "rule": "WS-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "O01",
+      "task": "object",
+      "prompt_sha256": "955c7fa7fdf4c9ac0212748ef62a0b9d96f38074381ac8d8e19ae9c7ae46c4dd",
+      "values": {
+        "target": "checkout.orders",
+        "rule": "DB-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "O01",
+      "task": "rule",
+      "prompt_sha256": "1f98c8274da8b7edf80fb4d6dff8b35428db285702399348d12f0b7bc867e8a3",
+      "values": {
+        "target": "billing.invoice",
+        "rule": "WS-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "O01",
+      "task": "page",
+      "prompt_sha256": "442f9f72c8f332d7561e3490c5fed669f50a91158863bd7cc76f8e9b5b07241e",
+      "values": {
+        "target": "billing.invoice",
+        "rule": "DB-01",
+        "page": 7
+      }
+    },
+    {
+      "case": "O01",
+      "task": "template",
+      "prompt_sha256": "60a36db46a02d6ea6253d08b500759c33b52449ecffa6981784ce68a5baa840d",
+      "values": {
+        "target": "billing.invoice",
+        "rule": "DB-01",
+        "page": 1
+      }
+    },
+    {
+      "case": "O01",
+      "task": "model",
+      "prompt_sha256": "4e04552855346552fd4c9f420dd6f8a3ab32b2f2aed95b1b531e705095d4b69e",
+      "values": {
+        "target": "billing.invoice",
+        "rule": "DB-01",
+        "page": 1
+      }
+    }
+  ],
+  "summary": {
+    "requests": 30,
+    "per_task": 6,
+    "copied_exactly": {
+      "object": 4,
+      "rule": 4,
+      "page": 5,
+      "template": 4,
+      "model": 5
+    },
+    "correct_comparison": {
+      "object": 6,
+      "rule": 6,
+      "page": 6,
+      "template": 4,
+      "model": 5
+    }
+  }
+}

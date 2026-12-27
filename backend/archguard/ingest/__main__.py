@@ -31,6 +31,14 @@ def run(args: list[str]) -> dict[str, Any]:
             from .publish import publish
 
             return publish(project_id, batch, None if previous == "first" else str(UUID(previous)))
+        case ["prune-indexes", project_id, days, apply]:
+            from .storage import collect
+
+            return collect(project_id, int(days), apply)
+        case ["prune-objects", days, apply]:
+            from .storage import collect
+
+            return collect(None, int(days), apply)
         case ["status", project_id]:
             from .database import connect, head
 

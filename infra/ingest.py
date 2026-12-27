@@ -102,6 +102,8 @@ def job(project: str, *args: str, data: bytes = b"") -> dict[str, Any]:
         "register": "registrar",
         "status": "publisher",
         "publish": "publisher",
+        "prune-indexes": "publisher",
+        "prune-objects": "object-cleaner",
         "review": "reviewer",
     }[args[0]]
     if service == "reviewer" and not RERANKER.is_dir():
@@ -241,6 +243,12 @@ def main() -> int:
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("prepare")
     commands.add_parser("status").add_argument("--project-id", required=True)
+    gc = commands.add_parser("gc", help="Plan a bounded cleanup, then apply its exact digest")
+    target = gc.add_mutually_exclusive_group(required=True)
+    target.add_argument("--project-id", help="Retired or abandoned remote indexes in one project")
+    target.add_argument("--objects", action="store_true", help="Unreferenced files across projects")
+    gc.add_argument("--days", type=int, default=30)
+    gc.add_argument("--apply", metavar="PLAN_SHA256")
     upload = commands.add_parser("import")
     upload.add_argument("--package", type=Path, required=True)
     upload.add_argument("--revision", action="append", default=[], metavar="KEY=N")
@@ -263,6 +271,13 @@ def main() -> int:
             result = ingest(
                 args.project, args.package, args.revision, complete_routes=args.complete_routes
             )
+        elif args.action == "gc":
+            if not 1 <= args.days <= 3650 or (
+                args.apply is not None and not re.fullmatch("[a-f0-9]{64}", args.apply)
+            ):
+                parser.error("Expected 1..3650 days and the complete plan SHA-256")
+            target_args = ("prune-objects",) if args.objects else ("prune-indexes", args.project_id)
+            result = job(args.project, *target_args, str(args.days), args.apply or "plan")
         elif args.action == "publish":
             if not re.fullmatch("[0-9a-f]{64}", args.confirm):
                 parser.error("Expected the complete batch SHA-256")

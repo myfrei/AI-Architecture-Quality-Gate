@@ -48,12 +48,18 @@ export async function execute(
   const start = Date.now();
   let review = await api.submit(input.request, key);
   let delay = 600;
+  let watch = true;
   while (review.status !== "DONE") {
     if (review.status === "FAILED") throw new ApiError(0, "FAILED");
     progress(review.status === "QUEUED" ? "В очереди" : "Проверяем изменение");
     if (Date.now() - start > 120000) throw new ApiError(0, "TIMEOUT");
-    await new Promise((resolve) => setTimeout(resolve, delay));
-    delay = Math.min(delay * 1.5, 4000);
+    if (watch) {
+      watch = false;
+      await api.watch(review.review_id, progress);
+    } else {
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      delay = Math.min(delay * 1.5, 4000);
+    }
     review = await api.review(review.review_id);
   }
   if (

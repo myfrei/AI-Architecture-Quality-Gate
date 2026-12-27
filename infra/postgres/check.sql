@@ -15,6 +15,7 @@ DECLARE
     closed_doc uuid;
     other_doc uuid;
     snap uuid;
+    newer uuid;
     team_rev uuid;
     full_rev uuid;
     source_chunk uuid;
@@ -40,6 +41,12 @@ BEGIN
             OR has_schema_privilege(login, 'archguard', 'CREATE')
             OR has_any_column_privilege(login, 'schema_migration', 'SELECT,INSERT,UPDATE')
             OR has_table_privilege(login, 'schema_migration', 'DELETE,TRUNCATE')
+            OR (login <> 'archguard_ingest' AND (
+                has_table_privilege(login, 'collectible_projection', 'SELECT')
+                OR has_table_privilege(login, 'object_root', 'SELECT')
+                OR has_table_privilege(login, 'index_stage', 'SELECT,INSERT,UPDATE,DELETE')
+                OR has_table_privilege(login, 'index_eviction', 'SELECT,INSERT,UPDATE,DELETE')
+            ))
             OR has_any_column_privilege(login, 'membership', 'INSERT,UPDATE')
             OR has_any_column_privilege(login, 'subject_revision', 'INSERT,UPDATE')
             OR has_table_privilege(login, 'subject_revision', 'DELETE,TRUNCATE')
@@ -227,6 +234,35 @@ BEGIN
         RAISE EXCEPTION 'Ingest was allowed to read reviews';
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
+
+    IF EXISTS (SELECT FROM collectible_projection WHERE project_id=p)
+       OR NOT EXISTS (SELECT FROM object_root WHERE key='check/other') THEN
+        RAISE EXCEPTION 'Active projection or shared object at risk';
+    END IF;
+    UPDATE project SET active_snapshot_id=NULL WHERE id=p;
+    UPDATE snapshot SET status='RETIRED', retired_at=now() WHERE id=snap;
+    IF EXISTS (SELECT FROM collectible_projection WHERE projection_id=team_rev)
+       OR NOT EXISTS (SELECT FROM collectible_projection WHERE projection_id=full_rev) THEN
+        RAISE EXCEPTION 'An unexpired review must pin its projection';
+    END IF;
+    RESET ROLE;
+    UPDATE review_session SET created_at=now()-interval '2 days', expires_at=now()-interval '1 day'
+        WHERE id=session_key;
+    IF NOT EXISTS (SELECT FROM collectible_projection WHERE projection_id=team_rev) THEN
+        RAISE EXCEPTION 'Expired review still pins retired projection';
+    END IF;
+    UPDATE review SET status='QUEUED', verdict=NULL, explanation_mode=NULL WHERE id=job;
+    IF EXISTS (SELECT FROM collectible_projection WHERE projection_id=team_rev) THEN
+        RAISE EXCEPTION 'Queued review lost its projection';
+    END IF;
+    UPDATE review SET status='STALE' WHERE id=job;
+    INSERT INTO snapshot (project_id, manifest_hash, rule_hash, model_version, status)
+        VALUES (p, digest, digest, 'test', 'ACTIVE') RETURNING id INTO newer;
+    INSERT INTO snapshot_projection VALUES (p, newer, team, team_rev);
+    UPDATE project SET active_snapshot_id=newer WHERE id=p;
+    IF EXISTS (SELECT FROM collectible_projection WHERE projection_id=team_rev) THEN
+        RAISE EXCEPTION 'Reused TEAM projection considered disposable';
+    END IF;
 END
 $check$;
 

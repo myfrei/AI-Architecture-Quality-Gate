@@ -59,8 +59,17 @@ entity scope {
 }
 entity snapshot {
  * id <<PK>>
- project_id, status
+ project_id, status, retired_at
  package_version, model_version, rule_hash
+}
+entity index_stage {
+ * projection_id <<PK>>
+ project_id, scope_id
+ snapshot_id, started_at
+}
+entity index_eviction {
+ * projection_id <<PK>>
+ state
 }
 entity snapshot_projection {
  * snapshot_id
@@ -112,7 +121,8 @@ entity review {
  session_id, project_id, acl_epoch
  snapshot_id, projection_id
  base_sha, head_sha
- status, lease_until, verdict
+ status, attempt, lease_until
+ stages, verdict
 }
 entity review_input {
  * review_id <<PK>>
@@ -161,6 +171,8 @@ project ||--o{ subject_revision
 project ||--o{ scope
 scope ||--o{ role_scope
 scope ||--o{ projection
+snapshot ||--o{ index_stage
+projection ||--o| index_eviction
 snapshot ||--o{ snapshot_projection
 projection ||--o{ snapshot_projection
 scope ||--o{ document

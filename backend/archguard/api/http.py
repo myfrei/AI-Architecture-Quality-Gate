@@ -1,10 +1,13 @@
 """HTTP boundary. No request-derived identity, raw decoder errors or internal reports."""
 
+import asyncio
 import hashlib
 import os
 import re
-from collections.abc import Callable
-from typing import Any
+import time
+from collections.abc import AsyncIterator, Callable
+from threading import BoundedSemaphore
+from typing import Any, TypeVar
 from uuid import UUID, uuid4
 
 import psycopg
@@ -12,7 +15,7 @@ from fastapi import FastAPI, Request
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.types import Message
 
 from archguard import telemetry
@@ -30,7 +33,9 @@ from .access import Fault, Principal, authenticate, projects, token_digest
 app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, redirect_slashes=False)
 _MAX_JSON = 512 * 1024
 _MAX_FORM = MAX_BYTES + 65536
-Action = Callable[[Database, Principal], Response]
+T = TypeVar("T")
+_STREAMS = BoundedSemaphore(8)
+_STAGES = frozenset({"authorize", "retrieve", "graph", "decide", "explain", "guard"})
 
 
 def _uuid(text: str) -> UUID:
@@ -48,12 +53,16 @@ def _actor(digest: str, project_id: str) -> Principal:
         return authenticate(db, digest, project_id)
 
 
-def _authorized(request: Request, action: Action) -> Response:
+def _authorized(
+    request: Request, action: Callable[[Database, Principal], T], *, audit: bool = True
+) -> T:
     with connect("api") as db, db.transaction():
         actor = authenticate(db, request.state.digest, request.state.actor.project_id)
         if actor != request.state.actor:
             raise Fault(404, "NOT_FOUND")
         response = action(db, actor)
+        if not audit:
+            return response
         db.execute(
             """
             INSERT INTO audit_event(project_id,actor_ref,action,trace_id)
@@ -227,6 +236,62 @@ async def get_review(request: Request, review_id: str) -> Response:
         return JSONResponse(reviews.get(db, actor, uid))
 
     return await run_in_threadpool(_authorized, request, read)
+
+
+async def _events(
+    request: Request,
+    first: reviews.Progress,
+    read: Callable[[Database, Principal], reviews.Progress],
+) -> AsyncIterator[str]:
+    # Never hold a DB transaction while waiting for a worker or a slow client.
+    end = "event: end\ndata: recheck\n\n"
+    if not _STREAMS.acquire(blocking=False):
+        yield end
+        return
+    try:
+        deadline = time.monotonic() + 22
+        current = first
+        attempt, sent = current.attempt, 0
+        yield ": connected\n\n"
+        while True:
+            if current.attempt != attempt:
+                attempt, sent = current.attempt, 0
+            pending = current.stages[sent:]
+            if len(current.stages) > 8 or not _STAGES.issuperset(pending):
+                break
+            if pending:
+                yield "".join(f"event: stage\ndata: {stage}\n\n" for stage in pending)
+                sent += len(pending)
+            if current.finished or time.monotonic() >= deadline:
+                break
+            await asyncio.sleep(0.35)
+            if await request.is_disconnected():
+                return
+            try:
+                current = await run_in_threadpool(_authorized, request, read, audit=False)
+            except Fault:
+                await run_in_threadpool(_record_denial, request.state.actor, request.state.trace_id)
+                break
+            except (OSError, psycopg.Error):
+                break
+        yield end
+    finally:
+        _STREAMS.release()
+
+
+@app.get("/v2/projects/{project_id}/reviews/{review_id}/events")
+async def review_events(request: Request, review_id: str) -> Response:
+    uid = _uuid(review_id)
+
+    def read(db: Database, actor: Principal) -> reviews.Progress:
+        return reviews.progress(db, actor, uid)
+
+    first = await run_in_threadpool(_authorized, request, read)
+    return StreamingResponse(
+        _events(request, first, read),
+        media_type="text/event-stream",
+        headers={"X-Accel-Buffering": "no"},
+    )
 
 
 async def _upload(request: Request) -> tuple[str, str, int, bytes]:

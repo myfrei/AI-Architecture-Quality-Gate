@@ -7,10 +7,10 @@ from uuid import UUID
 from archguard.ingest.config import MAX_FACTS
 from archguard.ingest.models import valid_box
 from archguard.policy.cdc import is_table_name
+from archguard.policy.claims import RULES
 from archguard.policy.patch import is_safe_path
 from archguard.projects.package import EXTRACTORS, Project
 
-_RULES = {"CDC-01": "adr-cdc", "DB-01": "ownership", "WS-01": "sockets"}
 _EDGES = ("CAPTURED_BY", "PUBLISHES", "CONSUMED_BY", "WRITES")
 _ERROR = "INVALID_REPORT"
 
@@ -114,7 +114,7 @@ def _finding(
         "reason": _team_reason(item) if scope == "TEAM" else reason,
     }
     if item["outcome"] == "VIOLATION":
-        _expect(item["rule"] == expected_rule and _RULES[expected_rule] in documents)
+        _expect(item["rule"] == expected_rule and RULES[expected_rule].document in documents)
         public["rule"] = expected_rule
     else:
         _expect("rule" not in item)

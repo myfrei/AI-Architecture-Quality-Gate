@@ -17,6 +17,7 @@ participant "Воркер" as W
 participant "LangGraph" as L
 participant "Tools" as T
 database "Qdrant" as Q
+participant "graph-reader" as R
 database "Neo4j" as G
 participant "Qwen" as M
 U -> A : GET /v2/projects
@@ -31,9 +32,14 @@ else Доступ к Quiz
  A -> A : Сверить проект, SHA и diff
  A -> P : Записать задание,\nснимок, версию прав и traceparent
  A --> U : 202 и review_id
+ U -> A : GET /reviews/{id}/events
+ A -> P : Проверить владельца, права и проекцию
+ A --> U : text/event-stream
  W -> P : Аренда на 30 с\nс продлением
  W -> L : review(job, authorize)
  L -> W : Проверить\nактуальность
+ W -> P : Этап текущей попытки
+ note over U,P : Каждые 350 мс API повторно проверяет права\nи передаёт по SSE только названия этапов.
  L -> T : Сверить SHA,\nвычислить дельту
  T -> P : Загрузить пакет и факты FULL
  loop До двух раундов с проверкой допуска
@@ -43,13 +49,19 @@ else Доступ к Quiz
   L -> T : rerank и plan
   T --> L : Порядок mMARCO и план CDC
   L -> T : call
-  T -> G : Подтвердить связи\nв проекции
+  T -> R : edges · ID и проекция
+  R -> G : Подтвердить связи\nи источники
   alt Первый раунд
-   G --> T : Подписка на топик
+   G --> R : Связи
+   R --> T : Подписка на топик
    T --> L : verify запрашивает WRITES
   else Повторный поиск
-   T -> G : Пройти CONSUMED_BY\nи WRITES
-   G --> T : Пары ID утверждений
+   G --> R : Связи
+   R --> T : Подтверждение записи
+   T -> R : paths · топики и ID
+   R -> G : Пройти CONSUMED_BY\nи WRITES
+   G --> R : Пары ID
+   R --> T : Проверенные пути
    T --> L : verify подтверждает полноту
   end
  end
@@ -62,6 +74,7 @@ else Доступ к Quiz
  L -> L : guard · сверить коды\nи ссылки или взять шаблон
  L --> W : Итог, шаги и основания
  W -> P : Сверить права и аренду,\nсохранить отчёт
+ A --> U : end · перечитать статус
  U -> A : GET /v2/projects/{project_id}/reviews/{id}
  A -> P : Проверить владельца,\nправа и редакцию
  A --> U : DONE при актуальной проверке
