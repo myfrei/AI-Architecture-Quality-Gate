@@ -42,7 +42,7 @@ def proof(report: Row) -> Row:
     return data
 
 
-def fixed(report: Row) -> list[str] | None:
+def fixed(report: Row, *, case: str | None = None) -> list[str] | None:
     """Offline counterfactual. Use the same phrases and guard, without any LLM ordering."""
     template = deepcopy(report)
     visible = set()
@@ -59,6 +59,15 @@ def fixed(report: Row) -> list[str] | None:
     draft = [{"code": c.code, "facts": c.refs} for c in claims]
     ordered = explanation.render(template, json.dumps({"explanation": draft}), visible_roles=roles)
     require(ordered["explanation_mode"] == "MODEL", "Control did not pass the same guard")
+    if case is not None:
+        # The control gets the same verified target as both arms. Never use a
+        # model answer to derive this independent reference from the fixture.
+        checked = deepcopy(template)
+        for finding in checked["findings"]:
+            if finding["outcome"] == "VIOLATION":
+                field = "route" if finding["rule"] == "WS-01" else "table"
+                finding[field] = target_name(case, finding)
+        ordered = explanation.with_context(ordered, checked)
     return reasons(ordered)
 
 
@@ -162,7 +171,8 @@ def calculate(folder: Path) -> Row:
     differences = []
     for key, original in baseline.items():
         case, scope = key
-        control = fixed(original)
+        named = environment is not None and environment.get("context") == "verified-target-v2"
+        control = fixed(original, case=case if named else None)
         template = reasons(original)
         for n in ("1", "2"):
             a, b = runs["api" + n][key], runs["gguf" + n][key]

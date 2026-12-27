@@ -20,11 +20,12 @@ def variant(form: int, index: int) -> str:
 
 def run(form: int, output: Path) -> None:
     require(not output.exists(), "Choose a new output file")
-    verify(FOLDER)
+    current = FOLDER / "context"
+    verify(current)
     inputs = cases()
     cards = {}
     for mode in ("api", "gguf"):
-        for item in json.loads((FOLDER / f"{mode}1.json").read_text())["rows"]:
+        for item in json.loads((current / f"{mode}1.json").read_text())["rows"]:
             if item["report"]["scope"] == "FULL" and item["case"] in TASKS:
                 cards[mode, item["case"]] = item["report"]["findings"][0]
     print("Шесть замечаний. Найдите таблицу или маршрут и документ, подтверждающий запрет.")
@@ -42,13 +43,16 @@ def run(form: int, output: Path) -> None:
         answer = [target_name(case, f), POLICY[f["rule"]]]
         observations.append(dict(case=case, correct=reply == answer, ms=elapsed))
     with output.open("x", encoding="utf-8") as out:
-        json.dump({"form": form, "answers": observations}, out, indent=2)
+        json.dump(
+            {"form": form, "context": "verified-target-v2", "answers": observations}, out, indent=2
+        )
         out.write("\n")
-    print("Готово. Сохранены только номер формы, код задания, правильность и время.")
+    print("Готово. Сохранены версия опыта, номер формы, код задания, правильность и время.")
 
 
 def compare(sessions: list[Row]) -> Row:
     require(sorted(s["form"] for s in sessions) == [1, 2], "Use one complete pair of forms")
+    require(len({s.get("context", "original") for s in sessions}) == 1, "Different study versions")
     by_mode: dict[str, list[Row]] = {"api": [], "gguf": []}
     for session in sessions:
         for idx, (case, answer) in enumerate(zip(TASKS, session["answers"], strict=True)):
