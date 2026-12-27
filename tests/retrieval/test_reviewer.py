@@ -85,6 +85,22 @@ class ReviewerTests(unittest.TestCase):
         for refs in (result["findings"][0]["sources"], result["evidence"], result["context"]):
             self.assertEqual([ref["document"] for ref in refs], ["owners"])
 
+        updated = "UPDATE billing.invoice SET quantity = 2 WHERE id = 31"
+        before = worker.review(request(project, path, updated, "Счёт"), scope="TEAM")
+        self.assertEqual(before["verdict"], "REVIEW")
+        # A published v1 package keeps its grammar. Opt-in changes the manifest.
+        version = project.version
+        project.files[path]["parser"] = "sql.update.v2"
+        project.config["rules"][0]["type"] = "ownership.write.v2"
+        project.validate()
+        self.assertNotEqual(project.version, version)
+        newer = reviewer.Reviewer(project)
+        newer.__dict__.update(encoder=Mock(), reranker=Mock(rank=Mock(return_value=[])))
+        after = newer.review(request(project, path, updated, "Счёт"), scope="TEAM")
+        self.assertEqual(after["verdict"], "BLOCK")
+        self.assertEqual(after["findings"][0]["rule"], "DB-01")
+        self.assertEqual(after["findings"][0]["sources"][0]["document"], "owners")
+
     def test_changed_projection_or_epoch_discards_result(self) -> None:
         for change in (replace(self.original, epoch=2), replace(self.original, id="new")):
             self.load.side_effect = [self.original, change]

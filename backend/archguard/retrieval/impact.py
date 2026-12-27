@@ -177,6 +177,7 @@ def analyze(
             service = analyze_service(
                 change,
                 binding=binding,
+                parser=manifest.files.get(change.path, {}).get("parser", ""),
                 owners=owners,
                 gateway=gateway,
                 visible=bool(

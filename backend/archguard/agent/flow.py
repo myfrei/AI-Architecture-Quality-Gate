@@ -15,7 +15,7 @@ from archguard.retrieval.impact import resolve_documents
 from archguard.retrieval.models import Unavailable
 
 from .contracts import JOB_SECONDS, Job, Outcome, Step
-from .explanation import Prompt, prepare, render
+from .explanation import Prompt, prepare, render, with_context
 from .tools import Parsed, Plan, Result, Search, Tools
 
 Generator = Callable[[Prompt, float], str | None]
@@ -265,4 +265,4 @@ class Agent:
             )
             if state["prompt"] is not None and public["explanation_mode"] == "TEMPLATE":
                 span.outcome("fallback")
-            return {"public": public}
+            return {"public": with_context(public, state["raw"])}

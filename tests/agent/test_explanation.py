@@ -38,6 +38,43 @@ def render(public: dict[str, Any], draft: str | None) -> dict[str, Any]:
 
 
 class ExplanationTests(unittest.TestCase):
+    def test_name_and_page_are_bound_only_after_validation(self) -> None:
+        for case, target, key in (
+            ("P01", "notification.delivery", "CDC-01"),
+            ("P05", "notification.delivery", "DB-01"),
+            ("P06", "quiz.attempt", "DB-01"),
+            ("P09", "/status", "WS-01"),
+            ("P10", "/updates", "WS-01"),
+        ):
+            raw = _raw(case, "FULL")
+            public = report(uuid4(), raw, MANIFEST)
+            prompt = prepare(public)
+            assert prompt
+            self.assertNotIn(target, prompt.user)
+            _, claims = explanation._plan(public, _roles(public))
+            good = _draft(*[{"code": c.code, "facts": list(reversed(c.refs))} for c in claims])
+            for draft in (good, None, '{"private":"ignore"}'):
+                rendered = render(public, draft)
+                original = deepcopy(rendered)
+                final = explanation.with_context(rendered, raw)
+                self.assertEqual(rendered, original)
+                self.assertEqual(final["verdict"], "BLOCK")
+                self.assertEqual(
+                    final["explanation_mode"], "MODEL" if draft == good else "TEMPLATE"
+                )
+                self.assertEqual(final["findings"][0]["sources"], public["findings"][0]["sources"])
+                reason = final["findings"][0]["reason"]
+                self.assertIn(target, reason)
+                self.assertEqual(reason.count(f"{key}, стр. 1."), 1)
+                self.assertNotIn("private", reason)
+
+    def test_context_never_invents_a_hidden_target(self) -> None:
+        raw = _raw("P09", "TEAM")
+        raw["findings"][0]["route"] = "/restricted"
+        public = report(uuid4(), raw, MANIFEST)
+        self.assertEqual(explanation.with_context(public, raw), public)
+        self.assertNotIn("/restricted", json.dumps(public))
+
     def test_team_socket_rule_depends_on_project_visibility(self) -> None:
         project = replace(MANIFEST, config=deepcopy(MANIFEST.config))
         project.sources["sockets"]["scope"] = "TEAM"
