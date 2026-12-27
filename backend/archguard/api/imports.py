@@ -8,7 +8,7 @@ from psycopg.types.json import Jsonb
 
 from archguard.ingest.batch import Rejected, manifest, prepare_document, validate
 from archguard.ingest.config import MAX_FACTS, MODEL_VERSION, ROUTE_SOURCES
-from archguard.ingest.database import Database, documents, load_batch, scopes
+from archguard.ingest.database import Database, documents, load_batch, protect_objects, scopes
 from archguard.ingest.models import digest
 from archguard.projects.package import EXTRACTORS, Project
 from archguard.projects.registry import read
@@ -97,7 +97,12 @@ def submit(
         raise Fault(422, "INVALID_INPUT")
     try:
         doc = prepare_document(
-            EXTRACTORS[source["extractor"]], revision, raw, extracted, scope=scope
+            EXTRACTORS[source["extractor"]],
+            revision,
+            raw,
+            extracted,
+            scope=scope,
+            before_store=lambda: protect_objects(db),
         )
         if any(len(row["fact"]["text"]) > 512 for row in doc["rows"]):
             raise Fault(422, "INVALID_INPUT")

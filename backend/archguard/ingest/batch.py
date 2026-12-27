@@ -5,6 +5,7 @@ import hashlib
 import os
 import re
 import tempfile
+from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -72,6 +73,7 @@ def prepare_document(
     *,
     root: Path = OBJECTS,
     scope: str | None = None,
+    before_store: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
     """Accept only a bounded set of candidates tied to this exact uploaded object."""
     warnings = extracted["warnings"]
@@ -93,7 +95,7 @@ def prepare_document(
         or hashlib.sha256(raw).hexdigest() != extracted["sha256"]
     ):
         raise Rejected("INVALID_SOURCE_HASH")
-    rows = []
+    crops = []
     budget = MAX_BYTES
     for row in candidates:
         fact = candidate(row["fact"], key)
@@ -101,7 +103,10 @@ def prepare_document(
         budget -= len(crop)
         if budget < 0 or not crop.startswith(PNG):
             raise Rejected("INVALID_EVIDENCE")
-        rows.append({"fact": asdict(fact), "crop_hash": store(crop, root)})
+        crops.append((fact, crop))
+    if before_store is not None:
+        before_store()
+    rows = [{"fact": asdict(fact), "crop_hash": store(crop, root)} for fact, crop in crops]
     return {
         "revision": revision,
         "sha256": store(raw, root),

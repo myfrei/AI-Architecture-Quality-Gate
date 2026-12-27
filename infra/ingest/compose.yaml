@@ -20,6 +20,13 @@ services:
     volumes:
       - ../backend:/app/backend:ro
       - ingest_objects:/objects
+  object-cleaner:
+    <<: *ingest
+    secrets: [pg_ingest]
+    mem_limit: 512m
+    volumes:
+      - ../backend:/app/backend:ro
+      - ingest_objects:/objects
   publisher:
     <<: *ingest
     networks: [data, graph]

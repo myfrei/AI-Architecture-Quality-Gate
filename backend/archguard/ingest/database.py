@@ -88,11 +88,17 @@ def documents(
     return ids
 
 
+def protect_objects(db: Database) -> None:
+    """Hold until the SQL references for the files become visible to other sessions."""
+    db.execute("SELECT pg_advisory_xact_lock_shared(hashtextextended('archguard.objects',0))")
+
+
 def register(project_id: str, entries: list[dict[str, Any]]) -> dict[str, Any]:
     from archguard.projects.registry import read
 
     with connect("api") as db, db.transaction():
         project = read(db, project_id, draft=True)
+        protect_objects(db)
         batch = make_batch(entries, project)
         validate(batch, project)
         batch_id = digest(batch)
