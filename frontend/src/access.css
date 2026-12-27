@@ -1,0 +1,310 @@
+.access {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: minmax(0, 49fr) minmax(490px, 51fr);
+  background: #fff;
+}
+.blueprint {
+  --inset: clamp(36px, 5vw, 110px);
+  display: grid;
+  color: #fff;
+  background: #2045cc;
+  grid-template-rows: auto minmax(310px, 1fr) auto;
+  padding: clamp(36px, 6.2vh, 88px) var(--inset) clamp(38px, 7.8vh, 92px);
+  overflow: hidden;
+}
+.blueprint .brand {
+  font-size: clamp(24px, 2.1vw, 34px);
+  gap: 13px;
+}
+.blueprint .brand svg {
+  width: 1.41em;
+  height: 1.41em;
+}
+.blueprint p {
+  font-size: clamp(29px, 3.05vw, 52px);
+  font-weight: 655;
+  letter-spacing: -0.043em;
+  line-height: 1.16;
+}
+.gateway {
+  align-self: center;
+  justify-self: center;
+  width: calc(100% + var(--inset) * 2);
+  max-width: 950px;
+  max-height: min(65vh, 56vw);
+  min-height: 290px;
+  color: #d4e4ff;
+  display: block;
+}
+.access-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 52px clamp(36px, 5vw, 104px);
+}
+.access-body h1 {
+  font-size: clamp(30px, 2.54vw, 43px);
+  letter-spacing: -0.048em;
+  line-height: 1.2;
+}
+.signin-box,
+.projects {
+  width: 100%;
+  max-width: 426px;
+}
+.signin-box > p,
+.projects > p {
+  margin-top: 13px;
+  color: var(--muted);
+  max-width: 380px;
+  font-size: 15px;
+  line-height: 1.53;
+}
+.drop-token,
+.drop-docs {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  border-radius: 8px;
+  color: var(--blue);
+}
+.drop-token {
+  margin-top: 31px;
+  min-height: 104px;
+  padding: 20px;
+  line-height: 1.5;
+  border: 1px dashed #88a0e9;
+  background: #f5f8ff;
+  text-align: left;
+  font-size: 15px;
+}
+.drop-token b {
+  font-weight: 760;
+}
+.drop-token small,
+.drop-docs small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 520;
+  margin-top: 3px;
+}
+.drop-token:hover:enabled,
+.drop-docs:hover:enabled,
+.drag:enabled {
+  background: #e8efff;
+  border-color: var(--blue);
+}
+.drop-token > *,
+.drop-docs > *,
+.upload-json > * {
+  pointer-events: none;
+}
+.separator {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin: 24px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.separator::before,
+.separator::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.signin-box .token-label {
+  font-size: 14px;
+}
+.signin-box input:not([type="checkbox"]) {
+  height: 48px;
+  padding-inline: 15px;
+}
+.signin-box .button {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 17px;
+  font-size: 15px;
+}
+.signin-box .notice {
+  margin: 12px 0 0;
+}
+.hint {
+  display: flex;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--muted);
+  max-width: 385px;
+  line-height: 1.5;
+  margin: 27px 0 0;
+}
+.hint svg {
+  margin-top: 2px;
+}
+.projects {
+  max-width: 494px;
+}
+.picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+.project-search {
+  display: block;
+  position: relative;
+  margin: 20px 0 6px;
+}
+.project-search svg {
+  position: absolute;
+  left: 15px;
+  top: 14px;
+  color: var(--muted);
+}
+.project-search input[type="search"] {
+  font-weight: 540;
+  padding-left: 40px;
+}
+.project-list {
+  margin-top: 22px;
+  border-top: 1px solid var(--line);
+  max-height: 58svh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.project-list p {
+  margin-block: 18px;
+}
+.project-choice {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) 20px;
+  width: 100%;
+  align-items: center;
+  gap: 15px;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  text-align: left;
+  padding: 21px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.project-choice span {
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: 3px;
+}
+.project-choice svg:first-child {
+  color: var(--blue);
+}
+.project-choice code,
+.project-choice svg:last-child {
+  color: var(--muted);
+}
+.project-choice:hover,
+.project-choice:focus-visible {
+  background: var(--tint);
+  color: var(--blue);
+  outline-offset: -3px;
+}
+.picker-exit {
+  margin-top: 25px;
+  padding: 8px 0;
+  color: var(--muted);
+  font-weight: 680;
+}
+.picker-exit:hover {
+  color: var(--blue);
+}
+@media (max-width: 940px) {
+  .access {
+    grid-template-columns: minmax(0, 46fr) minmax(398px, 54fr);
+  }
+  .blueprint {
+    --inset: 30px;
+  }
+  .blueprint p {
+    font-size: clamp(23px, 3.1vw, 30px);
+  }
+  .access-body {
+    padding: 42px 32px;
+  }
+}
+@media (max-width: 760px) {
+  .access {
+    display: block;
+  }
+  .blueprint {
+    display: flex;
+    align-items: center;
+    isolation: isolate;
+    position: relative;
+    padding: 0 clamp(22px, 6vw, 48px);
+    min-height: 116px;
+  }
+  .blueprint p {
+    display: none;
+  }
+  .blueprint .brand {
+    font-size: 23px;
+    gap: 10px;
+  }
+  .blueprint .gateway {
+    position: absolute;
+    right: -51px;
+    top: 50%;
+    transform: translateY(-46%);
+    width: 253px;
+    min-height: 0;
+    max-height: none;
+    z-index: -1;
+  }
+  .access-body {
+    padding: clamp(28px, 6.5vh, 68px) clamp(22px, 6vw, 55px);
+  }
+  .signin-box,
+  .projects {
+    max-width: 465px;
+  }
+  .drop-token {
+    min-height: 96px;
+    margin-top: 24px;
+    padding: 15px;
+    gap: 12px;
+  }
+  .separator {
+    margin: 20px 0;
+  }
+  .project-list {
+    max-height: 54svh;
+  }
+  .project-choice {
+    padding: 18px 6px;
+  }
+}
+@media (max-width: 410px) {
+  .blueprint {
+    min-height: 94px;
+  }
+  .blueprint .gateway {
+    width: 202px;
+    right: -40px;
+  }
+  .drop-token small {
+    font-size: 12px;
+  }
+  .access-body h1 {
+    font-size: 28px;
+  }
+}
+@media (max-height: 570px) and (max-width: 760px) {
+  .blueprint {
+    min-height: 64px;
+  }
+}

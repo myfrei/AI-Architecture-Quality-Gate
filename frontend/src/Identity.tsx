@@ -1,17 +1,37 @@
-import { useRef, useState } from "react";
-import { FileKey2, ShieldCheck } from "lucide-react";
+import { type ReactNode, useRef, useState } from "react";
+import { ArrowRight, FileKey2, LockKeyhole } from "lucide-react";
 import { Notice, Spin } from "./common";
+import { Gateway } from "./Gateway";
 
 export function Logo() {
   return (
     <span className="brand">
-      <svg viewBox="0 0 36 38" fill="none" aria-hidden="true">
-        <path d="M18 1 34 10v17l-16 10L2 27V10Z" fill="#61ead0" />
-        <path d="M9 26 16 10h4l7 16h-5l-4-10-4 10z" fill="#0c2532" />
-        <path d="m18 28-3-3 3-3 3 3Z" fill="#0c2532" />
+      <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path
+          d="M2 32V18a16 16 0 0 1 32 0v14h-8V18a8 8 0 0 0-16 0v14z"
+          fill="currentColor"
+        />
+        <path d="m18 19 6 6-6 6-6-6z" fill="#ffbf6a" />
       </svg>
       ArchGuard
     </span>
+  );
+}
+
+export function AccessFrame({ children }: { children: ReactNode }) {
+  return (
+    <main className="access">
+      <div className="blueprint">
+        <Logo />
+        <Gateway />
+        <p>
+          Архитектурный контроль
+          <br />
+          изменений в коде
+        </p>
+      </div>
+      <div className="access-body">{children}</div>
+    </main>
   );
 }
 
@@ -47,86 +67,90 @@ export function Login({
     }
   };
   return (
-    <div className="login">
-      <header className="top">
-        <div className="top-inner">
-          <Logo />
-        </div>
-      </header>
-      <main className="signin">
-        <div className="signin-box">
-          <h1>Вход</h1>
-          <p>Файл доступа или токен выдаёт администратор проекта.</p>
-          <input
-            hidden
-            ref={file}
-            type="file"
-            aria-label="Файл доступа"
-            accept=".header,.txt"
-            disabled={busy}
-            onChange={(e) => {
-              const value = e.target.files?.[0];
-              e.target.value = "";
-              if (value) void login(value);
-            }}
-          />
-          <button
-            type="button"
-            className={"drop-token " + (drag ? "drag" : "")}
-            disabled={busy}
-            onClick={() => file.current?.click()}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDrag(true);
-            }}
-            onDragLeave={() => setDrag(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setDrag(false);
-              const value = e.dataTransfer.files[0];
-              if (value) void login(value);
-            }}
-          >
-            <FileKey2 size={26} />
+    <AccessFrame>
+      <div className="signin-box">
+        <h1>Вход в ArchGuard</h1>
+        <p>Используйте файл или токен, который выдал администратор проекта.</p>
+        <input
+          hidden
+          ref={file}
+          type="file"
+          aria-label="Файл доступа"
+          accept=".header,.txt"
+          disabled={busy}
+          onChange={(e) => {
+            const value = e.target.files?.[0];
+            e.target.value = "";
+            if (value) void login(value);
+          }}
+        />
+        <button
+          type="button"
+          className={"drop-token " + (drag ? "drag" : "")}
+          disabled={busy}
+          onClick={() => file.current?.click()}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDrag(true);
+          }}
+          onDragLeave={() => setDrag(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDrag(false);
+            const files = e.dataTransfer.files;
+            if (files.length === 1) void login(files[0]);
+            else setError("Выберите один файл доступа.");
+          }}
+        >
+          <FileKey2 size={25} strokeWidth={1.7} />
+          <span>
             <b>Выбрать файл доступа</b>
-            <span>Перетащите сюда файл .header</span>
-          </button>
-          <div className="separator">или</div>
-          <form
+            <small>или перетащить сюда файл .header</small>
+          </span>
+        </button>
+        <div className="separator">или</div>
+        <form
+          autoComplete="off"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (input.current) void login(input.current.value);
+          }}
+        >
+          <label htmlFor="token" className="token-label">
+            Токен доступа
+          </label>
+          <input
+            type="password"
+            ref={input}
+            id="token"
             autoComplete="off"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (input.current) void login(input.current.value);
-            }}
-          >
-            <label htmlFor="token">Токен доступа</label>
-            <input
-              type="password"
-              ref={input}
-              id="token"
-              autoComplete="off"
-              spellCheck={false}
-              required
-              maxLength={512}
-              disabled={busy}
-            />
-            {error && <Notice>{error}</Notice>}
-            <button type="submit" className="primary button" disabled={busy}>
-              {busy ? (
-                <>
-                  <Spin /> Проверяем доступ
-                </>
-              ) : (
-                <>Войти по токену</>
-              )}
-            </button>
-          </form>
-          <div className="hint">
-            <ShieldCheck size={17} />
-            После выхода или обновления страницы потребуется войти снова.
-          </div>
+            placeholder="Вставьте токен"
+            spellCheck={false}
+            required
+            maxLength={512}
+            disabled={busy}
+          />
+          {error && <Notice>{error}</Notice>}
+          <button type="submit" className="primary button" disabled={busy}>
+            {busy ? (
+              <>
+                <Spin /> Проверяем доступ
+              </>
+            ) : (
+              <>
+                Войти по токену <ArrowRight size={17} />
+              </>
+            )}
+          </button>
+        </form>
+        <div className="hint">
+          <LockKeyhole size={15} />
+          <span>
+            Токен хранится в памяти вкладки. После обновления страницы войдите
+            снова.
+          </span>
         </div>
-      </main>
-    </div>
+      </div>
+    </AccessFrame>
   );
 }

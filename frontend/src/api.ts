@@ -1,4 +1,4 @@
-import { readStages } from "./events.ts";
+import { readStages, type Stage } from "./events.ts";
 export type Scope = "TEAM" | "FULL";
 
 export interface Project {
@@ -393,7 +393,7 @@ export class Api {
       body?: object;
       key?: string;
       png?: boolean;
-      progress?: (message: string) => void;
+      progress?: (stage: Stage) => void;
     } & ImportOptions = {},
   ): Promise<T> {
     const { body, key, png } = options;
@@ -575,7 +575,7 @@ export class Api {
     );
   }
 
-  async watch(reviewId: string, progress: (message: string) => void) {
+  async watch(reviewId: string, progress: (stage: Stage) => void) {
     try {
       await this.#request<void>("reviews/" + id(reviewId) + "/events", {
         progress,

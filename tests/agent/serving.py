@@ -102,7 +102,9 @@ def summary(rows: list[Row]) -> list[Row]:
     return result
 
 
-def measure(stack: str, profile: str, rounds: int) -> Row:
+def measure(stack: str, profile: str, rounds: int, *, full_context: bool = False) -> Row:
+    if full_context and profile != "vllm":
+        raise ValueError("Full contexts require the vLLM profile")
     server = container(stack, "llm")
     worker = container(stack, "review-worker")
     cfg = PROFILES[profile]
@@ -121,6 +123,8 @@ def measure(stack: str, profile: str, rounds: int) -> Row:
     if status != "healthy" or image != cfg.image:
         raise ValueError("Run stack.py check for the requested profile first")
     flags = settings(profile, cmd)
+    if full_context and "--no-enable-prefix-caching" not in cmd:
+        raise ValueError("Disable prefix caching for the two full contexts")
     prompt = prepare(_public())
     if not prompt:
         raise ValueError("Missing P01 prompt")
@@ -138,12 +142,14 @@ def measure(stack: str, profile: str, rounds: int) -> Row:
     with ThreadPoolExecutor(1) as pool:
         memory = pool.submit(sample, server, stop) if gpu else None
         try:
-            rows = json.loads(
+            measured = json.loads(
                 subprocess.check_output(
                     ["docker", "exec", "-i", worker, "python", "-c", code],
-                    input=json.dumps(dict(prompt=body, rounds=rounds, gpu=gpu)),
+                    input=json.dumps(
+                        dict(prompt=body, rounds=rounds, gpu=gpu, full_context=full_context)
+                    ),
                     text=True,
-                    timeout=120 * (rounds * 2 + 1),
+                    timeout=120 * (rounds * 2 + 1 + int(full_context)),
                 )
             )
         finally:
@@ -162,7 +168,16 @@ def measure(stack: str, profile: str, rounds: int) -> Row:
         != started
     ):
         raise RuntimeError("Server restarted during measurement")
+    rows = measured["windows"]
     issues = []
+    if full_context:
+        context = measured.get("full_context")
+        if context is None:
+            issues.append("Long requests failed: " + measured["context_error"])
+        else:
+            extra["full_context"] = context
+            if not context["overlap_ms"] or not context["decode_tok_s"]:
+                issues.append("Incomplete two-client long-context window")
     if any(r["clients"] == 2 and not r["overlap_ms"] for r in rows):
         issues.append("Clients did not overlap")
     if any(not r["decode_tok_s"] for r in rows):
@@ -192,10 +207,15 @@ def main() -> None:
     cli.add_argument("--profile", choices=list(PROFILES), required=True)
     cli.add_argument("--rounds", type=int, choices=range(1, 11), default=3)
     cli.add_argument("--out", type=Path, required=True)
+    cli.add_argument(
+        "--full-context", action="store_true", help="Also test 2 × (3712 + 384) tokens on vLLM"
+    )
     args = cli.parse_args()
     if args.out.exists():
         cli.error("Choose a new output file")
-    report = measure(args.stack, args.profile, args.rounds)
+    if args.full_context and args.profile != "vllm":
+        cli.error("--full-context requires --profile vllm")
+    report = measure(args.stack, args.profile, args.rounds, full_context=args.full_context)
     with args.out.open("x", encoding="utf-8") as file:
         json.dump(report, file, indent=2, ensure_ascii=False, allow_nan=False)
         file.write("\n")

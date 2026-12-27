@@ -78,7 +78,9 @@ async function clean() {
   );
   assert.equal((await context.cookies()).length, 0);
   assert.equal(
-    await get("dialog,.proof,.pill,.patch,.graph,.account").count(),
+    await get(
+      "dialog,.proof,.pill,.patch,.graph,.account,.comparison,.history,.live-stages",
+    ).count(),
     0,
   );
   assert.equal(await get("#token").inputValue(), "");
@@ -103,6 +105,7 @@ async function review(id, verdict) {
   await button("Запустить проверку").click();
   await get(".pill").waitFor({ timeout: 135000 });
   assert.equal(await get(".pill").innerText(), verdict);
+  await get(".outcome:focus").waitFor();
   await noOverflow();
 }
 async function publish() {
@@ -177,19 +180,54 @@ try {
   await review("P01", "BLOCK");
   assert.equal(await get(".add mark").innerText(), "notification.delivery");
   assert.equal(await get(".node").count(), 4);
+  await get(".history summary").click();
+  const events = await get(".history li").allTextContents();
+  assert.match(events[0], /Проверка прав доступа/);
+  assert(events.some((e) => e.includes("Проверка связей в графе")));
+  await get(".history summary").click();
   assert.equal(await get(".e0.added").count(), 1);
   await get("button.diff-line").click();
   assert(await get("#findings").evaluate((e) => e === document.activeElement));
   await proof(button("CDC-01"));
   await proof(get(".e2"));
   await proof(get(".e3"));
-  await page.setViewportSize({ width: 375, height: 812 });
+  await page.setViewportSize({ width: 320, height: 720 });
   await noOverflow();
+  assert(
+    (await get("#findings").boundingBox()).y <
+      (await get(".graph").boundingBox()).y,
+  );
+  const wrap = button("Перенос строк в cdc/status.json");
+  const overflows = () =>
+    get(".diff-body").evaluate((el) => el.scrollWidth > el.clientWidth);
+  assert.equal(await overflows(), false);
+  await wrap.click();
+  assert.equal(await overflows(), true);
+  await noOverflow();
+  await wrap.click();
+  assert.equal(await overflows(), false);
+  await button("База опубликована").click();
+  await get("dialog").waitFor();
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 375, height: 812 });
   await button("Проверить другую версию").click();
   assert.equal(await get("#example").inputValue(), "P03");
+  assert.deepEqual(await get(".comparison b").allTextContents(), ["BLOCK"]);
+  assert.equal(
+    await get(
+      ".comparison .graph,.comparison .finding,.comparison .proof",
+    ).count(),
+    0,
+  );
   await review(null, "PASS");
+  assert.deepEqual(await get(".comparison b").allTextContents(), [
+    "BLOCK",
+    "PASS",
+  ]);
+  await button("Закрыть сравнение").click();
+  assert.equal(await get(".comparison").count(), 0);
   assert.equal(await get(".graph,.evidence").count(), 0);
-  await button("Сведения о доступе").click();
+  await button("Сведения о доступе · Архитектор FULL").click();
   await button("Сменить пользователя").click();
   await clean();
   await login("B");
@@ -208,8 +246,24 @@ try {
   await file("{}");
   await get("[role=alert]").waitFor();
   assert(await button("Запустить проверку").isDisabled());
-  await file(command("python3", ["-B", "examples/quiz/request.py", "P09"]));
+  const raw = command("python3", ["-B", "examples/quiz/request.py", "P09"]);
+  const sample = JSON.parse(raw);
+  sample.diff =
+    "--- a/path.sql\n+++ b/path.sql\n@@ -1234567890 +1234567890 @@\n-a\n+b\n";
+  await file(JSON.stringify(sample));
+  await get(".diff-line.add").waitFor();
+  assert(
+    await get(".add .number")
+      .last()
+      .evaluate(
+        (el) =>
+          el.clientWidth >= el.scrollWidth && el.textContent === "1234567890",
+      ),
+  );
+  await noOverflow();
+  await file(raw);
   await get('#example option[value="local"]').waitFor({ state: "attached" });
+  await get(".patch .card-title").filter({ hasText: "routes.json" }).waitFor();
   await review(null, "REVIEW");
   assert.equal(await get(".graph,.evidence,.rule").count(), 0);
   assert(!(await get("body").innerText()).includes("WS-01"));

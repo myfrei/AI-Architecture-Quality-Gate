@@ -7,7 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
-  CloudUpload,
+  BookCheck,
   FileImage,
   FileText,
   ScanText,
@@ -34,6 +34,7 @@ export function SourceDesk({
   const factsOf = (batch: Entries) =>
     documents.flatMap((d) => batch[d.id]?.draft?.candidates ?? []);
 
+  const factPanel = useRef<HTMLElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const activeImport = useRef<AbortController | null>(null);
   useEffect(() => () => activeImport.current?.abort(), []);
@@ -68,6 +69,16 @@ export function SourceDesk({
   useEffect(() => {
     if (!visible || busy || stale) setLoaded("");
   }, [visible, busy, stale]);
+  function revealFacts() {
+    const panel = factPanel.current;
+    if (
+      panel?.checkVisibility() &&
+      window.matchMedia("(max-width: 890px)").matches
+    ) {
+      panel.focus({ preventScroll: true });
+      panel.scrollIntoView({ block: "start" });
+    }
+  }
   const choose = (key = "") => {
     target.current = key;
     if (picker.current) {
@@ -155,7 +166,10 @@ export function SourceDesk({
       setEntries({ ...batch });
     }
     activeImport.current = null;
-    setCurrent(factsOf(batch).find((f) => !confirmed.has(f.id))?.id ?? "");
+    const pending = factsOf(batch).find((f) => !confirmed.has(f.id));
+    setCurrent(pending?.id ?? "");
+    if (pending && items.every(({ doc }) => batch[doc!.id]?.draft))
+      revealFacts();
     setProgress("");
   }
   function toggle() {
@@ -212,6 +226,7 @@ export function SourceDesk({
         throw new ApiError(409, "STALE");
       reset();
       setPublished(snap.snapshot_id);
+      if (factPanel.current?.checkVisibility()) window.scrollTo(0, 0);
     } catch (error) {
       setFailure(errorText(error));
       if (error instanceof ApiError && error.status === 409)
@@ -222,18 +237,8 @@ export function SourceDesk({
   }
 
   return (
-    <>
-      <div className="title-row">
-        <h1>Источники знаний</h1>
-        <button
-          className="button primary"
-          disabled={!ready || !complete || locked}
-          onClick={publish}
-        >
-          <CloudUpload size={18} />
-          Опубликовать редакцию
-        </button>
-      </div>
+    <div className="source-screen">
+      <h1>Источники знаний</h1>
       {publishedNow && (
         <div className="notice success" role="status">
           <CheckCircle2 size={18} />
@@ -256,8 +261,8 @@ export function SourceDesk({
         <section className="card source-list">
           <div className="card-title">
             <BookOpen size={18} />
-            Документы
-            <span className="total">
+            <h2>Документы</h2>
+            <span className="total" title="Распознанные документы">
               {documents.filter((d) => entries[d.id]?.draft).length} /{" "}
               {documents.length}
             </span>
@@ -272,7 +277,7 @@ export function SourceDesk({
               Распознать пакет проекта
             </button>
             <label>
-              Редакция загружаемых файлов
+              Редакция своих файлов
               <input
                 type="number"
                 value={revision}
@@ -341,12 +346,16 @@ export function SourceDesk({
                 }
               >
                 <button
+                  aria-current={
+                    fact?.source.document === d.id ? "true" : undefined
+                  }
                   disabled={!facts.length || locked}
-                  onClick={() =>
+                  onClick={() => {
                     setCurrent(
                       (facts.find((f) => !ok.has(f.id)) ?? facts[0]).id,
-                    )
-                  }
+                    );
+                    revealFacts();
+                  }}
                 >
                   <Icon size={18} />
                   <span>
@@ -377,10 +386,15 @@ export function SourceDesk({
           })}
         </section>
         <div className="stack">
-          <section className="card facts">
+          <section
+            className="card facts"
+            tabIndex={-1}
+            ref={factPanel}
+            aria-label="Сверка фактов"
+          >
             <div className="card-title">
               <ScanText size={19} />
-              Сверка фактов
+              <h2>Сверка фактов</h2>
               {fact && (
                 <div className="pager">
                   <button
@@ -412,7 +426,7 @@ export function SourceDesk({
               </div>
             ) : !fact || stale ? (
               <div className="empty">
-                <ScanText size={36} />
+                <ScanText size={36} strokeWidth={1.5} />
                 <h3>Сверьте факты с оригиналами</h3>
                 <p>
                   Выберите пакет проекта или загрузите документы. Сравните
@@ -422,7 +436,10 @@ export function SourceDesk({
             ) : (
               <>
                 <div className="assertion" aria-live="polite">
-                  <small>Извлечённый факт</small>
+                  <small>
+                    {api.label(fact.source.document, true)} · стр.{" "}
+                    {fact.source.page}
+                  </small>
                   <code>{fact.assertion}</code>
                 </div>
                 {visible && (
@@ -435,6 +452,11 @@ export function SourceDesk({
                 )}
                 <div className="confirm-row">
                   <span aria-live="polite">
+                    <progress
+                      aria-label="Подтверждено фактов"
+                      value={count}
+                      max={facts.length}
+                    />
                     Подтверждено{" "}
                     <strong>
                       {count} из {facts.length}
@@ -476,6 +498,14 @@ export function SourceDesk({
           )}
         </div>
       </div>
-    </>
+      <button
+        className="button primary"
+        disabled={!ready || !complete || locked}
+        onClick={publish}
+      >
+        <BookCheck size={18} />
+        Опубликовать редакцию
+      </button>
+    </div>
   );
 }

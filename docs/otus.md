@@ -49,11 +49,11 @@ G01–G04 охватывают автономность, развёртыван�
 | --- | --- | --- | --- |
 | S01 | Высокопроизводительный сервер LLM | [ADR 0006](architecture/decisions/adr-0006-local-generation.md) и [vLLM](../infra/agent/vllm.yaml) для Linux с NVIDIA GPU. [Порядок замера и контроль CPU](results/serving/README.md). | **Частично.** [Учебный стенд](acceptance/README.md#изоляция-проектов-и-права-доступа) работал на llama.cpp. Запуск vLLM и [запросы агента](../tests/agent/check_agent.py) на GPU не проверялись. |
 | S02 | Квантование для потребительской GPU | [Веса и контрольные суммы](../infra/generation.py). Qwen2.5-7B-Instruct AWQ 4 бит для GPU, Qwen2.5-1.5B-Instruct GGUF Q4_K_M для CPU. | **Частично.** [Измерен GGUF на CPU](results/README.md#условия-измерения). Загрузку AWQ и расход видеопамяти на выбранной карте ещё не проверяли. |
-| S03 | Оптимизация KV-кэша | [Параметры vLLM](../infra/agent/vllm.yaml). Блочный KV-кэш, доля памяти сервера 0,85, контекст 4096, до двух последовательностей. Общий кэш префиксов отключён. | **Частично.** Вместимость кэша на GPU, длинный запрос и две одновременные генерации [описаны в методике](architecture/decisions/adr-0006-local-generation.md#проверка). Замеров нет. |
-| S04 | Открытая модель с поддержкой русского языка | [Qwen2.5-Instruct](../infra/agent/README.md#локальные-профили), готовые веса. [Модель](../infra/agent/README.md#что-получает-qwen) выбирает порядок кодов и оснований. | **Проверено.** [498 ответов MODEL](acceptance/timing/README.md#повторная-проверка) на CPU. Русский текст фактов формирует приложение. Качество свободного диалога не оценивали. |
+| S03 | Оптимизация KV-кэша | [Параметры vLLM](../infra/agent/vllm.yaml). Блочный KV-кэш, доля памяти сервера 0,85, контекст 4096, до двух последовательностей. Общий кэш префиксов отключён. | **Частично.** Для GPU подготовлен [замер двух контекстов по 4096 токенов](results/serving/README.md#два-длинных-запроса). Вместимость и одновременная работа на устройстве ещё не подтверждены. |
+| S04 | Открытая модель с поддержкой русского языка | [Qwen2.5-Instruct](../infra/agent/README.md#локальные-профили), готовые веса. [Модель](../infra/agent/README.md#что-получает-qwen) выбирает порядок кодов и оснований. | **Проверено.** [505 ответов в режиме MODEL](acceptance/isolated/README.md) на CPU. Русский текст фактов формирует приложение. Качество свободного диалога не оценивали. |
 | S05 | Локальная векторная БД | [Qdrant](../infra/qdrant/bootstrap.py), [поиск](../backend/archguard/retrieval/store.py) с фильтрацией по проекту, области и версии до выдачи. | **Проверено.** [Тесты индекса](../tests/ingest/test_indexes.py) и [измерения Quiz](results/README.md#условия-измерения). Векторы размерности 384, в FULL 10 фрагментов, в TEAM 5. |
-| S06 | OpenTelemetry и трассы запросов | [ADR 0008](architecture/decisions/adr-0008-observability.md), [инструментирование](../backend/archguard/telemetry.py), [Collector](../infra/observability/collector.yaml) и Jaeger. | **Проверено.** [Тест трасс](../tests/observability/check_observability.py). В [повторной серии](acceptance/timing/README.md) у всех 498 ответов длительность генерации укладывается во время выполнения задания. В первой серии было 7 расхождений из 476. |
-| S07 | Prometheus и Grafana, задержка и токены/с | [Сбор метрик](../infra/observability/prometheus.yaml), [панель](../infra/observability/grafana/dashboards/archguard.json) и [единицы измерения](../infra/observability/README.md#как-читать-метрики). | **Проверено.** [17 запросов Grafana](acceptance/README.md#изоляция-проектов-и-права-доступа). В первом [окне Quiz](results/README.md#где-прошло-время) декодировано 5 618 токенов за 112,95 с, около 49,7 токена/с. Клиентская задержка приведена в D08. |
+| S06 | OpenTelemetry и трассы запросов | [ADR 0008](architecture/decisions/adr-0008-observability.md), [инструментирование](../backend/archguard/telemetry.py), [Collector](../infra/observability/collector.yaml) и Jaeger. | **Проверено.** [Тест трасс](../tests/observability/check_observability.py). На новой установке в [505 трассах](acceptance/isolated/README.md#где-проходит-время) генерация уложилась во время выполнения задания. [Разбор семи расхождений в первой серии](acceptance/timing/README.md). |
+| S07 | Prometheus и Grafana, задержка и токены/с | [Сбор метрик](../infra/observability/prometheus.yaml), [панель](../infra/observability/grafana/dashboards/archguard.json) и [единицы измерения](../infra/observability/README.md#как-читать-метрики). | **Проверено.** [19 запросов Grafana](acceptance/README.md#повторная-проверка-27-декабря). В первом [окне Quiz](results/README.md#где-прошло-время) декодировано 5 618 токенов за 112,95 с, около 49,7 токена/с. Клиентская задержка приведена в D08. |
 
 ## MVP
 
@@ -71,14 +71,14 @@ G01–G04 охватывают автономность, развёртыван�
 
 | ID | Требование | Материал | Проверка и результат |
 | --- | --- | --- | --- |
-| D01 | Монорепозиторий, `infra/` | [Compose](../infra/compose.yaml), [профили](../infra/stack.py), [ADR 0011](architecture/decisions/adr-0011-project-packages.md) | **Проверено.** [Подключение проектов](acceptance/README.md#изоляция-проектов-и-права-доступа) прошло без перезапуска 14 сервисов. [Запуск с чистого каталога](demo/README.md#стенд-с-чистого-каталога). |
+| D01 | Монорепозиторий, `infra/` | [Compose](../infra/compose.yaml), [профили](../infra/stack.py), [ADR 0011](architecture/decisions/adr-0011-project-packages.md) | **Проверено.** [Ядро из архива](acceptance/isolated/README.md#стенд) приняло три проекта без перезапуска 15 сервисов. [Запуск с чистого каталога](demo/README.md#стенд-с-чистого-каталога). |
 | D02 | `backend/`, агент и API на Python | [Агент](../backend/archguard/agent/flow.py), [FastAPI](../backend/archguard/api/http.py), [OpenAPI](openapi.yaml) | **Проверено.** [Сценарий API](../tests/api/check_api.py) и [результаты Quiz](acceptance/gate.json). Проверить три исхода на P03, P01 и U01. |
 | D03 | `docs/`, архитектурное описание | [ADD в Markdown](architecture/ADD.md), [исходники и SVG](architecture/views/) | **Описано.** Четыре уровня C4, пять дополнительных схем и реестр ADR. [Проверка комплекта](../tests/demo/verify.py) работает без Git. |
-| D04 | Видео 5–7 минут | [Запись](demo/ArchGuard-Projects.mp4), [главы](demo/README.md#главы) и [субтитры](demo/ArchGuard.ru.srt) | **Проверено.** 6 мин 6 с без звука. Основная запись от 15 декабря, кадр Neo4j Browser от 27 декабря. |
-| D05 | Трассы в видео | [Jaeger и Grafana](demo/README.md#как-прочитать-трассу-и-метрики) | **Проверено.** С [04:53](demo/ArchGuard.ru.srt) показаны повторный поиск и локальная генерация. |
-| D06 | Журналы vLLM в видео | [Запись на CPU](demo/README.md) | **Открыто.** В ролике работает llama.cpp. Для демонстрации журнала vLLM нужен запуск S01. |
+| D04 | Видео 5–7 минут | [Запись](demo/ArchGuard-Projects.mp4), [главы](demo/README.md#главы) и [субтитры](demo/ArchGuard.ru.srt) | **Проверено.** 6 мин 6 с без звука. Интерфейс, граф, трассы P01, нагрузка и сравнение пояснений от 27 декабря. |
+| D05 | Трассы в видео | [Jaeger и Grafana](demo/README.md#как-прочитать-трассу-и-метрики) | **Проверено.** С [04:53](demo/ArchGuard.ru.srt) видны два прохода в FULL, один в TEAM и локальная генерация. |
+| D06 | Журналы vLLM в видео | [Запись на CPU](demo/README.md) | **Открыто.** В ролике работает llama.cpp. Журнал нужно снять на [стенде с vLLM](results/serving/README.md#проверка-vllm-на-gpu). |
 | D07 | Визуализация графа в браузере БД | [Просмотр подграфа](demo/README.md#проверка-графа) | **Проверено.** В 03:51 показан [снимок Neo4j Browser](demo/neo4j-browser.png) с запросом и шестью связями, в 04:07 — локальная выгрузка. |
-| D08 | Нагрузочный отчёт на своём оборудовании | [Методика](../tests/load/projects.py), [данные](acceptance/timing/mixed/c2.json), [сводка](acceptance/timing/summary.json) | **Проверено.** [ARM64, 5 vCPU, 6 ГиБ](acceptance/timing/README.md#повторная-проверка), два клиента, 141 проверка за 300 с, 0,470 RPS. p95 Quiz 5,064 с, Orders 5,084 с. Предел пропускной способности не измеряли. |
+| D08 | Нагрузочный отчёт на своём оборудовании | [Методика](../tests/load/projects.py), [данные](acceptance/isolated/mixed/c2.json), [сводка](acceptance/isolated/summary.json) | **Проверено.** [ARM64, 5 vCPU, 6 ГиБ](acceptance/isolated/README.md), два клиента, 136 проверок за 300 с, 0,453 RPS. p95 Quiz 5,454 с, Orders 5,365 с. Предел пропускной способности не измеряли. |
 | D09 | Сдать минимум за 8 дней до защиты | История отправок в личном кабинете OTUS | **Вне репозитория.** Дату подачи фиксирует система OTUS. |
 
 ### Желательно
@@ -92,7 +92,7 @@ G01–G04 охватывают автономность, развёртыван�
 
 Запись и испытания относятся к CPU с llama.cpp. Профиль vLLM с AWQ описан в S01–S03. Измерений KV-кэша и журнала vLLM на GPU пока нет. Независимый владелец проекта [в приёмке](acceptance/owner.md) не участвовал.
 
-[Сравнение шаблонов и Qwen](explanations/README.md) проверяет текст объяснения и задержку. В [расчёте TCO](economics/README.md#сколько-стоит-ожидание-qwen) время работы ревьюера задано как допущение.
+[Сравнение шаблонов и Qwen](explanations/context/README.md) проверяет текст объяснения и задержку. В [расчёте TCO](economics/README.md#сколько-стоит-ожидание-qwen) время работы ревьюера задано как допущение.
 
 ## Проверка без стенда
 
@@ -100,7 +100,7 @@ G01–G04 охватывают автономность, развёртыван�
 
 ```bash
 python3 -B -S -m tests.demo.verify
-python3 -B -S -m tests.load.projects score docs/acceptance/timing
+python3 -B -S -m tests.load.projects score docs/acceptance/isolated
 ```
 
-Первая команда проверяет наличие и уникальность ID, ссылки и комплект документов. Она запускает CLI для P03 (`PASS`), P01 (`BLOCK`), U01 (`REVIEW`) и сверяет сохранённые отчёты. Оценка статусов остаётся за проверяющим. Вторая команда пересчитывает нагрузку из исходных наблюдений. Замеры D08 относятся к `fc7d7cd`. Для нового прогона нужны [выделенный стенд](acceptance/README.md#как-повторить-на-выделенном-стенде) и зафиксированная версия кода.
+Первая команда проверяет наличие и уникальность ID, ссылки и комплект документов. Она запускает CLI для P03 (`PASS`), P01 (`BLOCK`), U01 (`REVIEW`) и сверяет сохранённые отчёты. Оценка статусов остаётся за проверяющим. Вторая команда пересчитывает нагрузку из исходных наблюдений. Замеры D08 относятся к `5529a36`. Для нового прогона нужны [выделенный стенд](acceptance/README.md#как-повторить-на-выделенном-стенде) и зафиксированная версия кода.

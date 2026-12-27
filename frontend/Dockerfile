@@ -9,5 +9,5 @@ RUN npm test && npm run build
 
 FROM nginx:stable-alpine@sha256:f0727776f9401cbf050049551a438f4a5343b007220b14c9432af54a0bb9a849
 COPY --from=build /ui/dist/ /opt/archguard/
-COPY --from=build /ui/node_modules/@fontsource-variable/inter/LICENSE /opt/licenses/inter
+COPY --from=build /ui/node_modules/@fontsource-variable/manrope/LICENSE /opt/licenses/manrope
 COPY --from=build /ui/node_modules/@fontsource/ibm-plex-mono/LICENSE /opt/licenses/ibm-plex-mono

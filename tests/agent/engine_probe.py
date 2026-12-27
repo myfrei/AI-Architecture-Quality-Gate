@@ -1,11 +1,11 @@
-"""Executed inside the private inference network with one fixed, synthetic prompt."""
+"""Run a fixed P01 prompt and optionally two long synthetic requests in the inference network."""
 
 import json
 import math
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
-from http.client import HTTPConnection
+from http.client import HTTPConnection, HTTPException
 from threading import Barrier
 from typing import Any
 
@@ -61,20 +61,45 @@ def decode_rate(
     return None
 
 
-def window(data: bytes, gpu: bool, clients: int) -> Row:
+def long_prompt(index: int) -> bytes:
+    # Explicit token IDs fix the length independently of text tokenization. No project data.
+    return json.dumps(
+        dict(
+            model="archguard",
+            prompt=[16 + index] * 3712,
+            add_special_tokens=False,
+            ignore_eos=True,
+            temperature=0,
+            max_tokens=384,
+            stream=False,
+        )
+    ).encode()
+
+
+def window(data: bytes | None, gpu: bool, clients: int) -> Row:
+    full = data is None
+    if full and (not gpu or clients != 2):
+        raise ValueError("Full contexts require two vLLM clients")
+    endpoint = "/v1/completions" if full else "/v1/chat/completions"
     barrier = Barrier(clients, timeout=5)
 
-    def send() -> Row:
+    def send(index: int) -> Row:
+        body = long_prompt(index) if data is None else data
         barrier.wait()
         started = time.monotonic()
-        result = json.loads(request("/v1/chat/completions", data))
+        result = json.loads(request(endpoint, body))
         finished = time.monotonic()
-        if result["choices"][0]["finish_reason"] != "stop":
+        if result["choices"][0]["finish_reason"] != ("length" if full else "stop"):
             raise ValueError("Incomplete generation")
         tokens = result["usage"]["completion_tokens"]
-        if not isinstance(tokens, int) or not 1 <= tokens <= 384:
+        if type(tokens) is not int or not 1 <= tokens <= 384:
             raise ValueError("Invalid output length")
         row = dict(start=started, end=finished, tokens=tokens)
+        if full:
+            inputs = result["usage"]["prompt_tokens"]
+            if type(inputs) is not int or inputs != 3712 or tokens != 384:
+                raise ValueError("Wrong length in the full-context test")
+            row["prompt_tokens"] = inputs
         if not gpu:
             timing = result["timings"]
             if timing["predicted_n"] != tokens or not 0 < timing["predicted_ms"] < 90000:
@@ -85,7 +110,7 @@ def window(data: bytes, gpu: bool, clients: int) -> Row:
     before = counters(request("/metrics")) if gpu else {}
     samples = []
     with ThreadPoolExecutor(clients) as pool:
-        futures = [pool.submit(send) for _ in range(clients)]
+        futures = [pool.submit(send, index) for index in range(clients)]
         while gpu and wait(futures, timeout=0.15).not_done:
             samples.append(counters(request("/metrics")))
         rows = [f.result() for f in futures]
@@ -115,7 +140,11 @@ def window(data: bytes, gpu: bool, clients: int) -> Row:
     return dict(
         clients=clients,
         requests=[
-            {"tokens": r["tokens"], "latency_ms": round(1000 * (r["end"] - r["start"]), 3)}
+            {
+                "tokens": r["tokens"],
+                "latency_ms": round(1000 * (r["end"] - r["start"]), 3),
+                **({"prompt_tokens": r["prompt_tokens"]} if full else {}),
+            }
             for r in rows
         ],
         overlap_ms=round(max(0, overlap) * 1000, 3) if clients > 1 else None,
@@ -134,4 +163,19 @@ if __name__ == "__main__":
     data = json.dumps(payload(Prompt(**config["prompt"])), allow_nan=False).encode()
     window(data, config["gpu"], 1)
     runs = [window(data, config["gpu"], n) for _ in range(config["rounds"]) for n in (1, 2)]
-    print(json.dumps(runs, allow_nan=False))
+    report: Row = {"windows": runs}
+    if config.get("full_context"):
+        try:
+            report["full_context"] = window(None, config["gpu"], 2)
+        except (
+            HTTPException,
+            OSError,
+            RuntimeError,
+            ValueError,
+            KeyError,
+            TypeError,
+            IndexError,
+        ) as error:
+            # Preserve the short P01 observations even if the long request failed.
+            report["context_error"] = type(error).__name__
+    print(json.dumps(report, allow_nan=False))

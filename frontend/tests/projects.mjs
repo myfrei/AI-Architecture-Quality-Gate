@@ -2,6 +2,7 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { readFileSync } from "node:fs";
 const {
   ARCHGUARD_PORT: port,
   ARCHGUARD_SECRETS_DIR: dir,
@@ -79,7 +80,18 @@ try {
   assert.equal(await button("Запустить проверку").count(), 0);
   await shot("orders");
   assert.equal(await locator('a[href="#sources"]').count(), 0);
-  await locator("#localPatch").setInputFiles(patch);
+  const files = await page.evaluateHandle(
+    (content) => {
+      const data = new DataTransfer();
+      data.items.add(
+        new File([content], "orders.json", { type: "application/json" }),
+      );
+      return data;
+    },
+    readFileSync(patch, "utf8"),
+  );
+  await locator(".upload-json").dispatchEvent("drop", { dataTransfer: files });
+  await files.dispose();
   await locator(".entry .chooser .muted")
     .filter({ hasText: "change.sql" })
     .waitFor();
@@ -89,7 +101,9 @@ try {
   await button("DB-01").click();
   await locator("dialog img").waitFor();
   await page.keyboard.press("Escape");
-  await button("Сменить проект").click();
+  await button("Проверить другую версию").click();
+  assert.equal(await locator(".comparison").count(), 0);
+  await page.getByRole("button", { name: /^Сменить проект · / }).click();
   await pick("Quiz");
   await locator("#example").selectOption("P01");
   const admitted = page.waitForResponse(
@@ -97,14 +111,14 @@ try {
   );
   await button("Запустить проверку").click();
   assert.equal((await admitted).status(), 202);
-  await button("Сменить проект").click();
+  await page.getByRole("button", { name: /^Сменить проект · / }).click();
   await pick("Orders");
   await locator(".chooser .primary:enabled").waitFor();
   assert.equal(await button("Запустить проверку").count(), 0);
   assert.equal(await locator(".pill,.proof,.patch,.graph,dialog").count(), 0);
   await page.setViewportSize({ width: 390, height: 844 });
   await shot("orders-mobile");
-  await button("Сменить проект").click();
+  await page.getByRole("button", { name: /^Сменить проект · / }).click();
   await pick("Quiz");
   await locator("#example").selectOption("P01");
   await button("Запустить проверку").click();
@@ -128,10 +142,22 @@ try {
     await recognize(page);
   }
   await shot("quiz-draft");
+  const approvals = locator(".confirm-row progress");
+  assert.equal(await approvals.getAttribute("value"), "0");
+  assert.equal(await approvals.getAttribute("max"), "10");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await locator(".doc-row").nth(1).locator("button").first().click();
+  await locator(".facts:focus").waitFor();
+  assert((await locator(".facts").boundingBox()).y < 160);
+  await locator(".facts img").waitFor();
+  assert(await button("Опубликовать редакцию").isDisabled());
+  await shot("quiz-source-mobile");
   await button("Выйти").click();
   await locator("#token").waitFor();
   assert.equal(
-    await locator(".doc-row,.proof,.account,.project-line").count(),
+    await locator(
+      ".doc-row,.proof,.account,.project-line,.comparison,.history",
+    ).count(),
     0,
   );
   assert.deepEqual(errors, []);

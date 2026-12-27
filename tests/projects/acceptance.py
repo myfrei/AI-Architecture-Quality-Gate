@@ -140,6 +140,47 @@ def orders(stack: str, port: int, folder: Path) -> None:
     result(api, "A", submit(api, "A", p, uuid4().hex), "BLOCK")
 
 
+def predicate(stack: str, port: int, folder: Path) -> None:
+    """Promote the two v2 declarations together on the verified Orders fixture."""
+    original = check_package(folder, "orders")
+    api = Demo(stack, port, "orders")
+    initial = api.call("B", "workspace")
+    check(initial["draft"]["version"] == original.version, "Expected the original Orders draft")
+    check(initial["active_snapshot_id"], "Publish Orders first")
+    foreign = UPDATE + " WHERE id = 31"
+
+    def review(project: Project, sql: str, verdict: str) -> Row:
+        payload = projects.request(project, SQL, sql, "Проверить изменение")
+        ticket = api.call("A", "reviews", 202, body=payload, key=uuid4().hex)
+        return result(api, "A", "reviews/" + ticket["review_id"], verdict)
+
+    first = review(original, foreign, "REVIEW")
+    with TemporaryDirectory() as tmp:
+        folder_v2 = Path(tmp) / "orders"
+        shutil.copytree(folder, folder_v2)
+        doc = folder_v2 / "project.json"
+        config = json.loads(doc.read_text())
+        config["files"][0]["parser"] = "sql.update.v2"
+        config["rules"][0]["type"] = "ownership.write.v2"
+        doc.write_text(json.dumps(config))
+        candidate = load(folder_v2)[0]
+        register(stack, folder_v2)
+    waiting = review(original, foreign, "REVIEW")
+    check(first["revision"] == waiting["revision"], "Draft affected a live check")
+    stage(api, candidate, "B")
+    block = review(candidate, foreign, "BLOCK")
+    check(block["revision"] != first["revision"], "No new visible edition")
+    check(block["head_sha"] == first["head_sha"], "The patch changed between editions")
+    finding = block["findings"][0]
+    check(finding["rule"] == "DB-01", "Expected an ownership decision")
+    proof = finding["sources"][0]
+    check(proof["document"] == "owners" and proof["page"] == 1, "Missing ownership row")
+    api.call("A", "evidence/" + proof["id"])
+    review(candidate, "UPDATE checkout.orders SET quantity = 2 WHERE id = 31", "PASS")
+    review(candidate, foreign + " AND quantity = 1", "REVIEW")
+    review(candidate, "UPDATE unknown.invoice SET quantity = 2 WHERE id = 31", "REVIEW")
+
+
 def collision(stack: str, port: int, folder: Path) -> None:
     p = check_package(folder, "warehouse")
     first = check_package(ROOT / "examples/orders", "orders")
@@ -230,7 +271,7 @@ def main() -> None:
     parser.add_argument("--stack", required=True)
     parser.add_argument("--port", required=True, type=int)
     parser.add_argument("--package", type=Path)
-    parser.add_argument("step", choices=("inventory", "orders", "warehouse", "update"))
+    parser.add_argument("step", choices=("inventory", "orders", "warehouse", "update", "predicate"))
     args = parser.parse_args()
     check(args.stack != "archguard", "Use a disposable test stack")
     gateway = container(args.stack, "gateway")
@@ -241,7 +282,7 @@ def main() -> None:
         return
     if not args.package:
         parser.error("--package is required")
-    {"orders": orders, "warehouse": collision, "update": update}[args.step](
+    {"orders": orders, "warehouse": collision, "update": update, "predicate": predicate}[args.step](
         args.stack, args.port, args.package
     )
     check(before == inventory(args.stack), "Deployment changed")
