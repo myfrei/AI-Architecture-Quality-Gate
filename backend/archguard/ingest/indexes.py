@@ -180,6 +180,13 @@ def _vectors(
             raise RuntimeError("Qdrant: projection mismatch")
 
 
+def graph_auth() -> str:
+    key = Path("/run/secrets/neo4j_auth").read_bytes().removesuffix(b"\n")
+    if not re.fullmatch(rb"neo4j/[a-f0-9]{64}", key):
+        raise RuntimeError("Invalid index credentials")
+    return base64.b64encode(key.replace(b"/", b":", 1)).decode("ascii")
+
+
 def _cypher(auth: str, statements: list[dict[str, Any]]) -> list[dict[str, Any]]:
     response = _request(
         "neo4j",
@@ -300,13 +307,10 @@ def publish_indexes(
         if not re.fullmatch(r"[a-z0-9_]{1,80}", collection):
             raise RuntimeError("Invalid collection")
         _validate(allowed, scope, scope_id, projection_id, records)
-        graph_key = Path("/run/secrets/neo4j_auth").read_bytes().removesuffix(b"\n")
         vector_key = Path("/run/secrets/qdrant_admin").read_bytes().removesuffix(b"\n")
-        if not re.fullmatch(rb"neo4j/[a-f0-9]{64}", graph_key) or not re.fullmatch(
-            rb"[a-f0-9]{64}", vector_key
-        ):
+        if not re.fullmatch(rb"[a-f0-9]{64}", vector_key):
             raise RuntimeError("Invalid index credentials")
-        auth = base64.b64encode(graph_key.replace(b"/", b":", 1)).decode("ascii")
+        auth = graph_auth()
         context = {"project_id": project_id, "scope_id": scope_id}
         _graph({**context, "snapshot_id": projection_id}, records, auth, verify_only)
         _vectors(

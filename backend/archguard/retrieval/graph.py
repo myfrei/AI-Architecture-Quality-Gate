@@ -1,59 +1,50 @@
-"""Read a bounded subgraph, with proof on every edge and scope on every hop."""
+"""Cross-check the bounded subgraph returned by the private read facade."""
 
-import base64
 import hashlib
-import re
+import json
+import socket
 from dataclasses import replace
-from pathlib import Path
 from typing import Any
 
+from archguard import ipc
+from archguard.graph_reader import MAX_REPLY, MAX_REQUEST, SOCKET
 from archguard.ingest.config import MAX_FACTS
-from archguard.ingest.indexes import _ENDPOINTS, _cypher
+from archguard.ingest.indexes import _ENDPOINTS
 
 from .models import Projection, Routes, Unavailable
 
-# These queries have no user-supplied labels, relationship types or query fragments.
-_EDGES = """
-MATCH (a)-[r:APPLIES_TO|OWNS|CONSUMED_BY|WRITES]->(b),
-      (a)-[proof:SUPPORTED_BY]->(c:Chunk)
-WHERE r.assertion_id IN $ids AND r.assertion_id = proof.assertion_id
-  AND r.assertion_id = c.assertion_id AND r.chunk_id = proof.chunk_id
-  AND c.key = r.chunk_id AND c.chunk_id = r.chunk_id
-  AND all(x IN [a,b,c,r,proof] WHERE x.project_id=$project_id
-      AND x.scope_id=$scope_id AND x.snapshot_id=$projection_id)
-RETURN r.assertion_id,r.chunk_id,labels(a),a.key,type(r),labels(b),b.key,
-       r.qualifier,c.document_id,c.text_hash
-ORDER BY r.assertion_id LIMIT $limit
-"""
-_PATHS = """
-MATCH (t:Resource)-[c:CONSUMED_BY]->(w:Service)-[r:WRITES]->(d:Resource)
-WHERE t.key IN $topics AND c.assertion_id IN $ids AND r.assertion_id IN $ids
-  AND all(x IN [t,w,d,c,r] WHERE x.project_id=$project_id
-      AND x.scope_id=$scope_id AND x.snapshot_id=$projection_id)
-RETURN c.assertion_id,r.assertion_id
-ORDER BY t.key,w.key,d.key,c.assertion_id,r.assertion_id LIMIT $limit
-"""
 
-
-def _read(query: str, view: Projection, topics: list[str]) -> list[list[Any]]:
-    secret = Path("/run/secrets/neo4j_auth").read_bytes().removesuffix(b"\n")
-    if not re.fullmatch(rb"neo4j/[a-f0-9]{64}", secret):
-        raise Unavailable("INVALID_GRAPH_CREDENTIALS")
-    auth = base64.b64encode(secret.replace(b"/", b":", 1)).decode("ascii")
-    params = {
-        "project_id": view.project_id,
-        "scope_id": view.scope_id,
-        "projection_id": view.id,
-        "ids": [f.id for f in view.facts],
-        "topics": topics,
-        "limit": MAX_FACTS + 1,
-    }
-    result = _cypher(auth, [{"statement": query, "parameters": params}])
-    return [entry["row"] for entry in result[0]["data"]]
+def _read(op: str, view: Projection, topics: list[str]) -> list[list[Any]]:
+    request = json.dumps(
+        {
+            "op": op,
+            "project_id": view.project_id,
+            "scope_id": view.scope_id,
+            "projection_id": view.id,
+            "ids": [f.id for f in view.facts],
+            "topics": topics,
+        }
+    ).encode()
+    if len(request) > MAX_REQUEST:
+        raise Unavailable("GRAPH_LIMIT")
+    try:
+        with socket.socket(socket.AF_UNIX) as conn:
+            conn.settimeout(32)
+            conn.connect(str(SOCKET))
+            ipc.send(conn, request)
+            rows = json.loads(ipc.receive(conn, MAX_REPLY))
+    except ValueError:
+        raise OSError("GRAPH_UNAVAILABLE") from None
+    width = 10 if op == "edges" else 2
+    if not isinstance(rows, list) or not all(
+        isinstance(row, list) and len(row) == width for row in rows
+    ):
+        raise Unavailable("GRAPH_REFERENCE_MISMATCH")
+    return rows
 
 
 def verified(view: Projection) -> Projection:
-    rows = _read(_EDGES, view, [])
+    rows = _read("edges", view, [])
     if len(rows) > MAX_FACTS:
         raise Unavailable("GRAPH_LIMIT")
     expected = {f.id: f for f in view.facts}
@@ -82,7 +73,7 @@ def verified(view: Projection) -> Projection:
 def routes(view: Projection, topics: list[str]) -> Routes:
     if not topics or not {"connector-table", "delivery-flow"} <= view.visible_roles:
         return Routes()
-    rows = _read(_PATHS, view, topics)
+    rows = _read("paths", view, topics)
     if len(rows) > MAX_FACTS:
         return Routes()
     # A missing relationship or a partial graph response cannot prove absence.

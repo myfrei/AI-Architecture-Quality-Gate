@@ -140,10 +140,10 @@ class TopologyTests(unittest.TestCase):
                 "Service": name,
                 "State": "running",
                 "Health": "healthy",
-                "Networks": "test_data",
+                "Networks": "test_graph" if name in {"neo4j", "graph-reader"} else "test_data",
                 "Publishers": [{"PublishedPort": 0}],
             }
-            for name in stack.DATABASES
+            for name in stack.DATA_SERVICES
         ]
         self.port = {
             "URL": "127.0.0.1",
@@ -160,6 +160,20 @@ class TopologyTests(unittest.TestCase):
                 "Publishers": [self.port],
             }
         )
+
+    def test_graph_facade_separates_worker_and_database(self) -> None:
+        for name in ("neo4j", "graph-reader"):
+            row = next(r for r in self.rows if r["Service"] == name)
+            with patch.dict(row, Networks="test_data"), self.assertRaises(stack.StackError):
+                stack.verify_services(self.rows, "test", 8088)
+        for name in stack.API_SERVICES:
+            network = {"decoder": "none", "publication-worker": "test_data,test_graph"}.get(
+                name, "test_data"
+            )
+            self.rows.append(self.rows[0] | {"Service": name, "Networks": network})
+        row = next(r for r in self.rows if r["Service"] == "review-worker")
+        with patch.dict(row, Networks="test_data,test_graph"), self.assertRaises(stack.StackError):
+            stack.verify_services(self.rows, "test", 8088, api=True)
 
     def test_only_local_gateway_and_healthy_private_stores(self) -> None:
         stack.verify_services(self.rows, "test", 8088)
@@ -183,7 +197,7 @@ class TopologyTests(unittest.TestCase):
         networks = {
             "api": "test_data,test_telemetry",
             "review-worker": "test_data,test_telemetry,test_inference",
-            "publication-worker": "test_data",
+            "publication-worker": "test_data,test_graph",
             "decoder": "none",
             "llm": "test_inference",
             "grafana": "test_monitoring",
@@ -220,7 +234,9 @@ class TopologyTests(unittest.TestCase):
 
     def test_api_only_allows_an_offline_decoder_and_private_workers(self) -> None:
         for service in stack.API_SERVICES:
-            network = "none" if service == "decoder" else "test_data"
+            network = {"decoder": "none", "publication-worker": "test_data,test_graph"}.get(
+                service, "test_data"
+            )
             self.rows.append(self.rows[0] | {"Service": service, "Networks": network})
         stack.verify_services(self.rows, "test", 8088, api=True)
         next(r for r in self.rows if r["Service"] == "decoder")["Networks"] = "test_data"
@@ -232,6 +248,7 @@ class TopologyTests(unittest.TestCase):
             networks = {
                 "decoder": "none",
                 "review-worker": "test_inference,test_data",
+                "publication-worker": "test_data,test_graph",
             }.get(service, "test_data")
             self.rows.append(self.rows[0] | {"Service": service, "Networks": networks})
         self.rows.append(self.rows[0] | {"Service": "llm", "Networks": "test_inference"})

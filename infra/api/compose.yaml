@@ -25,13 +25,15 @@ services:
     pull_policy: never
     entrypoint: ["python", "-m", "archguard.api.decoder"]
     network_mode: none
+    environment:
+      ARCHGUARD_DECODER_SLOTS: "${ARCHGUARD_DECODER_SLOTS:-1}"
     user: "65532:65532"
     read_only: true
     tmpfs: ["/tmp:rw,noexec,size=128m"]
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
-    mem_limit: 1g
-    pids_limit: 64
+    mem_limit: "${ARCHGUARD_DECODER_SLOTS:-1}g"
+    pids_limit: 128
     cpus: 2
     restart: unless-stopped
     volumes:
@@ -44,6 +46,7 @@ services:
   api:
     <<: *service
     environment:
+      ARCHGUARD_DECODER_SLOTS: "${ARCHGUARD_DECODER_SLOTS:-1}"
       ARCHGUARD_V1_PROJECT: "${ARCHGUARD_V1_PROJECT:-}"
     secrets: [pg_api]
     mem_limit: 768m
@@ -64,8 +67,9 @@ services:
     init: true
     entrypoint: ["python", "-m", "archguard.api.worker"]
     mem_limit: 3g
-    secrets: [pg_agent, neo4j_auth, qdrant_reader]
+    secrets: [pg_agent, qdrant_reader]
     volumes:
+      - graph_socket:/graph:ro
       - ../backend:/app/backend:ro
       - ${ARCHGUARD_MODEL_DIR:?Use stack.py}:/model:ro
       - ${ARCHGUARD_RERANK_DIR:?Use stack.py}:/reranker:ro
@@ -78,6 +82,7 @@ services:
     init: true
     entrypoint: ["python", "-m", "archguard.api.publisher"]
     mem_limit: 2304m
+    networks: [data, graph]
     secrets: [pg_ingest, neo4j_auth, qdrant_admin]
     volumes:
       - ../backend:/app/backend:ro

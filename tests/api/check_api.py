@@ -152,7 +152,9 @@ class Demo:
             check((item["revision"] is None) == (full["active_snapshot_id"] is None), "Readiness")
         return full, team
 
-    def submit_file(self, filename: str, raw: bytes, revision: int, status: int) -> dict[str, Any]:
+    def submit_file(
+        self, filename: str, raw: bytes, revision: int, status: int | tuple[int, ...]
+    ) -> dict[str, Any]:
         boundary = uuid4().hex
         fields = {
             "doc_key": Path(filename).stem,

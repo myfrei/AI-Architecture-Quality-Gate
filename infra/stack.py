@@ -18,7 +18,7 @@ from typing import Any
 
 INFRA = Path(__file__).resolve().parent
 API_SERVICES = ("decoder", "api", "review-worker", "publication-worker")
-DATABASES = ("postgres", "neo4j", "qdrant")
+DATA_SERVICES = ("postgres", "neo4j", "qdrant", "graph-reader")
 MONITORED = ("collector", "jaeger", "prometheus", "grafana")
 KEYS = (
     "pg_admin",
@@ -114,7 +114,7 @@ def verify_services(
     monitor_port: int | None = None,
     gpu: bool = False,
 ) -> None:
-    required = {*DATABASES, "gateway"}
+    required = {*DATA_SERVICES, "gateway"}
     if api:
         required.update(API_SERVICES)
     if inference:
@@ -134,7 +134,11 @@ def verify_services(
         network = "control" if service == "gateway" else "data"
         expected_network = "none" if service == "decoder" else f"{project}_{network}"
         expected = {expected_network}
-        if service == "llm":
+        if service in {"graph-reader", "neo4j"}:
+            expected = {f"{project}_graph"}
+        elif service == "publication-worker":
+            expected.add(f"{project}_graph")
+        elif service == "llm":
             expected = {f"{project}_inference"}
         elif inference and service == "review-worker":
             expected.add(f"{project}_inference")
@@ -232,6 +236,8 @@ def execute(
             ARCHGUARD_OPERATOR_UID=f"{os.getuid()}:{os.getgid()}",
         )
     api = api or llm is not None or monitor_port is not None
+    if api and env.get("ARCHGUARD_DECODER_SLOTS", "1") not in {"1", "2"}:
+        raise StackError("Choose one or two decoder slots")
     if api or action == "prepare":
         sys.path.insert(0, str(INFRA.parent))
         from infra.ingest import MODEL, RERANKER, prepare
@@ -338,7 +344,7 @@ def execute(
         compose("ps", "--all")
         return
     if action == "pull":
-        services_to_pull = [*DATABASES, "sql", "vectors"]
+        services_to_pull = [*DATA_SERVICES, "sql", "vectors"]
         if not api:
             services_to_pull.append("gateway")
         if monitor_port:
@@ -350,7 +356,7 @@ def execute(
     if monitor_port:
         operator_headers(root)
     if action == "up":
-        compose("up", "-d", "--wait", "--wait-timeout", "150", "--pull", "never", *DATABASES)
+        compose("up", "-d", "--wait", "--wait-timeout", "150", "--pull", "never", *DATA_SERVICES)
     expected = hashlib.sha256((root / "neo4j_auth").read_bytes()).hexdigest()
     mounted = compose("exec", "-T", "neo4j", "sha256sum", "/run/auth/neo4j", capture=True)
     if not secrets.compare_digest(expected, mounted.partition(" ")[0]):
@@ -394,7 +400,7 @@ def execute(
         monitor_port=monitor_port,
         gpu=gpu,
     )
-    private = ["data"]
+    private = ["data", "graph"]
     if llm:
         private.append("inference")
     if monitor_port:
