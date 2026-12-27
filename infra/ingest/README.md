@@ -106,6 +106,7 @@ python3 -m tests.ingest.check_storage --stack "$project"
 docker run --rm --pull never --network none --read-only --tmpfs /tmp \
   -v "$PWD/backend:/app/backend:ro" -v "$PWD/infra:/app/infra:ro" \
   -v "$PWD/tests:/app/tests:ro" -v "$PWD/examples:/app/examples:ro" \
+  -v "$PWD/docs:/app/docs:ro" \
   --entrypoint python archguard-ingest:local -m unittest discover -s tests
 ```
 

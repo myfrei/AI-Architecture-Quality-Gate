@@ -13,7 +13,7 @@ graph [labelloc=t,fontsize=18,label=<<B>C3. Компоненты агента MV
  n22 [fillcolor="#204f9a",color="#204f9a",fontcolor="white",label=<<B>Пояснение</B><BR/><FONT POINT-SIZE="11">prepare · render</FONT><BR/><BR/><FONT POINT-SIZE="13">Сверяет коды и ссылки. При<br/>ошибке берёт шаблон.</FONT>>]
  n23 [fillcolor="#106455",color="#106455",fontcolor="white",label=<<B>Реестр и очередь</B><BR/><FONT POINT-SIZE="11">PostgreSQL</FONT><BR/><BR/><FONT POINT-SIZE="13">Пакеты, права, редакции,<br/>факты, отчёты и аудит.</FONT>>]
  n25 [fillcolor="#106455",color="#106455",fontcolor="white",label=<<B>Векторный индекс</B><BR/><FONT POINT-SIZE="11">Qdrant</FONT><BR/><BR/><FONT POINT-SIZE="13">Отбирает фрагменты в<br/>выбранной проекции.</FONT>>]
- n26 [fillcolor="#106455",color="#106455",fontcolor="white",label=<<B>Граф знаний</B><BR/><FONT POINT-SIZE="11">Neo4j</FONT><BR/><BR/><FONT POINT-SIZE="13">Хранит утверждённые связи с<br/>источниками.</FONT>>]
+ n29 [fillcolor="#106455",color="#106455",fontcolor="white",label=<<B>Чтение графа</B><BR/><FONT POINT-SIZE="11">Python · Unix socket</FONT><BR/><BR/><FONT POINT-SIZE="13">Сверяет связи и пути.<br/>Только edges и paths.</FONT>>]
  n27 [fillcolor="#106455",color="#106455",fontcolor="white",label=<<B>Локальная Qwen</B><BR/><FONT POINT-SIZE="11">llama.cpp</FONT><BR/><BR/><FONT POINT-SIZE="13">Упорядочивает основания.<br/>Профиль GGUF.</FONT>>]
  n15 -> n16 [label="Запускает\nпроверку"]
  n15 -> n23 [label="Сохраняет отчёт"]
@@ -25,6 +25,6 @@ graph [labelloc=t,fontsize=18,label=<<B>C3. Компоненты агента MV
  n16 -> n21 [label="Принимает решение"]
  n21 -> n22 [label="Передаёт\nоснования"]
  n19 -> n25 [label="Отбирает\nфрагменты"]
- n20 -> n26 [label="Подтверждает\nсвязи"]
+ n20 -> n29 [label="Подтверждает\nсвязи"]
  n22 -> n27 [label="Запрашивает\nпояснение"]
 }

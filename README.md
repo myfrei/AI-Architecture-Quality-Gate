@@ -78,6 +78,6 @@ python3 infra/stack.py check "${profile[@]}"
 
 - [Развёртывание](docs/architecture/views/Deployment.svg) · [Потоки данных](docs/architecture/views/DataFlow.svg) · [Контракт API](docs/openapi.yaml)
 - [Проверка проектов и прав доступа](docs/acceptance/README.md) · [Тесты интерфейса](frontend/README.md) · [Трассы и метрики](infra/observability/README.md)
-- [Учебный пакет Quiz](examples/quiz/README.md) · [Сравнение шаблонов с Qwen](docs/explanations/README.md) · [Экономика и TCO](docs/economics/README.md)
+- [Учебный пакет Quiz](examples/quiz/README.md) · [Сравнение шаблонов с Qwen](docs/explanations/context/README.md) · [Экономика и TCO](docs/economics/README.md)
 
-[Профиль vLLM с AWQ](infra/agent/README.md) подготовлен для Linux с NVIDIA GPU. Запуск на GPU и [подключение проекта независимым владельцем](docs/acceptance/owner.md) пока не проверены.
+[Профиль vLLM с AWQ](infra/agent/README.md) и [сценарий сравнения с CPU](docs/results/serving/README.md) подготовлены для Linux с NVIDIA GPU. Запуск на GPU и [подключение проекта независимым владельцем](docs/acceptance/owner.md) пока не проверены.

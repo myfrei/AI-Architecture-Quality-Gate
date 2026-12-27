@@ -30,6 +30,7 @@ workspace "ArchGuard" "Архитектурный контроль нескол�
             pg = container "Реестр и очередь" "Пакеты, права, редакции, факты, отчёты и аудит." "PostgreSQL" "Store"
             files = container "Исходники и вырезки" "Хранит байты по SHA-256." "Том ingest_objects" "Store"
             q = container "Векторный индекс" "Отбирает фрагменты в выбранной проекции." "Qdrant" "Store"
+            reader = container "Чтение графа" "Сверяет связи и пути. Разрешены только edges и paths." "Python, Unix socket" "Store"
             neo = container "Граф знаний" "Хранит утверждённые связи с источниками." "Neo4j" "Store"
             llm = container "Локальная Qwen" "Упорядочивает основания. Профиль GGUF." "llama.cpp" "Data"
             obs = container "Сбор трасс" "Отбирает технические поля и передаёт их в Jaeger." "OTel Collector" "Ops"
@@ -45,7 +46,7 @@ workspace "ArchGuard" "Архитектурный контроль нескол�
         ag.registry -> ag.pg "Записывает версии и назначения" "SQL"
         dev -> ag.ui "Открывает проверку"
         owner -> ag.ui "Подтверждает факты"
-        ag.ui -> ag.edge "Запрашивает отчёт" "HTTP"
+        ag.ui -> ag.edge "Получает этапы и отчёт" "HTTP, SSE"
         ag.edge -> ag.api "Передаёт запрос в Unix-сокет" "HTTP, Unix socket"
         ag.api -> ag.decoder "Передаёт файл в Unix-сокет" "Unix socket"
         ag.api -> ag.pg "Ставит задания" "SQL"
@@ -56,7 +57,8 @@ workspace "ArchGuard" "Архитектурный контроль нескол�
         ag.ingest -> ag.neo "Публикует связи"
         ag.agent -> ag.pg "Берёт и завершает задания" "SQL"
         ag.agent -> ag.q "Ищет фрагменты"
-        ag.agent -> ag.neo "Проверяет пути"
+        ag.agent -> ag.reader "Проверяет пути" "Unix socket"
+        ag.reader -> ag.neo "Читает связи" "Cypher"
         ag.agent -> ag.llm "Запрашивает пояснение" "HTTP"
         ag.api -> ag.obs "Передаёт трассы" "OTLP"
         ag.agent -> ag.obs "Передаёт трассы" "OTLP"
@@ -70,7 +72,7 @@ workspace "ArchGuard" "Архитектурный контроль нескол�
         ag.agent.plan -> ag.agent.check "Принимает решение"
         ag.agent.check -> ag.agent.output "Передаёт основания"
         ag.agent.search -> ag.q "Отбирает фрагменты"
-        ag.agent.tools -> ag.neo "Подтверждает связи"
+        ag.agent.tools -> ag.reader "Подтверждает связи" "Unix socket"
         ag.agent.output -> ag.llm "Запрашивает пояснение"
     }
     views {
@@ -82,7 +84,7 @@ workspace "ArchGuard" "Архитектурный контроль нескол�
         }
         container ag "C2" "Профиль GGUF · синий — управление, зелёный — данные, фиолетовый — вход, охра — трассировка." {
             title "C2. Контейнеры ядра MVP"
-            include dev owner operator ag.registry ag.ui ag.edge ag.api ag.decoder ag.ingest ag.agent ag.pg ag.files ag.q ag.neo ag.llm ag.obs
+            include dev owner operator ag.registry ag.ui ag.edge ag.api ag.decoder ag.ingest ag.agent ag.pg ag.files ag.q ag.reader ag.neo ag.llm ag.obs
             autoLayout tb
         }
         component ag.agent "C3" "Синим показаны компоненты review-worker, зелёным — зависимости процесса." {

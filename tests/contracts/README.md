@@ -8,6 +8,7 @@
 docker run --rm --pull never --network none --read-only --tmpfs /tmp \
   -v "$PWD/backend:/app/backend:ro" -v "$PWD/examples:/app/examples:ro" \
   -v "$PWD/tests:/app/tests:ro" -v "$PWD/infra:/app/infra:ro" \
+  -v "$PWD/docs:/app/docs:ro" \
   --entrypoint python archguard-agent:local -m unittest discover -s tests -v
 ```
 
