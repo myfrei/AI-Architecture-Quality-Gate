@@ -18,7 +18,7 @@ python3 infra/stack.py pull "${profile[@]}"
 python3 infra/stack.py prepare "${profile[@]}"
 ```
 
-Для варианта с шаблонными пояснениями уберите `--llm gguf` из массива. Для Linux с одной NVIDIA GPU и настроенным Container Toolkit замените `gguf` на `vllm`. Этот профиль использует AWQ и добавляет [сбор загрузки GPU](gpu.yaml).
+Для варианта с шаблонными пояснениями уберите `--llm gguf` из массива. Для Linux с одной NVIDIA GPU и настроенным Container Toolkit замените `gguf` на `vllm`. Этот профиль использует AWQ и добавляет [сбор загрузки и памяти GPU](gpu.yaml). Три серии проходят [фильтр Prometheus](prometheus.yaml). [Пример измерений на T4](../../docs/results/serving/t4/gpu-load.jsonl).
 
 ## Проверка автономности
 

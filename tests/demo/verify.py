@@ -10,9 +10,8 @@ from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree
 
 from examples.quiz.request import build
-from tests.agent.compare import validate as validate_serving
 from tests.api.check_api import FILES
-from tests.demo import tco
+from tests.demo import gpu, tco
 from tests.explanations import score as explanations
 from tests.judge import fields
 from tests.judge import score as judge
@@ -86,7 +85,7 @@ def documentation(root: Path) -> None:
     context = docs / "explanations" / "context"
     judge.verify(context)
     fields.verify(context)
-    validate_serving(json.loads((docs / "results/serving/gguf.json").read_text()), "gguf")
+    gpu.verify(docs / "results")
     pages = [
         root / "README.md",
         matrix,
@@ -96,6 +95,7 @@ def documentation(root: Path) -> None:
         docs / "demo/README.md",
         docs / "results/README.md",
         docs / "results/serving/README.md",
+        docs / "results/serving/t4/README.md",
         docs / "acceptance/README.md",
         docs / "acceptance/timing/README.md",
         docs / "acceptance/isolated/README.md",

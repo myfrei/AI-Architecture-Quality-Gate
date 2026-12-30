@@ -26,6 +26,13 @@ def positive(value: object) -> float:
 
 
 def validate(report: Row, profile: str) -> None:
+    if report["issues"] != []:
+        raise ValueError(f"{profile}: check issues")
+    validate_observations(report, profile)
+
+
+def validate_observations(report: Row, profile: str) -> None:
+    """Recompute recorded windows, including short requests saved before a long timeout."""
     config = PROFILES[profile]
     prompt = prepare(_public())
     if not prompt:
@@ -36,7 +43,6 @@ def validate(report: Row, profile: str) -> None:
         "model_revision": config.revision,
         "image": config.image,
         "warmup": 1,
-        "issues": [],
         "prompt_sha256": hashlib.sha256(
             json.dumps(asdict(prompt), sort_keys=True).encode()
         ).hexdigest(),

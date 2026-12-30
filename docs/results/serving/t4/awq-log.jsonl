@@ -1,0 +1,36 @@
+{"utc":"2026-12-30T17:13:38.501421630Z","source":"vllm","excerpts":["vLLM API server version 0.14.1"]}
+{"utc":"2026-12-30T17:14:30.259345496Z","source":"vllm","excerpts":["Using FLASHINFER attention backend"]}
+{"utc":"2026-12-30T17:14:31.472420831Z","source":"vllm","excerpts":["Loading weights took 1.06 seconds"]}
+{"utc":"2026-12-30T17:14:31.950678565Z","source":"vllm","excerpts":["Model loading took 5.2 GiB memory and 22.842719 seconds"]}
+{"utc":"2026-12-30T17:14:53.200988013Z","source":"vllm","excerpts":["Available KV cache memory: 6.1 GiB"]}
+{"utc":"2026-12-30T17:14:53.548416565Z","source":"vllm","excerpts":["GPU KV cache size: 114,176 tokens"]}
+{"utc":"2026-12-30T17:14:53.548439905Z","source":"vllm","excerpts":["Maximum concurrency for 4,096 tokens per request: 27.88x"]}
+{"utc":"2026-12-30T17:14:57.530256527Z","source":"vllm","excerpts":["Application startup complete."]}
+{"utc":"2026-12-30T17:15:27.530889479Z","source":"vllm","excerpts":["Avg prompt throughput: 24.2 tokens/s","Avg generation throughput: 2.6 tokens/s","Running: 1 reqs","Waiting: 0 reqs","GPU KV cache usage: 0.2%"]}
+{"utc":"2026-12-30T17:15:37.530742092Z","source":"vllm","excerpts":["Avg prompt throughput: 0.0 tokens/s","Avg generation throughput: 4.5 tokens/s","Running: 1 reqs","Waiting: 0 reqs","GPU KV cache usage: 0.2%"]}
+{"utc":"2026-12-30T17:15:47.531228970Z","source":"vllm","excerpts":["Avg prompt throughput: 24.2 tokens/s","Avg generation throughput: 4.6 tokens/s","Running: 1 reqs","Waiting: 0 reqs","GPU KV cache usage: 0.3%"]}
+{"utc":"2026-12-30T17:15:57.531530158Z","source":"vllm","excerpts":["Avg prompt throughput: 48.4 tokens/s","Avg generation throughput: 6.3 tokens/s","Running: 2 reqs","Waiting: 0 reqs","GPU KV cache usage: 0.5%"]}
+{"utc":"2026-12-30T17:16:07.531952592Z","source":"vllm","excerpts":["Avg prompt throughput: 0.0 tokens/s","Avg generation throughput: 9.2 tokens/s","Running: 2 reqs","Waiting: 0 reqs","GPU KV cache usage: 0.6%"]}
+{"utc":"2026-12-30T17:16:17.532084679Z","source":"vllm","excerpts":["Avg prompt throughput: 24.2 tokens/s","Avg generation throughput: 5.0 tokens/s","Running: 1 reqs","Waiting: 0 reqs","GPU KV cache usage: 0.3%"]}
+{"utc":"2026-12-30T17:16:27.532155401Z","source":"vllm","excerpts":["Avg prompt throughput: 48.4 tokens/s","Avg generation throughput: 5.3 tokens/s","Running: 2 reqs","Waiting: 0 reqs","GPU KV cache usage: 0.4%"]}
+{"utc":"2026-12-30T17:16:37.532146494Z","source":"vllm","excerpts":["Avg prompt throughput: 0.0 tokens/s","Avg generation throughput: 9.0 tokens/s","Running: 2 reqs","Waiting: 0 reqs","GPU KV cache usage: 0.5%"]}
+{"utc":"2026-12-30T17:16:47.532592969Z","source":"vllm","excerpts":["Avg prompt throughput: 24.2 tokens/s","Avg generation throughput: 5.9 tokens/s","Running: 1 reqs","Waiting: 0 reqs","GPU KV cache usage: 0.2%"]}
+{"utc":"2026-12-30T17:16:57.532636901Z","source":"vllm","excerpts":["Avg prompt throughput: 0.0 tokens/s","Avg generation throughput: 4.4 tokens/s","Running: 0 reqs","Waiting: 0 reqs","GPU KV cache usage: 0.0%"]}
+{"utc":"2026-12-30T17:17:07.533286271Z","source":"vllm","excerpts":["Avg prompt throughput: 48.4 tokens/s","Avg generation throughput: 8.6 tokens/s","Running: 2 reqs","Waiting: 0 reqs","GPU KV cache usage: 0.5%"]}
+{"utc":"2026-12-30T17:17:17.533764521Z","source":"vllm","excerpts":["Avg prompt throughput: 24.2 tokens/s","Avg generation throughput: 7.1 tokens/s","Running: 1 reqs","Waiting: 0 reqs","GPU KV cache usage: 0.2%"]}
+{"utc":"2026-12-30T17:17:27.534111769Z","source":"vllm","excerpts":["Avg prompt throughput: 0.0 tokens/s","Avg generation throughput: 4.3 tokens/s","Running: 1 reqs","Waiting: 0 reqs","GPU KV cache usage: 0.3%"]}
+{"utc":"2026-12-30T17:17:37.534010693Z","source":"vllm","excerpts":["Avg prompt throughput: 48.4 tokens/s","Avg generation throughput: 7.1 tokens/s","Running: 2 reqs","Waiting: 0 reqs","GPU KV cache usage: 0.5%"]}
+{"utc":"2026-12-30T17:17:47.533824219Z","source":"vllm","excerpts":["Avg prompt throughput: 24.2 tokens/s","Avg generation throughput: 8.5 tokens/s","Running: 1 reqs","Waiting: 0 reqs","GPU KV cache usage: 0.2%"]}
+{"utc":"2026-12-30T17:17:57.534345181Z","source":"vllm","excerpts":["Avg prompt throughput: 0.0 tokens/s","Avg generation throughput: 4.3 tokens/s","Running: 1 reqs","Waiting: 0 reqs","GPU KV cache usage: 0.3%"]}
+{"utc":"2026-12-30T17:18:07.535817240Z","source":"vllm","excerpts":["Avg prompt throughput: 48.4 tokens/s","Avg generation throughput: 5.5 tokens/s","Running: 2 reqs","Waiting: 0 reqs","GPU KV cache usage: 0.4%"]}
+{"utc":"2026-12-30T17:18:17.535853167Z","source":"vllm","excerpts":["Avg prompt throughput: 0.0 tokens/s","Avg generation throughput: 8.6 tokens/s","Running: 2 reqs","Waiting: 0 reqs","GPU KV cache usage: 0.5%"]}
+{"utc":"2026-12-30T17:18:27.536540789Z","source":"vllm","excerpts":["Avg prompt throughput: 742.3 tokens/s","Avg generation throughput: 4.8 tokens/s","Running: 2 reqs","Waiting: 0 reqs","GPU KV cache usage: 6.5%"]}
+{"utc":"2026-12-30T17:18:37.536904840Z","source":"vllm","excerpts":["Avg prompt throughput: 0.0 tokens/s","Avg generation throughput: 8.6 tokens/s","Running: 2 reqs","Waiting: 0 reqs","GPU KV cache usage: 6.6%"]}
+{"utc":"2026-12-30T17:18:47.537004136Z","source":"vllm","excerpts":["Avg prompt throughput: 0.0 tokens/s","Avg generation throughput: 8.6 tokens/s","Running: 2 reqs","Waiting: 0 reqs","GPU KV cache usage: 6.7%"]}
+{"utc":"2026-12-30T17:18:57.537393705Z","source":"vllm","excerpts":["Avg prompt throughput: 0.0 tokens/s","Avg generation throughput: 8.6 tokens/s","Running: 2 reqs","Waiting: 0 reqs","GPU KV cache usage: 6.8%"]}
+{"utc":"2026-12-30T17:19:07.538488136Z","source":"vllm","excerpts":["Avg prompt throughput: 0.0 tokens/s","Avg generation throughput: 8.4 tokens/s","Running: 2 reqs","Waiting: 0 reqs","GPU KV cache usage: 6.8%"]}
+{"utc":"2026-12-30T17:19:17.538784873Z","source":"vllm","excerpts":["Avg prompt throughput: 0.0 tokens/s","Avg generation throughput: 8.6 tokens/s","Running: 2 reqs","Waiting: 0 reqs","GPU KV cache usage: 6.9%"]}
+{"utc":"2026-12-30T17:19:27.538773483Z","source":"vllm","excerpts":["Avg prompt throughput: 0.0 tokens/s","Avg generation throughput: 8.6 tokens/s","Running: 2 reqs","Waiting: 0 reqs","GPU KV cache usage: 7.0%"]}
+{"utc":"2026-12-30T17:19:37.539068059Z","source":"vllm","excerpts":["Avg prompt throughput: 0.0 tokens/s","Avg generation throughput: 8.6 tokens/s","Running: 2 reqs","Waiting: 0 reqs","GPU KV cache usage: 7.1%"]}
+{"utc":"2026-12-30T17:19:47.538715153Z","source":"vllm","excerpts":["Avg prompt throughput: 0.0 tokens/s","Avg generation throughput: 8.4 tokens/s","Running: 2 reqs","Waiting: 0 reqs","GPU KV cache usage: 7.1%"]}
+{"utc":"2026-12-30T17:19:57.539614215Z","source":"vllm","excerpts":["Avg prompt throughput: 0.0 tokens/s","Avg generation throughput: 2.8 tokens/s","Running: 0 reqs","Waiting: 0 reqs","GPU KV cache usage: 0.0%"]}

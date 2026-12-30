@@ -11,6 +11,16 @@ from typing import Any
 from .score import calculate
 
 
+def review_count(count: int) -> str:
+    if 11 <= count % 100 <= 14:
+        return f"{count} проверок"
+    if count % 10 == 1:
+        return f"{count} проверка"
+    if count % 10 in (2, 3, 4):
+        return f"{count} проверки"
+    return f"{count} проверок"
+
+
 def draw(runs: list[dict[str, Any]]) -> str:
     end = runs[0]["window_us"]
     done = [
@@ -38,7 +48,7 @@ def draw(runs: list[dict[str, Any]]) -> str:
         top = 85 + 194 * n
         title = "Один клиент" if n == 0 else "Два клиента"
         result.append(
-            f'<text x="32" y="{top - 16}" font-size="16" font-weight="600">{title} · {len(rows)} проверок</text>'
+            f'<text x="32" y="{top - 16}" font-size="16" font-weight="600">{title} · {review_count(len(rows))}</text>'
         )
         for tick in range(5):
             y = top + tick * 32

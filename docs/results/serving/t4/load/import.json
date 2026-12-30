@@ -1,0 +1,24 @@
+{
+  "uploads_with_checks_us": [
+    2526470,
+    1073161,
+    1718013,
+    1281657,
+    2269607
+  ],
+  "publication_us": 5521334,
+  "elapsed_us": 14472267,
+  "approved": 10,
+  "index": {
+    "FULL": {
+      "documents": 5,
+      "chunks": 10,
+      "assertions": 10
+    },
+    "TEAM": {
+      "documents": 2,
+      "chunks": 5,
+      "assertions": 5
+    }
+  }
+}

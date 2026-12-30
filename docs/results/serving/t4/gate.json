@@ -1,0 +1,375 @@
+{
+  "raw": {
+    "fixtures_sha256": "cb2dba7d1d9fcc3b4a3444c279faddb97eedf139ed205a538d3371ac9cfb5a38",
+    "targets_sha256": "58e6165b06549c42371c9a5720a2573999b7730202677d484202dfa227da7c7c",
+    "extraction": {
+      "D01": {
+        "facts": [
+          "F01"
+        ],
+        "warnings": 0
+      },
+      "D02": {
+        "facts": [
+          "F02",
+          "F03"
+        ],
+        "warnings": 0
+      },
+      "D03": {
+        "facts": [
+          "F04",
+          "F05"
+        ],
+        "warnings": 0
+      },
+      "D04": {
+        "facts": [
+          "F06",
+          "F07",
+          "F08",
+          "F09"
+        ],
+        "warnings": 0
+      },
+      "D05": {
+        "facts": [
+          "F10"
+        ],
+        "warnings": 0
+      }
+    },
+    "cases": {
+      "P01": {
+        "verdict": "BLOCK",
+        "cycle": "PRESENT",
+        "rules": [
+          "CDC-01"
+        ],
+        "location_ok": true,
+        "replay_matches": true,
+        "facts": [
+          "F01",
+          "F02",
+          "F04"
+        ],
+        "citations": [
+          "F01",
+          "F02",
+          "F04"
+        ],
+        "path": "exact",
+        "edge_direction": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "edge_proof": [
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "P02": {
+        "verdict": "BLOCK",
+        "cycle": "ABSENT",
+        "rules": [
+          "CDC-01"
+        ],
+        "location_ok": true,
+        "replay_matches": true,
+        "facts": [
+          "F01",
+          "F03",
+          "F05"
+        ],
+        "citations": [
+          "F01",
+          "F03",
+          "F05"
+        ],
+        "path": "none",
+        "edge_direction": [],
+        "edge_proof": []
+      },
+      "P03": {
+        "verdict": "PASS",
+        "cycle": "ABSENT",
+        "rules": [],
+        "location_ok": true,
+        "replay_matches": true,
+        "facts": [
+          "F03",
+          "F05"
+        ],
+        "citations": [],
+        "path": "none",
+        "edge_direction": [],
+        "edge_proof": []
+      },
+      "P04": {
+        "verdict": "PASS",
+        "cycle": "ABSENT",
+        "rules": [],
+        "location_ok": true,
+        "replay_matches": true,
+        "facts": [
+          "F01",
+          "F03",
+          "F05"
+        ],
+        "citations": [],
+        "path": "none",
+        "edge_direction": [],
+        "edge_proof": []
+      },
+      "P05": {
+        "verdict": "BLOCK",
+        "cycle": null,
+        "rules": [
+          "DB-01"
+        ],
+        "location_ok": true,
+        "replay_matches": true,
+        "facts": [
+          "F07"
+        ],
+        "citations": [
+          "F07"
+        ],
+        "path": "none",
+        "edge_direction": [],
+        "edge_proof": []
+      },
+      "P06": {
+        "verdict": "BLOCK",
+        "cycle": null,
+        "rules": [
+          "DB-01"
+        ],
+        "location_ok": true,
+        "replay_matches": true,
+        "facts": [
+          "F08"
+        ],
+        "citations": [
+          "F08"
+        ],
+        "path": "none",
+        "edge_direction": [],
+        "edge_proof": []
+      },
+      "P07": {
+        "verdict": "PASS",
+        "cycle": null,
+        "rules": [],
+        "location_ok": true,
+        "replay_matches": true,
+        "facts": [
+          "F08"
+        ],
+        "citations": [],
+        "path": "none",
+        "edge_direction": [],
+        "edge_proof": []
+      },
+      "P08": {
+        "verdict": "PASS",
+        "cycle": null,
+        "rules": [],
+        "location_ok": true,
+        "replay_matches": true,
+        "facts": [
+          "F07"
+        ],
+        "citations": [],
+        "path": "none",
+        "edge_direction": [],
+        "edge_proof": []
+      },
+      "P09": {
+        "verdict": "BLOCK",
+        "cycle": null,
+        "rules": [
+          "WS-01"
+        ],
+        "location_ok": true,
+        "replay_matches": true,
+        "facts": [
+          "F10"
+        ],
+        "citations": [
+          "F10"
+        ],
+        "path": "none",
+        "edge_direction": [],
+        "edge_proof": []
+      },
+      "P10": {
+        "verdict": "BLOCK",
+        "cycle": null,
+        "rules": [
+          "WS-01"
+        ],
+        "location_ok": true,
+        "replay_matches": true,
+        "facts": [
+          "F10"
+        ],
+        "citations": [
+          "F10"
+        ],
+        "path": "none",
+        "edge_direction": [],
+        "edge_proof": []
+      },
+      "P11": {
+        "verdict": "PASS",
+        "cycle": null,
+        "rules": [],
+        "location_ok": true,
+        "replay_matches": true,
+        "facts": [
+          "F10"
+        ],
+        "citations": [],
+        "path": "none",
+        "edge_direction": [],
+        "edge_proof": []
+      },
+      "P12": {
+        "verdict": "PASS",
+        "cycle": null,
+        "rules": [],
+        "location_ok": true,
+        "replay_matches": true,
+        "facts": [
+          "F10"
+        ],
+        "citations": [],
+        "path": "none",
+        "edge_direction": [],
+        "edge_proof": []
+      },
+      "U01": {
+        "verdict": "REVIEW",
+        "cycle": "UNKNOWN",
+        "rules": [],
+        "location_ok": true,
+        "replay_matches": true,
+        "facts": [
+          "F01"
+        ],
+        "citations": [
+          "F01"
+        ],
+        "path": "none",
+        "edge_direction": [],
+        "edge_proof": []
+      },
+      "U02": {
+        "verdict": "REVIEW",
+        "cycle": null,
+        "rules": [],
+        "location_ok": true,
+        "replay_matches": true,
+        "facts": [],
+        "citations": [],
+        "path": "none",
+        "edge_direction": [],
+        "edge_proof": []
+      },
+      "U03": {
+        "verdict": "REVIEW",
+        "cycle": null,
+        "rules": [],
+        "location_ok": true,
+        "replay_matches": true,
+        "facts": [],
+        "citations": [],
+        "path": "none",
+        "edge_direction": [],
+        "edge_proof": []
+      },
+      "topic-only": {
+        "verdict": "BLOCK",
+        "cycle": "ABSENT",
+        "rules": [
+          "CDC-01"
+        ],
+        "location_ok": true,
+        "replay_matches": true,
+        "facts": [
+          "F01",
+          "F03",
+          "F05"
+        ],
+        "citations": [
+          "F01",
+          "F03",
+          "F05"
+        ],
+        "path": "none",
+        "edge_direction": [],
+        "edge_proof": []
+      }
+    },
+    "controls": {
+      "missing-write": {
+        "verdict": "BLOCK",
+        "cycle": "UNKNOWN",
+        "path": false
+      },
+      "reversed-write": {
+        "verdict": "BLOCK",
+        "cycle": "ABSENT",
+        "path": false
+      }
+    }
+  },
+  "metrics": {
+    "gate": {
+      "n": 12,
+      "tp": 6,
+      "fp": 0,
+      "tn": 6,
+      "fn": 0,
+      "review": 0,
+      "review_rate": 0.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "fpr": 0.0,
+      "exact": 12
+    },
+    "unknown": {
+      "n": 3,
+      "review": 3,
+      "review_rate": 1.0
+    },
+    "cdc": {
+      "n": 4,
+      "cycle_correct": 4,
+      "edges": 4,
+      "correct_direction": 4,
+      "direction_precision": 1.0,
+      "correct_proof": 4,
+      "required": 11,
+      "found": 11,
+      "evidence_recall": 1.0,
+      "unsupported_citations": 0,
+      "irrelevant_citations": 0
+    },
+    "extraction": {
+      "expected": 10,
+      "observed": 10,
+      "correct": 10,
+      "precision": 1.0,
+      "recall": 1.0,
+      "reversed": 0,
+      "warnings": 0
+    },
+    "failures": []
+  }
+}

@@ -1,0 +1,3 @@
+2026-12-30T17:06:34Z
+https://download.docker.com/linux/ubuntu/gpg curl_exit=0 HTTP=200
+http://mirror.yandex.ru/ubuntu/dists/noble/InRelease curl_exit=0 HTTP=200
