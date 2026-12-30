@@ -19,7 +19,7 @@ services:
       - --port
       - "8080"
       - --quantization
-      - awq
+      - ${ARCHGUARD_AWQ_KERNEL:?Use stack.py}
       - --dtype
       - half
       - --max-model-len

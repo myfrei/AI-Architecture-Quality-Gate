@@ -101,6 +101,22 @@ class CredentialsTests(unittest.TestCase):
 
 
 class ServingTests(unittest.TestCase):
+    @patch("infra.stack.subprocess.run")
+    def test_vllm_limits_kernel_selection_to_the_pinned_awq_weights(self, run: Any) -> None:
+        keys = Path(self.enterContext(TemporaryDirectory())) / "keys"
+        with patch.dict(os.environ):
+            os.environ.pop("ARCHGUARD_AWQ_KERNEL", None)
+            stack.execute("pull", "test", keys, 8088, llm="vllm")
+            self.assertEqual(run.call_args.kwargs["env"]["ARCHGUARD_AWQ_KERNEL"], "awq_marlin")
+            os.environ["ARCHGUARD_AWQ_KERNEL"] = "awq"
+            stack.execute("pull", "test", keys, 8088, llm="vllm")
+            self.assertEqual(run.call_args.kwargs["env"]["ARCHGUARD_AWQ_KERNEL"], "awq")
+            run.reset_mock()
+            os.environ["ARCHGUARD_AWQ_KERNEL"] = "gptq"
+            with self.assertRaisesRegex(stack.StackError, "ARCHGUARD_AWQ_KERNEL"):
+                stack.execute("pull", "test", keys, 8088, llm="vllm")
+            run.assert_not_called()
+
     def test_artifacts_are_pinned_to_a_revision_and_container_digest(self) -> None:
         for serving in PROFILES.values():
             self.assertRegex(serving.image, r"@sha256:[0-9a-f]{64}$")

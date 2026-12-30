@@ -237,7 +237,15 @@ vllm:num_requests_running 2
             "half",
         ]
         self.assertEqual(settings("vllm", cfg)["--max-num-seqs"], "2")
-        for invalid in [cfg[:-1], cfg + ["--max-num-seqs", "4"], cfg[:1] + ["8192"] + cfg[2:]]:
+        marlin = [v if v != "awq" else "awq_marlin" for v in cfg]
+        self.assertEqual(settings("vllm", marlin)["--quantization"], "awq_marlin")
+        for invalid in [
+            cfg[:-1],
+            cfg + ["--max-num-seqs", "4"],
+            cfg[:1] + ["8192"] + cfg[2:],
+            cfg + ["--quantization", "awq_marlin"],
+            [v if v != "awq" else "gptq" for v in cfg],
+        ]:
             with self.assertRaises(ValueError):
                 settings("vllm", invalid)
         reply = b'{"choices":[{"finish_reason":"stop"}],"usage":{"completion_tokens":21}}'

@@ -144,6 +144,7 @@ def gpu_notes(report: Row) -> list[str]:
     fraction = f"{max(usage):.1%}".replace(".", ",") if usage else "нет отсчётов"
     observed = len(active) - active.count(None)
     notes = [
+        f"Режим обработки весов AWQ в vLLM — `{report['settings']['--quantization']}`.",
         f"Наблюдаемый максимум VRAM — {max(samples)} из {capacity} МиБ.",
         f"Вместимость KV-кэша по журналу — {tokens} токенов. Два полных контекста требуют 8192.",
         f"Максимальная наблюдаемая доля занятого кэша в парных окнах P01 — {fraction}.",
