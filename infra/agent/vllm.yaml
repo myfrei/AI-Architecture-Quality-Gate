@@ -1,5 +1,8 @@
 services:
   llm:
+    environment:
+      # TorchInductor calls getpass.getuser() even when the host UID has no passwd entry.
+      USER: archguard
     entrypoint: ["vllm", "serve"]
     command:
       - /weights
