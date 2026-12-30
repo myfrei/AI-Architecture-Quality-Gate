@@ -7,7 +7,7 @@ scrape_configs:
       - targets: ["telemetry-api:9464", "telemetry-worker:9464"]
     metric_relabel_configs:
       - source_labels: [__name__]
-        regex: 'archguard_((queue|execution|step)_seconds_(count|sum|bucket)|(export_failures|http_requests|reviews|retries|generation_tokens|generation_seconds)_total|gpu_utilization_ratio)'
+        regex: 'archguard_((queue|execution|step)_seconds_(count|sum|bucket)|(export_failures|http_requests|reviews|retries|generation_tokens|generation_seconds)_total|gpu_utilization_ratio|gpu_memory_(used|total)_bytes)'
         action: keep
       - action: labelkeep
         regex: '__name__|job|instance|step|outcome|kind|timing|le'
