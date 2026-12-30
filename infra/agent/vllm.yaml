@@ -3,6 +3,12 @@ services:
     environment:
       # TorchInductor calls getpass.getuser() even when the host UID has no passwd entry.
       USER: archguard
+      # Only the private, in-memory compiler caches need executable mappings.
+      TRITON_CACHE_DIR: /run/archguard-jit/triton
+      TORCHINDUCTOR_CACHE_DIR: /run/archguard-jit/torch
+      FLASHINFER_WORKSPACE_BASE: /run/archguard-jit/flashinfer
+      TVM_FFI_CACHE_DIR: /run/archguard-jit/tvm
+      VLLM_CACHE_ROOT: /run/archguard-jit/vllm
     entrypoint: ["vllm", "serve"]
     command:
       - /weights
@@ -35,7 +41,9 @@ services:
               count: 1
               capabilities: [gpu]
     shm_size: 2g
-    tmpfs: ["/tmp:rw,size=4g"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=1g
+      - /run/archguard-jit:rw,exec,nosuid,nodev,size=3g,mode=1777
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=3).close()"]
       start_period: 8m
