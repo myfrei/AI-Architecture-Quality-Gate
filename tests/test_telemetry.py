@@ -1,6 +1,8 @@
 """Trace correlation must survive the SQL queue without carrying business data."""
 
+import re
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -156,6 +158,18 @@ class TelemetryTests(unittest.TestCase):
             self.assertEqual(conn.request.call_count, 2)
             client.assert_called_with("collector", 4318, timeout=2)
         self.assertEqual(registry.get_sample_value("archguard_export_failures_total"), 2)
+
+    def test_prometheus_keeps_the_gpu_metrics_used_by_grafana(self) -> None:
+        root = Path(__file__).resolve().parents[1] / "infra/observability"
+        dashboard = (root / "grafana/dashboards/archguard.json").read_text()
+        names = set(re.findall(r"\barchguard_gpu_\w+", dashboard))
+        with patch("infra.observability.gpu.subprocess.run") as run:
+            run.return_value.stdout = b"43, 9123, 15360\n"
+            self.assertEqual(names, {metric.name for metric in Utilization().collect()})
+        config = (root / "prometheus.yaml").read_text()
+        (keep,) = re.findall(r"regex: '([^'\n]+)'\s+action: keep\b", config)
+        self.assertEqual({name for name in names if not re.fullmatch(keep, name)}, set())
+        self.assertIsNone(re.fullmatch(keep, "archguard_gpu_unknown_bytes"))
 
     def test_gpu_emits_only_a_valid_single_device_sample(self) -> None:
         with patch("infra.observability.gpu.subprocess.run") as run:

@@ -1,0 +1,151 @@
+{
+  "utc": "2026-12-30T17:27:41.764904+00:00",
+  "runtime_sha": "5f1214f5dca4b2af42324636ee5006cef386e2d2d462df7566ed18cca7fc3bfe",
+  "cpu_count": 8,
+  "machine": "x86_64",
+  "kernel": "6.8.0-163-generic",
+  "os": "Ubuntu 24.04.5 LTS",
+  "gpu": "Tesla T4",
+  "driver": "580.196.11",
+  "total_mib": 15360,
+  "compute_capability": "7.5",
+  "docker": "29.10.2",
+  "compose": "5.8.1",
+  "services": {
+    "api": {
+      "status": "healthy",
+      "restart_count": 0,
+      "limit_bytes": 805306368,
+      "limit_nanocpu": 2000000000,
+      "read_only": true
+    },
+    "collector": {
+      "status": "running",
+      "restart_count": 0,
+      "limit_bytes": 268435456,
+      "limit_nanocpu": 1000000000,
+      "read_only": true
+    },
+    "decoder": {
+      "status": "healthy",
+      "restart_count": 0,
+      "limit_bytes": 1073741824,
+      "limit_nanocpu": 2000000000,
+      "read_only": true
+    },
+    "gateway": {
+      "status": "healthy",
+      "restart_count": 0,
+      "limit_bytes": 67108864,
+      "limit_nanocpu": 0,
+      "read_only": true,
+      "loopback_port": 18094
+    },
+    "gpu": {
+      "status": "healthy",
+      "restart_count": 0,
+      "limit_bytes": 134217728,
+      "limit_nanocpu": 500000000,
+      "read_only": true
+    },
+    "grafana": {
+      "status": "running",
+      "restart_count": 0,
+      "limit_bytes": 469762048,
+      "limit_nanocpu": 1000000000,
+      "read_only": true
+    },
+    "graph-reader": {
+      "status": "healthy",
+      "restart_count": 0,
+      "limit_bytes": 134217728,
+      "limit_nanocpu": 500000000,
+      "read_only": true
+    },
+    "jaeger": {
+      "status": "running",
+      "restart_count": 0,
+      "limit_bytes": 402653184,
+      "limit_nanocpu": 1000000000,
+      "read_only": true
+    },
+    "llm": {
+      "status": "healthy",
+      "restart_count": 0,
+      "limit_bytes": 0,
+      "limit_nanocpu": 0,
+      "read_only": true,
+      "runtime": {
+        "non_root": true,
+        "named_user": true,
+        "tmp_noexec": true,
+        "weights_ro": true,
+        "root_ro": true,
+        "jit_exec": true,
+        "jit_nodev_nosuid": true,
+        "offline": true,
+        "drop_all": true,
+        "no_new_privileges": true
+      },
+      "inference_internal": true
+    },
+    "monitor": {
+      "status": "healthy",
+      "restart_count": 0,
+      "limit_bytes": 67108864,
+      "limit_nanocpu": 1000000000,
+      "read_only": true,
+      "loopback_port": 16686
+    },
+    "neo4j": {
+      "status": "healthy",
+      "restart_count": 0,
+      "limit_bytes": 2147483648,
+      "limit_nanocpu": 0,
+      "read_only": false
+    },
+    "postgres": {
+      "status": "healthy",
+      "restart_count": 0,
+      "limit_bytes": 805306368,
+      "limit_nanocpu": 0,
+      "read_only": false
+    },
+    "prometheus": {
+      "status": "running",
+      "restart_count": 0,
+      "limit_bytes": 536870912,
+      "limit_nanocpu": 1000000000,
+      "read_only": true
+    },
+    "publication-worker": {
+      "status": "healthy",
+      "restart_count": 0,
+      "limit_bytes": 2415919104,
+      "limit_nanocpu": 2000000000,
+      "read_only": true
+    },
+    "qdrant": {
+      "status": "healthy",
+      "restart_count": 0,
+      "limit_bytes": 1073741824,
+      "limit_nanocpu": 0,
+      "read_only": false
+    },
+    "review-worker": {
+      "status": "healthy",
+      "restart_count": 0,
+      "limit_bytes": 3221225472,
+      "limit_nanocpu": 2000000000,
+      "read_only": true
+    }
+  },
+  "serving_image": "vllm/vllm-openai:v0.14.1@sha256:6bf34e50e2387dc46dc87a9d6a945fdd616a022bccfddd949052f54063ebcb8c",
+  "prometheus": {
+    "archguard_gpu_utilization_ratio": 0.0,
+    "archguard_gpu_memory_used_bytes": 13458472960.0,
+    "archguard_gpu_memory_total_bytes": 16106127360.0,
+    "archguard_export_failures_total": 0.0,
+    "archguard_generation_tokens_total": 1036.0
+  }
+}

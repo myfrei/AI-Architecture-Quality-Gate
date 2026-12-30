@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 from xml.etree import ElementTree
 
 from tests.load.bench import decode_memory, request, spans
-from tests.load.plot import draw
+from tests.load.plot import draw, review_count
 from tests.load.projects import validate_window
 from tests.load.score import nearest, summarize, validate_attempts
 
@@ -65,6 +65,11 @@ class LoadTests(unittest.TestCase):
         circles = svg.findall(".//{http://www.w3.org/2000/svg}circle")
         # Two in-window jobs per series and one legend symbol.
         self.assertEqual(len(circles), 5)
+        self.assertIn("Один клиент · 2 проверки", "".join(svg.itertext()))
+        self.assertEqual(review_count(121), "121 проверка")
+        self.assertEqual(review_count(162), "162 проверки")
+        self.assertEqual(review_count(112), "112 проверок")
+        self.assertEqual(review_count(217), "217 проверок")
 
     def test_nearest_rank_includes_small_samples_without_interpolation(self) -> None:
         self.assertIsNone(nearest([], 95))

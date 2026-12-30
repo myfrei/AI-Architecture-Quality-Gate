@@ -13,7 +13,7 @@ from pathlib import Path
 from threading import Event
 from typing import Any
 
-from infra.generation import PROFILES
+from infra.generation import AWQ_KERNELS, PROFILES
 from tests.agent.test_explanation import _public, prepare
 from tests.api.check_lifecycle import container
 
@@ -26,16 +26,21 @@ def settings(profile: str, cmd: list[str]) -> dict[str, str]:
             "--max-model-len": "4096",
             "--max-num-seqs": "2",
             "--gpu-memory-utilization": "0.85",
-            "--quantization": "awq",
+            "--quantization": AWQ_KERNELS,
             "--dtype": "half",
         }
         if profile == "vllm"
         else {"--parallel": "1", "--threads": "4", "--ctx-size": "4096"}
     )
-    for flag, value in expected.items():
-        if cmd.count(flag) != 1 or cmd[cmd.index(flag) + 1 : cmd.index(flag) + 2] != [value]:
+    observed = {}
+    for flag, allowed in expected.items():
+        if cmd.count(flag) != 1 or cmd.index(flag) + 1 == len(cmd):
             raise ValueError(f"Unexpected serving parameter {flag}")
-    return expected
+        value = cmd[cmd.index(flag) + 1]
+        if value not in (allowed if isinstance(allowed, tuple) else (allowed,)):
+            raise ValueError(f"Unexpected serving parameter {flag}")
+        observed[flag] = value
+    return observed
 
 
 def excerpts(log: str) -> list[str]:

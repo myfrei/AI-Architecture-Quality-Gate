@@ -26,6 +26,13 @@ def positive(value: object) -> float:
 
 
 def validate(report: Row, profile: str) -> None:
+    if report["issues"] != []:
+        raise ValueError(f"{profile}: check issues")
+    validate_observations(report, profile)
+
+
+def validate_observations(report: Row, profile: str) -> None:
+    """Recompute recorded windows, including short requests saved before a long timeout."""
     config = PROFILES[profile]
     prompt = prepare(_public())
     if not prompt:
@@ -36,7 +43,6 @@ def validate(report: Row, profile: str) -> None:
         "model_revision": config.revision,
         "image": config.image,
         "warmup": 1,
-        "issues": [],
         "prompt_sha256": hashlib.sha256(
             json.dumps(asdict(prompt), sort_keys=True).encode()
         ).hexdigest(),
@@ -144,6 +150,7 @@ def gpu_notes(report: Row) -> list[str]:
     fraction = f"{max(usage):.1%}".replace(".", ",") if usage else "нет отсчётов"
     observed = len(active) - active.count(None)
     notes = [
+        f"Режим обработки весов AWQ в vLLM — `{report['settings']['--quantization']}`.",
         f"Наблюдаемый максимум VRAM — {max(samples)} из {capacity} МиБ.",
         f"Вместимость KV-кэша по журналу — {tokens} токенов. Два полных контекста требуют 8192.",
         f"Максимальная наблюдаемая доля занятого кэша в парных окнах P01 — {fraction}.",

@@ -243,10 +243,15 @@ def execute(
         from infra.ingest import MODEL, RERANKER, prepare
 
         if llm is not None:
-            from infra.generation import PROFILES
+            from infra.generation import AWQ_KERNELS, PROFILES
 
             if llm not in PROFILES:
                 raise StackError("Unsupported LLM profile")
+            if (
+                llm == "vllm"
+                and env.setdefault("ARCHGUARD_AWQ_KERNEL", "awq_marlin") not in AWQ_KERNELS
+            ):
+                raise StackError("ARCHGUARD_AWQ_KERNEL must be awq or awq_marlin")
             serving = PROFILES[llm]
             if action == "prepare":
                 serving.prepare()

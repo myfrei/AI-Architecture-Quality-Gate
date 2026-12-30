@@ -1,0 +1,231 @@
+[
+  {
+    "case": "P01",
+    "scope": "FULL",
+    "spans": [
+      {
+        "name": "review",
+        "parent": null,
+        "start_ns": 0,
+        "duration_ns": 59907932,
+        "outcome": "accepted"
+      },
+      {
+        "name": "queue",
+        "parent": "review",
+        "start_ns": 30699488,
+        "duration_ns": 51628000,
+        "outcome": "ok"
+      },
+      {
+        "name": "execute",
+        "parent": "queue",
+        "start_ns": 82517484,
+        "duration_ns": 2105251592,
+        "outcome": "done"
+      },
+      {
+        "name": "authorize",
+        "parent": "execute",
+        "start_ns": 97385898,
+        "duration_ns": 4601094,
+        "outcome": "ok"
+      },
+      {
+        "name": "parse",
+        "parent": "execute",
+        "start_ns": 102715798,
+        "duration_ns": 35232838,
+        "outcome": "ok"
+      },
+      {
+        "name": "retrieve",
+        "parent": "execute",
+        "start_ns": 138721907,
+        "duration_ns": 46366200,
+        "outcome": "ok"
+      },
+      {
+        "name": "rerank",
+        "parent": "execute",
+        "start_ns": 185927856,
+        "duration_ns": 28260212,
+        "outcome": "ok"
+      },
+      {
+        "name": "plan",
+        "parent": "execute",
+        "start_ns": 214983372,
+        "duration_ns": 103294,
+        "outcome": "ok"
+      },
+      {
+        "name": "graph",
+        "parent": "execute",
+        "start_ns": 215830433,
+        "duration_ns": 15940173,
+        "outcome": "ok"
+      },
+      {
+        "name": "verify",
+        "parent": "execute",
+        "start_ns": 232549679,
+        "duration_ns": 124509,
+        "outcome": "retry"
+      },
+      {
+        "name": "retrieve",
+        "parent": "execute",
+        "start_ns": 233457680,
+        "duration_ns": 51443283,
+        "outcome": "ok"
+      },
+      {
+        "name": "rerank",
+        "parent": "execute",
+        "start_ns": 285894338,
+        "duration_ns": 14188693,
+        "outcome": "ok"
+      },
+      {
+        "name": "plan",
+        "parent": "execute",
+        "start_ns": 301067439,
+        "duration_ns": 111280,
+        "outcome": "ok"
+      },
+      {
+        "name": "graph",
+        "parent": "execute",
+        "start_ns": 301914486,
+        "duration_ns": 24271922,
+        "outcome": "ok"
+      },
+      {
+        "name": "verify",
+        "parent": "execute",
+        "start_ns": 326842123,
+        "duration_ns": 73298,
+        "outcome": "ok"
+      },
+      {
+        "name": "decide",
+        "parent": "execute",
+        "start_ns": 327404675,
+        "duration_ns": 36373187,
+        "outcome": "ok"
+      },
+      {
+        "name": "generate",
+        "parent": "execute",
+        "start_ns": 374218866,
+        "duration_ns": 1797227834,
+        "outcome": "ok"
+      },
+      {
+        "name": "guard",
+        "parent": "execute",
+        "start_ns": 2172044100,
+        "duration_ns": 5500415,
+        "outcome": "ok"
+      }
+    ]
+  },
+  {
+    "case": "P01",
+    "scope": "TEAM",
+    "spans": [
+      {
+        "name": "review",
+        "parent": null,
+        "start_ns": 0,
+        "duration_ns": 61467841,
+        "outcome": "accepted"
+      },
+      {
+        "name": "queue",
+        "parent": "review",
+        "start_ns": 30807511,
+        "duration_ns": 215969000,
+        "outcome": "ok"
+      },
+      {
+        "name": "execute",
+        "parent": "queue",
+        "start_ns": 246974919,
+        "duration_ns": 1236301647,
+        "outcome": "done"
+      },
+      {
+        "name": "authorize",
+        "parent": "execute",
+        "start_ns": 262829436,
+        "duration_ns": 3939253,
+        "outcome": "ok"
+      },
+      {
+        "name": "parse",
+        "parent": "execute",
+        "start_ns": 267485627,
+        "duration_ns": 30869888,
+        "outcome": "ok"
+      },
+      {
+        "name": "retrieve",
+        "parent": "execute",
+        "start_ns": 299095919,
+        "duration_ns": 46768139,
+        "outcome": "ok"
+      },
+      {
+        "name": "rerank",
+        "parent": "execute",
+        "start_ns": 346750771,
+        "duration_ns": 7966519,
+        "outcome": "ok"
+      },
+      {
+        "name": "plan",
+        "parent": "execute",
+        "start_ns": 355396428,
+        "duration_ns": 92481,
+        "outcome": "ok"
+      },
+      {
+        "name": "graph",
+        "parent": "execute",
+        "start_ns": 356100920,
+        "duration_ns": 14303295,
+        "outcome": "ok"
+      },
+      {
+        "name": "verify",
+        "parent": "execute",
+        "start_ns": 371188833,
+        "duration_ns": 112887,
+        "outcome": "ok"
+      },
+      {
+        "name": "decide",
+        "parent": "execute",
+        "start_ns": 372122861,
+        "duration_ns": 38637651,
+        "outcome": "ok"
+      },
+      {
+        "name": "generate",
+        "parent": "execute",
+        "start_ns": 415827081,
+        "duration_ns": 1053083382,
+        "outcome": "ok"
+      },
+      {
+        "name": "guard",
+        "parent": "execute",
+        "start_ns": 1469509804,
+        "duration_ns": 4719204,
+        "outcome": "ok"
+      }
+    ]
+  }
+]

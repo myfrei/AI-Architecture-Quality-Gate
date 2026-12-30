@@ -9,6 +9,8 @@ from pathlib import Path
 
 from infra.ingest import checksum, ensure_artifacts
 
+AWQ_KERNELS = ("awq", "awq_marlin")
+
 _GGUF = {
     "qwen2.5-1.5b-instruct-q4_k_m.gguf": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
 }
